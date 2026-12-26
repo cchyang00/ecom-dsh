@@ -2,6 +2,7 @@
   "name": "ecom-dsh-bundle",
   "version": "0.1.0",
   "type": "module",
+  "description": "Core harness bundle: Dec 2026 models (Kimi K3.2, Qwen4, GLM-5.4), native /learn slash command, and universal core skills.",
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
@@ -23,8 +24,7 @@
     "bundle": {
       "patch": [
         "./patches/models.patch.yml",
-        "./patches/tools.patch.yml",
-        "./patches/preset.patch.yml"
+        "./patches/tools.patch.yml"
       ]
     }
   }

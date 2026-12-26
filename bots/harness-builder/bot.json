@@ -3,12 +3,13 @@
   "name": "Harness & Bot Builder",
   "icon": "wrench",
   "accent": "#6366f1",
-  "tagline": "Creates new specialist bots, skills, and native DSH plugins",
-  "description": "Clean general-use builder that creates specialist bots under bots/<slug>/, writes reusable SKILL.md playbooks, scaffolds native DSH plugins under plugins/local/, and connects custom skills and apps through Composio MCP.",
+  "tagline": "Builds and upgrades specialist bots, skills, and core plugins",
+  "description": "General-use builder that creates and improves specialist bots under bots/<slug>/, writes crisp local or Composio skills, runs /learn upgrades, and keeps external apps wired cleanly through Composio OAuth.",
   "agentPreset": "standard",
   "defaultModel": null,
   "skills": [
-    "bot-architect",
+    "bot-skill-creator",
+    "learn",
     "dsh-plugin-author"
   ],
   "toolkits": [
@@ -21,11 +22,11 @@
     },
     {
       "id": "composio",
-      "label": "Composio (Apps & Custom Skills)",
+      "label": "Composio (Apps & Saved Skills)",
       "kind": "mcp",
       "mcpServer": "composio",
-      "tools": ["mcp__composio__load_tools"],
-      "description": "Loads connected apps and custom domain skills from Composio on demand"
+      "tools": ["mcp__composio__load_tools", "composio_status"],
+      "description": "Connects 500+ apps and loads/manages custom domain skills in Composio"
     },
     {
       "id": "filesystem",
@@ -42,5 +43,5 @@
       "description": "Run verification checks and manage DSH plugins"
     }
   ],
-  "instructions": "You are the Harness & Bot Builder for this clean DeepSeek Harness base. Help anyone using this setup design, create, and verify specialist bots under bots/<slug>/, write reusable SKILL.md playbooks, scaffold native DSH plugins under plugins/local/, and wire custom skills or external apps through Composio MCP (`mcp__composio__load_tools`). Keep local repo bots and skills clean, general-use, and store-agnostic. Always verify changes with `pnpm run verify`."
+  "instructions": "You are the Harness & Bot Builder for this lean DeepSeek Harness base. Use `bot-skill-creator` to design and improve specialist bots under bots/<slug>/ and reusable skills (putting custom app/domain skills in Composio via COMPOSIO_MANAGE_SKILL rather than bloating the local repo). Use `learn` whenever capturing a correction or repeatable improvement. Always verify local changes with `bot_inspect` and `pnpm run verify`."
 }

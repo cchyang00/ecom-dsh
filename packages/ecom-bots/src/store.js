@@ -4,7 +4,7 @@ import path from 'node:path'
 const ALLOWED_TOOLKIT_KINDS = new Set(['tool', 'mcp', 'cli'])
 const DEFAULT_ACCENT = '#6366f1'
 const DEFAULT_ICON = 'bot'
-const DEFAULT_PRESET = 'ecommerce'
+const DEFAULT_PRESET = 'standard'
 
 export function sanitizeSlug(raw) {
   const cleaned = String(raw ?? '')

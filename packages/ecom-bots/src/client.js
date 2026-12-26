@@ -49,13 +49,6 @@ window.__ModuleLoader__.load({
         description: 'Interactive multi-step headless browser automation fallback',
       },
       {
-        id: 'campaign-scaffold',
-        label: 'Campaign Scaffold',
-        kind: 'tool',
-        tools: ['ecom_campaign_scaffold'],
-        description: 'Creates structured brief, hooks, advertorial, creatives, and checklist files',
-      },
-      {
         id: 'filesystem',
         label: 'Workspace Files',
         kind: 'tool',
@@ -1021,7 +1014,7 @@ window.__ModuleLoader__.load({
             bot.id +
             '` bot (inspect its skills with `bot_inspect` or delegate with `bot_run` as needed). Tell me briefly what you can help me with right now and wait for my task.'
           ctx.uiWorkspace.startSession(undefined, {
-            agentPreset: bot.agentPreset || 'ecommerce',
+            agentPreset: bot.agentPreset || 'standard',
             prompt,
             whenDraftExists: 'append',
           })

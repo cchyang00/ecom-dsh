@@ -37,9 +37,8 @@ const needles = [
   'mcp-server-composio',
   'mcp-server-playwright',
   'toolLoading: on-demand',
-  'ecom-native-tools',
+  'ecom-core',
   'ecom-skills',
-  'preset-ecommerce',
   'client-ui-connectors',
   'ecom-bots',
   'ecom-composio',
@@ -62,7 +61,7 @@ for (const needle of needles) {
 console.log('\n=== 4. agent-browser version ===')
 runPnpmOrExit(['exec', 'agent-browser', '--version'])
 
-console.log('\n=== 5. native tool smoke test ===')
+console.log('\n=== 5. Core bundle (/learn command & universal skills) smoke test ===')
 const pnpmDir = path.join(ROOT_DIR, 'node_modules', '.pnpm')
 const hit = fs.readdirSync(pnpmDir).find((d) => d.startsWith('@deepseek-ai+dsh-tools@'))
 if (!hit) {
@@ -84,58 +83,66 @@ register(`data:text/javascript,${encodeURIComponent(loaderSrc)}`)
 
 const bundleEntry = path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'src', 'index.js')
 const mod = await import(pathToFileURL(bundleEntry).href)
-assert.equal(mod.name, 'ecom-native-tools')
+assert.equal(mod.name, 'ecom-core')
 
-let registeredTool = null
+let registeredCmd = null
+let corePrompt = null
 mod.apply({
-  tools: {
-    register(tool) {
-      registeredTool = tool
-    },
+  inject(deps, fn) {
+    if (deps.includes('commands')) {
+      fn({
+        commands: {
+          register(cmd) {
+            registeredCmd = cmd
+          },
+        },
+      })
+    }
+    if (deps.includes('systemPrompt')) {
+      fn({
+        effect: (s) => s(),
+        systemPrompt: {
+          section(def) {
+            corePrompt = def
+            return () => {}
+          },
+        },
+      })
+    }
   },
 })
 
-assert.ok(registeredTool, 'expected ecom_campaign_scaffold to register')
-assert.equal(registeredTool.name, 'ecom_campaign_scaffold')
+assert.ok(registeredCmd && registeredCmd.name === 'learn', 'expected /learn command to register')
+assert.ok(corePrompt && corePrompt.name === 'ecom-core', 'expected ecom-core systemPrompt section')
 
-const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-dsh-test-'))
-const prev = process.cwd()
-try {
-  process.chdir(tmp)
-  const result = await registeredTool.execute({
-    slug: 'Test Campaign 01!',
-    productName: 'Sleep Patch',
-    offer: 'Buy 2 Get 1 Free',
-    channel: 'taboola',
-  })
-  assert.equal(result.created.length, 5)
-  assert.equal(result.skipped.length, 0)
+const followups = []
+const cmdRes = registeredCmd.handler({
+  rawInput: 'save our OAuth convention',
+  attachments: [],
+  agent: {
+    followup(msg) {
+      followups.push(msg)
+    },
+  },
+})
+assert.equal(cmdRes.kind, 'success')
+assert.equal(followups.length, 1)
+assert.equal(followups[0].role, 'user')
+assert.ok(followups[0].content[0].text.includes('save our OAuth convention'))
 
-  const rerun = await registeredTool.execute({
-    slug: 'test-campaign-01',
-    productName: 'Sleep Patch',
-  })
-  assert.equal(rerun.created.length, 0)
-  assert.equal(rerun.skipped.length, 5)
-
-  await assert.rejects(
-    () => registeredTool.execute({ slug: 'ok', productName: 'X', baseDir: '../escape' }),
-    /escapes workspace root/i,
-  )
-  console.log(
-    '  OK: ecom_campaign_scaffold registered via real defineTool(), created 5 files, skipped existing, rejected traversal',
-  )
-} finally {
-  process.chdir(prev)
-  await fsp.rm(tmp, { recursive: true, force: true })
+for (const coreSkill of ['bot-skill-creator', 'learn', 'dsh-plugin-author']) {
+  const skPath = path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', coreSkill, 'SKILL.md')
+  assert.ok(fs.existsSync(skPath), `expected core skill ${coreSkill}`)
 }
+console.log('  OK: /learn slash command + bot-skill-creator, learn, and dsh-plugin-author skills passed')
 
 console.log('\n=== 6. Bot Hub & RPC smoke test ===')
 const botsStore = await import(pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-bots', 'src', 'store.js')).href)
 const starterBots = botsStore.listBots(ROOT_DIR)
 const builder = starterBots.find((b) => b.id === 'harness-builder')
 assert.ok(builder, 'expected harness-builder starter bot under bots/')
-assert.ok(builder.skills.some((s) => s.name === 'bot-architect' && s.found), 'expected bot-architect skill resolved')
+assert.ok(builder.skills.some((s) => s.name === 'bot-skill-creator' && s.found), 'expected bot-skill-creator skill resolved')
+assert.ok(builder.skills.some((s) => s.name === 'learn' && s.found), 'expected learn skill resolved')
 assert.ok(builder.skills.some((s) => s.name === 'dsh-plugin-author' && s.found), 'expected dsh-plugin-author skill resolved')
 assert.ok(builder.toolkits.length >= 2, 'expected harness-builder toolkits')
 
@@ -246,7 +253,7 @@ try {
   assert.equal(runRes.botId, 'test-copy-bot')
   assert.equal(activationCalls.length, 1)
   assert.equal(activationCalls[0].provider, 'spawn')
-  assert.equal(activationCalls[0].agentPreset, 'ecommerce')
+  assert.equal(activationCalls[0].agentPreset, 'standard')
   assert.ok(activationCalls[0].prompt.includes('Always lead with curiosity.'))
 
   const rpcList = await botsMod.handleBotsRpc('list', {}, botTmp)

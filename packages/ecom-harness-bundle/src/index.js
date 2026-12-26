@@ -1,284 +1,99 @@
-import { mkdir, stat, writeFile } from 'node:fs/promises'
-import path from 'node:path'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import { randomUUID } from 'node:crypto'
 
-export const name = 'ecom-native-tools'
-export const inject = ['tools']
+export const name = 'ecom-core'
 
-/**
- * Sanitize a campaign slug so it is safe as a single directory name.
- * Rejects empty results and traversal characters.
- */
-function sanitizeSlug(raw) {
-  const cleaned = String(raw ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  if (!cleaned || cleaned === '.' || cleaned === '..') {
-    throw new Error(`Invalid campaign slug: ${JSON.stringify(raw)}`)
-  }
-  return cleaned
+export function buildLearnPrompt(rawInput = '') {
+  const note = String(rawInput ?? '').trim()
+  const focusLine = note
+    ? `User focus for /learn: ${note}`
+    : 'Review our recent conversation to identify the key correction, recurring preference, or proven workflow worth saving.'
+
+  return [
+    'Run the `/learn` workflow right now (read the `learn` skill first).',
+    focusLine,
+    '',
+    'Follow these exact steps:',
+    '1. Summarize the 1-3 concrete, reusable lessons in plain English (zero fluff, zero secrets).',
+    '2. Recommend the single cleanest destination for each lesson:',
+    '   - Composio saved skill (`COMPOSIO_SEARCH_SKILLS` -> `COMPOSIO_USE_SKILL` -> `COMPOSIO_MANAGE_SKILL`) for app or domain workflows.',
+    '   - Local bot or core skill (`bots/<slug>/`, `packages/*/skills/*/SKILL.md`) for reusable bot/harness craft.',
+    '   - Workspace `AGENTS.md` for persistent general preferences or rules.',
+    '3. Show the exact concise diff/update you plan to make and ask for a quick yes before writing (unless the user already explicitly told you where to save it).',
+    '4. When editing an existing skill, replace outdated lines surgically instead of appending bloat, then verify cleanly.',
+  ].join('\n')
 }
 
-/**
- * Ensure `target` stays strictly inside `root` after path resolution.
- */
-function resolveInside(root, ...segments) {
-  const resolvedRoot = path.resolve(root)
-  const resolvedTarget = path.resolve(resolvedRoot, ...segments)
-  const rel = path.relative(resolvedRoot, resolvedTarget)
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
-    throw new Error(`Path escapes workspace root: ${resolvedTarget}`)
-  }
-  return resolvedTarget
-}
-
-async function fileExists(filePath) {
-  try {
-    await stat(filePath)
-    return true
-  } catch {
-    return false
-  }
-}
-
-function buildTemplates({ slug, productName, offer, channel }) {
-  const safeOffer = offer?.trim() || '[Insert primary offer, price point, guarantee, and CTA]'
-  const safeChannel = channel?.trim() || 'native'
-  const date = new Date().toISOString().slice(0, 10)
-
+function makeUserMessage(text, attachments = []) {
   return {
-    'brief.md': `# Campaign Brief: ${productName}
+    id: randomUUID(),
+    role: 'user',
+    timestamp: Date.now(),
+    content: [
+      ...(Array.isArray(attachments) ? attachments : []),
+      { type: 'text', text },
+    ],
+    source: { kind: 'user' },
+  }
+}
 
-- **Slug:** \`${slug}\`
-- **Channel:** ${safeChannel}
-- **Date:** ${date}
-- **Offer:** ${safeOffer}
-
-## Target Audience & Awareness Stage
-- Primary persona:
-- Core pain point / symptom:
-- Failed alternatives already tried:
-- Awareness level: (Unaware / Problem-aware / Solution-aware / Product-aware)
-
-## Positioning & Big Idea
-- Single-sentence hook / thesis:
-- Unique mechanism:
-- Proof points / social proof / clinical or data references:
-- Compliance notes / claims to avoid:
-
-## Research Inputs
-- Competitor advertorial URLs:
-- Ad library references:
-- Customer review / objection snippets:
-`,
-    'hooks.md': `# Hooks & Headline Matrix: ${productName}
-
-Channel: **${safeChannel}** | Slug: \`${slug}\`
-
-## Curiosity / Editorial Angles
-1.
-2.
-3.
-
-## Problem / Agitation Angles
-1.
-2.
-3.
-
-## Story / Discovery Angles
-1.
-2.
-3.
-
-## Mechanism / Contrarian Angles
-1.
-2.
-3.
-
-## Headline Variations (Test Batch)
-| # | Angle | Headline (<= 65-80 chars) | Target Placement | Status |
-|---|---|---|---|---|
-| 1 | | | | draft |
-| 2 | | | | draft |
-| 3 | | | | draft |
-| 4 | | | | draft |
-| 5 | | | | draft |
-`,
-    'advertorial.md': `# Advertorial Draft: ${productName}
-
-> Editorial Label: Advertorial / Sponsored Content | Channel: ${safeChannel}
-
-## Headline
-[Primary curiosity/benefit-driven editorial headline]
-
-## Subheadline
-[One-sentence tension + mechanism promise]
-
-## Byline & Lead
-*By [Author / Editorial Desk] | Updated ${date}*
-
-[Opening hook: relatable scenario, surprising fact, or visceral symptom — 2 to 3 short paragraphs.]
-
-## The Hidden Problem / Why Usual Fixes Fail
-[Explain the root cause without naming the product too early.]
-
-## The Discovery / Unique Mechanism
-[Introduce how the solution works differently.]
-
-## Proof & Specificity
-- [Specific result, test, or story — avoid unsubstantiated medical/financial claims]
-- [Customer quote / review highlight]
-- [Comparison vs. common alternatives]
-
-## The Offer
-${safeOffer}
-
-## CTA
-[Clear low-friction call to action + guarantee reminder]
-
-## Compliance & Fact-Check Notes
-- [ ] Claims verified and properly qualified
-- [ ] Required disclosures visible above the fold
-- [ ] No before/after or prohibited policy triggers for ${safeChannel}
-`,
-    'creatives.md': `# Creative Briefs & Thumbnails: ${productName}
-
-Channel: **${safeChannel}** | Slug: \`${slug}\`
-
-## Thumbnail Concepts (Native Style — Raw, Authentic, Editorial)
-| ID | Visual Concept | Text Overlay (if any) | Aspect Ratios | Paired Headline # | Status |
-|---|---|---|---|---|---|
-| C1 | | none | 16:9, 1.91:1, 1:1 | 1 | draft |
-| C2 | | none | 16:9, 1.91:1, 1:1 | 2 | draft |
-| C3 | | none | 16:9, 1.91:1, 1:1 | 3 | draft |
-
-## Generation / Shooting Prompts
-### C1
-- Subject & framing:
-- Lighting & camera feel: (authentic phone / editorial photo, avoid glossy stock look)
-- Emotion / curiosity gap:
-- Negative prompt / avoid:
-
-### C2
-- Subject & framing:
-- Lighting & camera feel:
-- Emotion / curiosity gap:
-- Negative prompt / avoid:
-
-## Asset File Locations
-- Store exported images under \`campaigns/${slug}/assets/\`
-`,
-    'launch-checklist.md': `# Launch Checklist: ${productName}
-
-Slug: \`${slug}\` | Channel: **${safeChannel}**
-
-## Pre-Launch QA
-- [ ] Campaign brief approved (\`brief.md\`)
-- [ ] Headline matrix finalized (\`hooks.md\`)
-- [ ] Advertorial edited & compliance-checked (\`advertorial.md\`)
-- [ ] Thumbnail specs / generated assets ready (\`creatives.md\`)
-- [ ] Tracking UTMs, pixel/CAPI, and checkout flow verified in browser
-
-## Platform & Composio Checks (Read First, Confirm Before Mutating)
-- [ ] Destination URL returns HTTP 200 on desktop & mobile
-- [ ] Inventory / product variant status confirmed (e.g. Shopify)
-- [ ] Post-click retention / welcome flow active (e.g. Klaviyo)
-- [ ] Budget, bids, geo, and placement caps confirmed before publishing ads
-- [ ] Human approval recorded before live spend or publishing
-
-## Post-Launch Review Log
-| Date | Spend | CTR | CPC | CVR | CPA / ROAS | Next Action |
-|---|---|---|---|---|---|---|
-`,
+export function executeLearnCommand(invocation) {
+  const prompt = buildLearnPrompt(invocation?.rawInput)
+  const msg = makeUserMessage(prompt, invocation?.attachments)
+  if (invocation?.agent && typeof invocation.agent.followup === 'function') {
+    invocation.agent.followup(msg)
+  } else if (invocation?.agent && typeof invocation.agent.steer === 'function') {
+    invocation.agent.steer(msg)
+  } else {
+    return {
+      kind: 'error',
+      text: 'Could not dispatch /learn to the active agent.',
+    }
+  }
+  const focus = String(invocation?.rawInput ?? '').trim()
+  return {
+    kind: 'success',
+    text: focus
+      ? `Running /learn for: ${focus}`
+      : 'Running /learn to capture lessons from this session...',
   }
 }
 
 export function apply(ctx) {
-  ctx.tools.register(defineTool({
-    name: 'ecom_campaign_scaffold',
-    description:
-      'Create a structured campaign workspace under campaigns/<slug>/ with markdown templates for brief, hooks, advertorial, creatives, and launch checklist. Never overwrites existing files.',
-    parameters: {
-      slug: {
-        type: 'string',
-        required: true,
-        description: 'Campaign folder slug (lowercase letters, digits, hyphens).',
-      },
-      productName: {
-        type: 'string',
-        required: true,
-        description: 'Human-readable product or offer name.',
-      },
-      offer: {
-        type: 'string',
-        description: 'Optional primary offer, price point, discount, or guarantee.',
-      },
-      channel: {
-        type: 'string',
-        description: 'Primary acquisition channel (default: native). E.g. taboola, outbrain, newsbreak, meta-native.',
-      },
-      baseDir: {
-        type: 'string',
-        description: 'Optional relative folder inside the workspace root (default: campaigns).',
-      },
-    },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          campaignDir: { type: 'string', required: true },
-          created: { type: 'array', items: { type: 'string' }, required: true },
-          skipped: { type: 'array', items: { type: 'string' }, required: true },
-        },
-      },
-      render: (_args, value) => {
-        const lines = [
-          `Campaign scaffold ready: ${value.campaignDir}`,
-          value.created.length ? `Created (${value.created.length}):\n${value.created.map(f => `- ${f}`).join('\n')}` : 'Created: none',
-          value.skipped.length ? `Kept existing (${value.skipped.length}):\n${value.skipped.map(f => `- ${f}`).join('\n')}` : 'Kept existing: none',
-        ]
-        return [{ type: 'text', text: lines.join('\n') }]
-      },
-    },
-    async execute(args) {
-      const workspaceRoot = process.cwd()
-      const slug = sanitizeSlug(args.slug)
-      const baseRel = (args.baseDir ?? 'campaigns').trim() || 'campaigns'
-      if (path.isAbsolute(baseRel)) {
-        throw new Error(`baseDir must be relative to the workspace root: ${JSON.stringify(baseRel)}`)
-      }
-      const baseDir = resolveInside(workspaceRoot, baseRel)
-      const campaignDir = resolveInside(baseDir, slug)
-      await mkdir(campaignDir, { recursive: true })
-
-      const templates = buildTemplates({
-        slug,
-        productName: String(args.productName ?? '').trim() || slug,
-        offer: args.offer,
-        channel: args.channel,
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['commands'], (cCtx) => {
+      cCtx.commands.register({
+        definitionId: 'ecom-dsh-bundle:command-learn',
+        name: 'learn',
+        description: 'Capture a correction, preference, or workflow into a skill, bot, or Composio',
+        input: { hint: '[optional note on what to save or fix]', attachments: true },
+        handler: (invocation) => executeLearnCommand(invocation),
       })
+    })
 
-      const created = []
-      const skipped = []
-      for (const [filename, content] of Object.entries(templates)) {
-        const filePath = resolveInside(campaignDir, filename)
-        if (await fileExists(filePath)) {
-          skipped.push(path.relative(workspaceRoot, filePath))
-          continue
-        }
-        await writeFile(filePath, content, 'utf8')
-        created.push(path.relative(workspaceRoot, filePath))
-      }
-
-      return {
-        campaignDir: path.relative(workspaceRoot, campaignDir),
-        created,
-        skipped,
-      }
-    },
-  }))
+    ctx.inject(['systemPrompt'], (spCtx) => {
+      spCtx.effect(
+        () =>
+          spCtx.systemPrompt.section({
+            name: 'ecom-core',
+            order: 44,
+            text: () =>
+              [
+                '## Core Harness Skills (`bot-skill-creator`, `learn`, `dsh-plugin-author`)',
+                '- Keep the local harness lean: external apps and custom domain skills belong in Composio (`mcp__composio__load_tools`).',
+                '- Use the `bot-skill-creator` skill when creating or improving bots (`bots/<slug>/`) or writing new local/Composio skills.',
+                '- Use the `learn` skill (or `/learn`) whenever the user corrects you or asks to persist a workflow, preference, or fix.',
+              ].join('\n'),
+          }),
+        'ecom-core: system-prompt guidance',
+      )
+    })
+  } else if (ctx.commands) {
+    ctx.commands.register({
+      definitionId: 'ecom-dsh-bundle:command-learn',
+      name: 'learn',
+      description: 'Capture a correction, preference, or workflow into a skill, bot, or Composio',
+      input: { hint: '[optional note on what to save or fix]', attachments: true },
+      handler: (invocation) => executeLearnCommand(invocation),
+    })
+  }
 }

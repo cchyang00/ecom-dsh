@@ -1,49 +1,37 @@
 ---
 name: dsh-plugin-author
-description: Create, install, and configure native DeepSeek Harness (dsh) plugins, community plugins, MCP servers, and environment tokens in this ecom-dsh workspace.
+description: Create, install, and verify lean native DeepSeek Harness (dsh) infrastructure plugins under packages/ or plugins/local/.
 ---
 
-# DSH Plugin & Config Guide (`ecom-dsh`)
+# Native DSH Plugin Guide
+
+Keep the local harness lean: **Composio handles external app integrations and custom domain skills via 1-click OAuth.** Build native DSH plugins only for core harness infrastructure (UI panels, Settings sections, slash commands, local browser/OS bridges, or Bot tooling).
 
 ## Directory Map
-- `packages/ecom-harness-bundle/` — Core standalone bundle (Alibaba/GLM models, Composio + Playwright MCPs, `ecom_campaign_scaffold`, bundled skills, `ecommerce` preset).
-- `plugins/local/` — Your own custom native plugins (copy from `plugins/local/_template/`).
-- `plugins/catalog.json` — Verified `0.3.0-rc.5`-compatible community plugins (`market`, `vision`, `memory`, `research`, `teams`).
-- `config/mcps.patch.yml` — Extra MCP servers (loaded automatically by `./scripts/dsh.sh` when it contains active entries).
-- `.env` — Local gitignored secrets file for model and MCP tokens (template in `.env.example`).
 
-## Create a New Native Plugin
+- `packages/ecom-harness-bundle/` : Core models, `/learn` command, and universal skills (`bot-skill-creator`, `learn`, `dsh-plugin-author`).
+- `packages/ecom-bots/` : Bot Hub UI, `bot_*` tools, and `/ecom-bots` Host RPC.
+- `packages/ecom-plugin-composio/` : Official 1-click OAuth Composio plugin (Settings + Plugins).
+- `packages/ecom-plugin-browser/` : Official Persistent Agent Browser plugin on CDP port 9355 (Settings + Plugins).
+- `packages/ecom-plugin-computer-use/` : Official Skydive-style Computer Use plugin on native DSH CUA (Settings + Plugins).
+- `plugins/local/` : Extra local scratch plugins (template in `plugins/local/_template/`).
+
+## Authoring Rules (DSH `0.3.0-rc.5`)
+
+- Export `name` and `apply(ctx)` from `src/index.js`.
+- Use independent `ctx.inject(...)` blocks so services never block each other:
+  - Tools: `ctx.inject(['tools'], ...)` with `defineTool()` from `@deepseek-ai/dsh-tools` (set explicit `additionalProperties: true` or `false` on every object schema).
+  - Slash commands: `ctx.inject(['commands'], ...)` with `commands.register({ name, description, input, handler })`.
+  - System prompt: `ctx.inject(['systemPrompt'], ...)` with `systemPrompt.section({ name, order, text })`.
+  - Authenticated Host RPC: `ctx.inject(['connection', 'webServer'], ...)` with `connection.rpc.handle('/<channel>', (endpoint, payload) => ...)`. Never register a second `/api` interceptor.
+- Keep the left sidebar lean: put plugin config UI inside bottom-left **Settings** and **Plugins** by registering `settings.section` + `settings.section.icon` in `src/client.js` (using `window.__ModuleLoader__.load({ id: '<package-name>', ... })` and `--dsw-alias-*` CSS tokens).
+- For OAuth MCP servers, configure `oauth: { credentialKey: 'mcp-client/<name>' }` on `@deepseek-ai/dsh-mcp-manager/server` so users connect in 1 click without copying keys.
+- Declare `"dsh": { "bundle": { "patch": "./cordis.patch.yml" } }` in `package.json`.
+
+## Link and Verify
+
 ```bash
-./scripts/plugins.sh new my-tool
-# Edit plugins/local/my-tool/src/index.js and plugins/local/my-tool/cordis.patch.yml
-./scripts/plugins.sh install ./plugins/local/my-tool
-```
-Follow DSH's Cordis conventions:
-- Export `name`, `inject` (e.g., `['tools']`), and `apply(ctx)`.
-- Register tools with `defineTool` from `@deepseek-ai/dsh-tools`.
-- Declare `@deepseek-ai/cordis` and `@deepseek-ai/dsh-tools` under `peerDependencies` matching the installed host version (`~4.2.1` and `0.3.0-rc.5`).
-- Register cleanup with `ctx.effect(() => () => ...)` for timers, sockets, or watchers.
-- Always declare `"dsh": { "bundle": { "patch": "./cordis.patch.yml" } }` in `package.json`.
-
-## Install Curated Community Plugins
-```bash
-./scripts/plugins.sh list
-./scripts/plugins.sh install market     # dshmarket, dsh-tool-explorer
-./scripts/plugins.sh install vision     # dsh-vision-router, @lr611/visionforge, @dickpy/dsh-imagegen, @liustack/modlens
-./scripts/plugins.sh install memory     # dsh-mnemon
-./scripts/plugins.sh install research   # treg-dsh, @liustack/modsearch
-./scripts/plugins.sh install teams      # dsh-context, @nanmicoder/dsh-agent-teams, @michengai/dsh-agency-agents
-```
-
-## Add Another MCP Server
-Add a `@deepseek-ai/dsh-mcp-manager/server` row under `- insert:` in `config/mcps.patch.yml`:
-- Use `${credential:MY_TOKEN}` in `headers` or `env` and put `MY_TOKEN=...` in `.env`.
-- Do NOT set `enabled` or `expandTemplates` on server rows (use `disabled: true` to turn a row off).
-- Prefer `toolLoading: on-demand` for servers with large tool catalogs.
-
-## Verify Changes
-```bash
-./scripts/env.sh check
-./scripts/plugins.sh dump | head -n 40
-./scripts/verify.sh
+pnpm run setup          # links all packages/* bundles into the web profile
+pnpm run verify         # runs config, tool, RPC, and bundle checks
+pnpm run update         # pulls GitHub updates and auto-relinks all packages/*
 ```
