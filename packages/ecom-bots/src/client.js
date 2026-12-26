@@ -20,18 +20,25 @@ window.__ModuleLoader__.load({
     const PRESET_TOOLKITS = [
       {
         id: 'composio',
-        label: 'Composio (Apps & Custom Skills)',
+        label: 'Composio (Apps & Saved Skills)',
         kind: 'mcp',
         mcpServer: 'composio',
-        tools: ['mcp__composio__load_tools'],
-        description: 'Connects apps and loads custom domain skills from Composio on demand',
+        tools: ['mcp__composio__load_tools', 'composio_status', 'composio_reconnect'],
+        description: 'Connects 500+ apps and loads custom saved skills from Composio on demand',
       },
       {
-        id: 'agent-browser',
-        label: 'Agent Browser CLI',
+        id: 'persistent-browser',
+        label: 'Persistent Agent Browser (CDP 9355)',
         kind: 'cli',
-        tools: ['agent-browser'],
-        description: 'Fast low-token browser snapshots and page navigation',
+        tools: ['browser_ensure', 'browser_status', 'browser_open_setup', 'agent-browser --cdp 9355'],
+        description: 'Dedicated auto-healing Chrome profile for signed-in web workflows',
+      },
+      {
+        id: 'computer-use',
+        label: 'Computer Use (Skydive CUA)',
+        kind: 'tool',
+        tools: ['cua_run_code', 'computer_use_status'],
+        description: 'Background window control with live previews and human steering',
       },
       {
         id: 'playwright',
@@ -39,7 +46,7 @@ window.__ModuleLoader__.load({
         kind: 'mcp',
         mcpServer: 'playwright',
         tools: ['mcp__playwright__load_tools'],
-        description: 'Interactive multi-step browser automation fallback',
+        description: 'Interactive multi-step headless browser automation fallback',
       },
       {
         id: 'campaign-scaffold',

@@ -1,0 +1,29 @@
+{
+  "name": "ecom-dsh-computer-use",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Official Skydive-style Computer Use plugin: fast visual loop, background window control, live previews, and human-steering rules on top of DSH native CUA.",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "skills",
+    "cordis.patch.yml",
+    "icon.svg"
+  ],
+  "engines": {
+    "dsh": ">=0.3.0-rc.1 <0.5.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

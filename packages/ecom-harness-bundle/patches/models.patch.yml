@@ -7,6 +7,7 @@
 
 - insert:
     # Kimi Code Plan membership endpoint (OpenAI-compatible).
+    # Verified live against https://api.kimi.ai/coding/v1 (Plus plan includes k3.2-flash, k3.1-pro, kimi-for-coding).
     - id: llm-pi-ai-kimi-code
       name: '@deepseek-ai/dsh-llm-pi-ai/provider'
       config:
@@ -14,23 +15,23 @@
         displayName: Kimi Code Plan
         apiKeyEnv: KIMI_CODE_API_KEY
         api: openai-completions
-        baseURL: https://api.kimi.com/coding/v1
+        baseURL: https://api.kimi.ai/coding/v1
         models:
-          - id: kimi-k3.2-flash
+          - id: k3.2-flash
             name: Kimi K3.2 Flash (Vision, 1M)
             input: [text, image]
             contextWindow: 1048576
             maxTokens: 65536
-          - id: kimi-k3.1-pro
+          - id: k3.1-pro
             name: Kimi K3.1 Pro (Vision, 1M)
             input: [text, image]
             contextWindow: 1048576
             maxTokens: 65536
           - id: kimi-for-coding
-            name: Kimi for Coding
+            name: Kimi for Coding (K2.8, Vision, 1M)
             input: [text, image]
-            contextWindow: 262144
-            maxTokens: 32768
+            contextWindow: 1048576
+            maxTokens: 65536
 
     # Moonshot AI / Kimi (Global endpoint).
     # For Mainland China accounts, change baseURL to:

@@ -1,0 +1,11 @@
+- insert:
+    - id: ecom-computer-use
+      name: ecom-dsh-computer-use
+
+    - id: ecom-computer-use-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: ecom-computer-use
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-computer-use/package.json')), 'skills')

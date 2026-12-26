@@ -79,8 +79,19 @@ export function discoverSkillRoots(workspaceRoot, botDir = null) {
   if (resolvedBotDir) {
     roots.push({ dir: path.join(resolvedBotDir, 'skills'), source: 'bot-owned' })
   }
+  const packagesDir = path.join(workspaceRoot, 'packages')
+  if (fs.existsSync(packagesDir) && fs.statSync(packagesDir).isDirectory()) {
+    for (const pkgEntry of fs.readdirSync(packagesDir).sort()) {
+      const pkgSkillsDir = path.join(packagesDir, pkgEntry, 'skills')
+      if (fs.existsSync(pkgSkillsDir) && fs.statSync(pkgSkillsDir).isDirectory()) {
+        roots.push({
+          dir: pkgSkillsDir,
+          source: pkgEntry === 'ecom-harness-bundle' ? 'bundle' : 'plugin',
+        })
+      }
+    }
+  }
   roots.push(
-    { dir: path.join(workspaceRoot, 'packages', 'ecom-harness-bundle', 'skills'), source: 'bundle' },
     { dir: path.join(workspaceRoot, '.agents', 'skills'), source: 'workspace' },
     { dir: path.join(workspaceRoot, 'skills'), source: 'workspace' },
   )

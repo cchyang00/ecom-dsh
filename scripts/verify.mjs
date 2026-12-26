@@ -42,6 +42,12 @@ const needles = [
   'preset-ecommerce',
   'client-ui-connectors',
   'ecom-bots',
+  'ecom-composio',
+  'ecom-composio-skills',
+  'ecom-browser',
+  'ecom-browser-skills',
+  'ecom-computer-use',
+  'ecom-computer-use-skills',
 ]
 for (const needle of needles) {
   if (dumpOut.includes(needle)) {
@@ -308,8 +314,15 @@ const updRes = runNodeScriptOrExit(
   { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' },
 )
 const updInfo = JSON.parse(updRes.stdout)
-assert.ok(Array.isArray(updInfo.bundles) && updInfo.bundles.includes('./packages/ecom-bots'))
-assert.ok(updInfo.bundles.includes('./packages/ecom-harness-bundle'))
+for (const expectedBundle of [
+  './packages/ecom-harness-bundle',
+  './packages/ecom-bots',
+  './packages/ecom-plugin-composio',
+  './packages/ecom-plugin-browser',
+  './packages/ecom-plugin-computer-use',
+]) {
+  assert.ok(Array.isArray(updInfo.bundles) && updInfo.bundles.includes(expectedBundle), `expected ${expectedBundle}`)
+}
 
 const scRes = runNodeScriptOrExit(
   path.join(ROOT_DIR, 'scripts', 'install-shortcuts.mjs'),
@@ -319,5 +332,172 @@ const scRes = runNodeScriptOrExit(
 const scInfo = JSON.parse(scRes.stdout)
 assert.ok(scInfo.iconPath.endsWith('ecom-harness.ico'))
 console.log(`  OK: update.mjs (${updInfo.bundles.length} bundles) + install-shortcuts.mjs dry-run passed`)
+
+console.log('\n=== 10. Official Plugins smoke tests (Composio, Browser, Computer Use) ===')
+// 10a. Composio plugin
+const composioMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-composio', 'src', 'index.js')).href
+)
+assert.equal(composioMod.name, 'ecom-composio')
+const composioTools = new Map()
+let composioRpc = null
+let composioPrompt = null
+composioMod.apply({
+  get() {
+    return undefined
+  },
+  inject(deps, fn) {
+    if (deps.includes('tools')) {
+      fn({
+        tools: { register: (t) => composioTools.set(t.name, t) },
+        get: () => undefined,
+      })
+    }
+    if (deps.includes('systemPrompt')) {
+      fn({
+        effect: (s) => s(),
+        systemPrompt: {
+          section: (def) => {
+            composioPrompt = def
+            return () => {}
+          },
+        },
+      })
+    }
+    if (deps.includes('connection') && deps.includes('webServer')) {
+      fn({
+        connection: {
+          rpc: {
+            handle: (ch, h) => {
+              assert.equal(ch, '/ecom-composio')
+              composioRpc = h
+            },
+          },
+        },
+      })
+    }
+  },
+})
+assert.ok(composioTools.has('composio_status'))
+assert.ok(composioTools.has('composio_reconnect'))
+assert.ok(composioPrompt && composioPrompt.name === 'ecom-composio')
+assert.ok(composioRpc)
+
+const compTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-composio-test-'))
+const savedEnvKey = process.env.COMPOSIO_API_KEY
+try {
+  delete process.env.COMPOSIO_API_KEY
+  const fakeSecret = 'cmp_test_secret_value_987654321'
+  const saveRes = await composioMod.handleComposioRpc('saveKey', { apiKey: fakeSecret }, { rootDir: compTmp })
+  assert.equal(saveRes.ok, true)
+  assert.equal(saveRes.value.configured, true)
+  assert.equal(JSON.stringify(saveRes).includes(fakeSecret), false, 'saveKey RPC must never echo secret')
+
+  const statusRes = await composioMod.handleComposioRpc('status', {}, { rootDir: compTmp })
+  assert.equal(statusRes.ok, true)
+  assert.equal(statusRes.value.configured, true)
+  assert.equal(JSON.stringify(statusRes).includes(fakeSecret), false, 'status RPC must never echo secret')
+
+  const skillRes = await composioMod.handleComposioRpc('skill', { slug: 'composio' }, { rootDir: compTmp })
+  assert.equal(skillRes.ok, true)
+  assert.ok(skillRes.value.content.includes('COMPOSIO_SEARCH_SKILLS'))
+
+  const clearRes = await composioMod.handleComposioRpc('clearKey', {}, { rootDir: compTmp })
+  assert.equal(clearRes.ok, true)
+  assert.equal(clearRes.value.configured, false)
+} finally {
+  if (savedEnvKey === undefined) delete process.env.COMPOSIO_API_KEY
+  else process.env.COMPOSIO_API_KEY = savedEnvKey
+  await fsp.rm(compTmp, { recursive: true, force: true })
+}
+console.log('  OK: ecom-plugin-composio tools, RPC, secret masking, and skill loader passed')
+
+// 10b. Persistent Browser plugin
+const browserMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'index.js')).href
+)
+assert.equal(browserMod.name, 'ecom-browser')
+const savedBrowserPort = process.env.ECOM_BROWSER_PORT
+delete process.env.ECOM_BROWSER_PORT
+assert.equal(browserMod.getBrowserPort(), 9355, 'default browser port must be 9355')
+assert.notEqual(browserMod.getBrowserPort(), 9344, 'must never collide with port 9344')
+process.env.ECOM_BROWSER_PORT = '9344'
+assert.equal(browserMod.getBrowserPort(), 9355, 'reserved port 9344 must be rejected')
+if (savedBrowserPort === undefined) delete process.env.ECOM_BROWSER_PORT
+else process.env.ECOM_BROWSER_PORT = savedBrowserPort
+assert.ok(browserMod.getBrowserProfileDir().includes('agent-browser-profile'))
+
+const browserTools = new Map()
+let browserRpc = null
+browserMod.apply({
+  inject(deps, fn) {
+    if (deps.includes('tools')) {
+      fn({ tools: { register: (t) => browserTools.set(t.name, t) } })
+    }
+    if (deps.includes('systemPrompt')) {
+      fn({ effect: (s) => s(), systemPrompt: { section: () => () => {} } })
+    }
+    if (deps.includes('connection') && deps.includes('webServer')) {
+      fn({
+        connection: {
+          rpc: {
+            handle: (ch, h) => {
+              assert.equal(ch, '/ecom-browser')
+              browserRpc = h
+            },
+          },
+        },
+      })
+    }
+  },
+})
+for (const tn of ['browser_status', 'browser_ensure', 'browser_open_setup']) {
+  assert.ok(browserTools.has(tn), `expected ${tn}`)
+}
+assert.ok(browserRpc)
+const brSkill = await browserMod.handleBrowserRpc('skill', {})
+assert.equal(brSkill.ok, true)
+assert.ok(brSkill.value.content.includes('9355'))
+const brStatus = await browserMod.handleBrowserRpc('status', {})
+assert.equal(brStatus.ok, true)
+assert.equal(brStatus.value.port, 9355)
+console.log('  OK: ecom-plugin-browser tools, port 9355 isolation, RPC, and skill loader passed')
+
+// 10c. Computer Use plugin
+const cuaMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-computer-use', 'src', 'index.js')).href
+)
+assert.equal(cuaMod.name, 'ecom-computer-use')
+const cuaTools = new Map()
+let cuaPrompt = null
+cuaMod.apply({
+  get(svc) {
+    if (svc === 'cuaEnabled') return false
+    return undefined
+  },
+  inject(deps, fn) {
+    if (deps.includes('tools')) {
+      fn({ tools: { register: (t) => cuaTools.set(t.name, t) } })
+    }
+    if (deps.includes('systemPrompt')) {
+      fn({
+        effect: (s) => s(),
+        systemPrompt: {
+          section: (def) => {
+            cuaPrompt = def
+            return () => {}
+          },
+        },
+      })
+    }
+  },
+})
+assert.ok(cuaTools.has('computer_use_status'))
+assert.ok(cuaPrompt && cuaPrompt.name === 'ecom-computer-use')
+const cuaStatus = await cuaTools.get('computer_use_status').execute({})
+assert.equal(cuaStatus.skillName, 'skydive-computer-use')
+assert.equal(typeof cuaStatus.supportedPlatform, 'boolean')
+assert.equal(cuaStatus.cuaEnabled, false)
+console.log('  OK: ecom-plugin-computer-use tool and systemPrompt passed')
 
 console.log('\nAll verification checks passed.')

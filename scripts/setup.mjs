@@ -8,6 +8,7 @@ import {
   runNodeScriptOrExit,
   runPnpmOrExit,
 } from './_lib.mjs'
+import { discoverWorkspaceBundles } from './update.mjs'
 
 const PROFILE = 'web'
 const PROFILE_PKG = path.join(DSH_HOME, 'profiles', PROFILE, 'package.json')
@@ -61,7 +62,8 @@ for (const bundle of ['@deepseek-ai/dsh-client-ui-connectors']) {
 
 fs.writeFileSync(PROFILE_PKG, JSON.stringify(pkg, null, 2) + '\n')
 
-console.log('\n=== 5. Link custom ecommerce harness bundles ===')
+console.log('\n=== 5. Link custom harness and official plugin bundles ===')
+const workspaceBundles = discoverWorkspaceBundles(ROOT_DIR)
 runPnpmOrExit([
   'exec',
   'dsh',
@@ -69,8 +71,7 @@ runPnpmOrExit([
   '--profile',
   PROFILE,
   'add',
-  './packages/ecom-harness-bundle',
-  './packages/ecom-bots',
+  ...workspaceBundles,
 ])
 
 console.log('\n=== 6. Initialize .env ===')

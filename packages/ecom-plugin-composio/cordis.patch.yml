@@ -1,0 +1,22 @@
+- insert:
+    - id: mcp-server-composio
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: composio
+        transport: streamable-http
+        url: https://connect.composio.dev/mcp
+        headers:
+          x-consumer-api-key: '${credential:COMPOSIO_API_KEY}'
+        toolLoading: on-demand
+        startupTimeoutMs: 30000
+
+    - id: ecom-composio
+      name: ecom-dsh-composio
+
+    - id: ecom-composio-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: ecom-composio
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-composio/package.json')), 'skills')

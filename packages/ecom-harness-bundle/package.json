@@ -23,7 +23,6 @@
     "bundle": {
       "patch": [
         "./patches/models.patch.yml",
-        "./patches/mcp.patch.yml",
         "./patches/tools.patch.yml",
         "./patches/preset.patch.yml"
       ]

@@ -1,0 +1,21 @@
+- insert:
+    - id: mcp-server-playwright
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: playwright
+        transport: stdio
+        command: npx
+        args: !!js "process.platform === 'linux' && process.getBuiltinModule('node:fs').existsSync('/usr/bin/google-chrome') ? ['-y', '@playwright/mcp@latest', '--headless', '--no-sandbox', '--executable-path', '/usr/bin/google-chrome'] : ['-y', '@playwright/mcp@latest', '--headless']"
+        toolLoading: on-demand
+        startupTimeoutMs: 30000
+
+    - id: ecom-browser
+      name: ecom-dsh-browser
+
+    - id: ecom-browser-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: ecom-browser
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-browser/package.json')), 'skills')
