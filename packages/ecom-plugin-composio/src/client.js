@@ -8,32 +8,23 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
 
-    const PANEL_ID = 'ecom-composio'
+    const SECTION_ID = 'ecom-composio'
     const STYLE_ID = 'ecom-dsh-composio-styles'
 
     const CSS = `
-      .ec-page {
-        height: 100%;
-        overflow-y: auto;
-        padding: 28px 32px 48px;
-        background: var(--dsw-alias-bg-base, #ffffff);
-        color: var(--dsw-alias-label-primary, #111827);
-        font-family: inherit;
-        box-sizing: border-box;
-      }
-      .ec-wrap {
-        max-width: 920px;
-        margin: 0 auto;
+      .ec-root {
         display: flex;
         flex-direction: column;
-        gap: 20px;
+        gap: 14px;
+        color: var(--dsw-alias-label-primary, #111827);
+        font-family: inherit;
       }
-      .ec-header {
+      .ec-head {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-start;
+        align-items: center;
         justify-content: space-between;
-        gap: 16px;
+        gap: 12px;
       }
       .ec-title-row {
         display: flex;
@@ -41,78 +32,57 @@ window.__ModuleLoader__.load({
         gap: 10px;
       }
       .ec-title {
-        font-size: 24px;
+        font-size: 18px;
         font-weight: 650;
         margin: 0;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.01em;
       }
-      .ec-subtitle {
-        margin: 4px 0 0;
-        font-size: 13.5px;
+      .ec-sub {
+        margin: 2px 0 0;
+        font-size: 13px;
         color: var(--dsw-alias-label-secondary, #6b7280);
       }
       .ec-pill {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 4px 10px;
+        padding: 3px 10px;
         border-radius: 999px;
         font-size: 12px;
         font-weight: 600;
         border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
         background: var(--dsw-alias-bg-layer-2, #f3f4f6);
-        color: var(--dsw-alias-label-primary, #111827);
       }
       .ec-dot {
         width: 7px;
         height: 7px;
         border-radius: 999px;
       }
-      .ec-controls {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
       .ec-card {
         background: var(--dsw-alias-bg-layer-1, #f9fafb);
         border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
         border-radius: var(--dsw-radius-xl, 14px);
-        padding: 18px 20px;
+        padding: 16px 18px;
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 10px;
       }
       .ec-card-title {
-        font-size: 15px;
+        font-size: 14px;
         font-weight: 650;
         margin: 0;
       }
       .ec-meta {
-        font-size: 13px;
+        font-size: 12.5px;
         color: var(--dsw-alias-label-secondary, #6b7280);
         margin: 0;
-        line-height: 1.5;
+        line-height: 1.45;
       }
-      .ec-key-row {
+      .ec-row {
         display: flex;
-        gap: 8px;
         flex-wrap: wrap;
+        gap: 8px;
         align-items: center;
-      }
-      .ec-input {
-        flex: 1;
-        min-width: 220px;
-        padding: 9px 12px;
-        border-radius: var(--dsw-radius-md, 10px);
-        border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,0.14));
-        background: var(--dsw-alias-bg-base, #ffffff);
-        color: var(--dsw-alias-label-primary, #111827);
-        font-size: 13.5px;
-        outline: none;
-      }
-      .ec-input:focus {
-        border-color: var(--dsw-alias-brand-primary, #4d6bfe);
       }
       .ec-btn {
         display: inline-flex;
@@ -127,7 +97,7 @@ window.__ModuleLoader__.load({
         font-size: 13px;
         font-weight: 550;
         cursor: pointer;
-        transition: background 120ms ease;
+        text-decoration: none;
       }
       .ec-btn:hover:not(:disabled) {
         background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,0.05));
@@ -153,18 +123,10 @@ window.__ModuleLoader__.load({
         padding: 6px 11px;
         font-size: 12.5px;
       }
-      .ec-link {
-        color: var(--dsw-alias-brand-primary, #4d6bfe);
-        text-decoration: none;
-        font-weight: 550;
-      }
-      .ec-link:hover {
-        text-decoration: underline;
-      }
       .ec-banner {
-        padding: 10px 14px;
+        padding: 9px 12px;
         border-radius: var(--dsw-radius-md, 10px);
-        font-size: 13px;
+        font-size: 12.5px;
         border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
         background: var(--dsw-alias-bg-layer-2, #f3f4f6);
       }
@@ -178,41 +140,21 @@ window.__ModuleLoader__.load({
         border-color: rgba(16, 185, 129, 0.28);
         background: rgba(16, 185, 129, 0.06);
       }
-      .ec-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-        gap: 12px;
-      }
-      .ec-skill-card {
-        text-align: left;
-        background: var(--dsw-alias-bg-base, #ffffff);
-        border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
-        border-radius: var(--dsw-radius-md, 10px);
-        padding: 14px 15px;
-        display: flex;
-        flex-direction: column;
+      .ec-chip {
+        display: inline-flex;
+        align-items: center;
         gap: 6px;
-        cursor: pointer;
+        padding: 6px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.1));
+        background: var(--dsw-alias-bg-base, #ffffff);
         color: inherit;
-        transition: border-color 120ms ease, background 120ms ease;
-      }
-      .ec-skill-card:hover {
-        border-color: var(--dsw-alias-brand-primary, #4d6bfe);
-        background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,0.02));
-      }
-      .ec-skill-name {
-        font-size: 13.5px;
-        font-weight: 650;
-      }
-      .ec-skill-desc {
         font-size: 12.5px;
-        color: var(--dsw-alias-label-secondary, #6b7280);
-        line-height: 1.45;
+        font-weight: 550;
+        cursor: pointer;
       }
-      .ec-actions-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
+      .ec-chip:hover {
+        border-color: var(--dsw-alias-brand-primary, #4d6bfe);
       }
       .ec-backdrop {
         position: fixed;
@@ -222,11 +164,11 @@ window.__ModuleLoader__.load({
         align-items: center;
         justify-content: center;
         padding: 20px;
-        z-index: 9999;
+        z-index: 10050;
       }
       .ec-modal {
-        width: min(760px, 100%);
-        max-height: 84vh;
+        width: min(740px, 100%);
+        max-height: 82vh;
         background: var(--dsw-alias-bg-overlay, #ffffff);
         color: var(--dsw-alias-label-primary, #111827);
         border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.1));
@@ -239,14 +181,12 @@ window.__ModuleLoader__.load({
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 16px 20px;
+        padding: 14px 18px;
         border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
       }
       .ec-modal-body {
-        padding: 18px 20px;
+        padding: 16px 18px;
         overflow-y: auto;
-        font-size: 13px;
-        line-height: 1.55;
       }
       .ec-pre {
         margin: 0;
@@ -279,8 +219,8 @@ window.__ModuleLoader__.load({
       return h(
         'svg',
         {
-          width: props.size || 18,
-          height: props.size || 18,
+          width: (props && props.size) || 18,
+          height: (props && props.size) || 18,
           viewBox: '0 0 24 24',
           fill: 'none',
           stroke: 'currentColor',
@@ -297,48 +237,86 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function badgeInfo(status) {
-      if (!status || !status.configured) {
-        return { label: 'Key Needed', color: 'var(--dsw-alias-state-warn-primary, #d97706)' }
-      }
-      const state = String((status.mcp && status.mcp.status) || '').toLowerCase()
-      if (state === 'connected' || state === 'ready' || state === 'online') {
-        return { label: 'Connected', color: 'var(--dsw-alias-state-success-primary, #10b981)' }
-      }
-      if (state === 'connecting' || state === 'reconnecting' || state === 'starting') {
-        return { label: 'Connecting', color: 'var(--dsw-alias-state-warn-primary, #d97706)' }
-      }
-      if (state === 'error' || state === 'failed' || state === 'disconnected') {
-        return { label: 'Needs Attention', color: 'var(--dsw-alias-state-error-primary, #dc2626)' }
-      }
-      return { label: state || 'Key Saved', color: 'var(--dsw-alias-state-success-primary, #10b981)' }
+    function isAuthActive(auth) {
+      return Boolean(
+        auth &&
+          (auth.phase === 'starting' ||
+            auth.phase === 'waiting-browser' ||
+            auth.phase === 'exchanging' ||
+            auth.phase === 'committing'),
+      )
     }
 
-    function createComposioPage(ctx) {
-      return function ComposioPage() {
+    function badgeInfo(status) {
+      const mcp = (status && status.mcp) || {}
+      const state = String(mcp.state || '').toLowerCase()
+      const auth = mcp.authorization
+      if (state === 'connected') {
+        return {
+          label: mcp.toolCount ? 'Connected · ' + mcp.toolCount + ' tools' : 'Connected',
+          color: 'var(--dsw-alias-state-success-primary, #10b981)',
+        }
+      }
+      if (isAuthActive(auth)) {
+        return {
+          label: auth.phase === 'waiting-browser' ? 'Waiting for Browser Sign-In' : 'Signing In...',
+          color: 'var(--dsw-alias-brand-primary, #4d6bfe)',
+        }
+      }
+      if (state === 'waiting-authorization') {
+        return {
+          label: 'Ready to Connect',
+          color: 'var(--dsw-alias-state-warn-primary, #d97706)',
+        }
+      }
+      if (state === 'connecting' || state === 'reconnecting') {
+        return {
+          label: 'Connecting...',
+          color: 'var(--dsw-alias-state-warn-primary, #d97706)',
+        }
+      }
+      if (state === 'failed' || state === 'error') {
+        return {
+          label: 'Needs Attention',
+          color: 'var(--dsw-alias-state-error-primary, #dc2626)',
+        }
+      }
+      return {
+        label: 'Not Connected',
+        color: 'var(--dsw-alias-label-tertiary, #9ca3af)',
+      }
+    }
+
+    function createComposioSection(ctx) {
+      return function ComposioSection(props) {
         const [status, setStatus] = React.useState(null)
         const [loading, setLoading] = React.useState(true)
         const [busy, setBusy] = React.useState('')
         const [error, setError] = React.useState('')
         const [notice, setNotice] = React.useState('')
-        const [apiKeyInput, setApiKeyInput] = React.useState('')
-        const [confirmClear, setConfirmClear] = React.useState(false)
+        const [confirmSignOut, setConfirmSignOut] = React.useState(false)
         const [skillModal, setSkillModal] = React.useState(null)
-        const [copiedLabel, setCopiedLabel] = React.useState('')
 
-        const loadStatus = React.useCallback(async () => {
-          setLoading(true)
-          setError('')
+        const loadStatus = React.useCallback(async ({ silent = false } = {}) => {
+          if (!silent) setLoading(true)
           try {
             const res = await ctx.connection.rpc.call('/ecom-composio', 'status', {})
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to load Composio status')
             }
             setStatus(res.value)
+            if (res.value && res.value.connected) {
+              setError('')
+              setNotice((prev) =>
+                prev && prev.includes('Browser sign-in opened')
+                  ? 'Connected to Composio.'
+                  : prev,
+              )
+            }
           } catch (err) {
-            setError(err instanceof Error ? err.message : String(err))
+            if (!silent) setError(err instanceof Error ? err.message : String(err))
           } finally {
-            setLoading(false)
+            if (!silent) setLoading(false)
           }
         }, [])
 
@@ -351,28 +329,36 @@ window.__ModuleLoader__.load({
           }
         }, [loadStatus])
 
-        const handleSaveKey = async (e) => {
-          if (e && e.preventDefault) e.preventDefault()
-          const trimmed = apiKeyInput.trim()
-          if (!trimmed) {
-            setError('Paste your Composio API key first.')
-            return
-          }
-          setBusy('save')
+        const auth = status && status.mcp && status.mcp.authorization
+        const polling = isAuthActive(auth) || (status && status.mcp && status.mcp.state === 'connecting')
+
+        React.useEffect(() => {
+          if (!polling) return undefined
+          const timer = setInterval(() => {
+            loadStatus({ silent: true })
+          }, 1500)
+          return () => clearInterval(timer)
+        }, [polling, loadStatus])
+
+        const handleConnect = async () => {
+          setBusy('auth')
           setError('')
           setNotice('')
           try {
-            const res = await ctx.connection.rpc.call('/ecom-composio', 'saveKey', { apiKey: trimmed })
+            const res = await ctx.connection.rpc.call('/ecom-composio', 'startAuth', { openBrowser: true })
             if (!res || !res.ok) {
-              throw new Error((res && res.error && res.error.message) || 'Failed to save key')
+              throw new Error((res && res.error && res.error.message) || 'Could not start Composio sign-in')
             }
-            setApiKeyInput('')
             setStatus(res.value)
-            setNotice(
-              res.value.reconnectError
-                ? 'Key saved to .env. Click Reconnect once the server finishes starting.'
-                : 'Key saved to .env and Composio reconnected.',
-            )
+            const nextAuth = res.value.authorization || (res.value.mcp && res.value.mcp.authorization)
+            if (nextAuth && nextAuth.authorizationUrl) {
+              if (!res.value.openedBrowser && typeof window !== 'undefined') {
+                window.open(nextAuth.authorizationUrl, '_blank', 'noopener,noreferrer')
+              }
+              setNotice('Browser sign-in opened. Approve access there and this connects automatically.')
+            } else if (nextAuth && nextAuth.phase === 'failed') {
+              setError(nextAuth.lastError || 'OAuth sign-in failed.')
+            }
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -380,18 +366,38 @@ window.__ModuleLoader__.load({
           }
         }
 
-        const handleClearKey = async () => {
-          setBusy('clear')
+        const handleCancelAuth = async () => {
+          setBusy('cancel')
           setError('')
           setNotice('')
           try {
-            const res = await ctx.connection.rpc.call('/ecom-composio', 'clearKey', {})
+            const res = await ctx.connection.rpc.call('/ecom-composio', 'cancelAuth', {
+              id: auth && auth.id,
+            })
             if (!res || !res.ok) {
-              throw new Error((res && res.error && res.error.message) || 'Failed to remove key')
+              throw new Error((res && res.error && res.error.message) || 'Could not cancel sign-in')
             }
-            setConfirmClear(false)
             setStatus(res.value)
-            setNotice('Composio key removed from .env.')
+            setNotice('Sign-in cancelled.')
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err))
+          } finally {
+            setBusy('')
+          }
+        }
+
+        const handleSignOut = async () => {
+          setBusy('signout')
+          setError('')
+          setNotice('')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-composio', 'signOut', {})
+            if (!res || !res.ok) {
+              throw new Error((res && res.error && res.error.message) || 'Sign out failed')
+            }
+            setConfirmSignOut(false)
+            setStatus(res.value)
+            setNotice('Signed out of Composio.')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -411,32 +417,9 @@ window.__ModuleLoader__.load({
             setStatus(res.value)
             const probe = res.value.probe
             if (probe && probe.ok) {
-              setNotice('Connection test passed' + (probe.toolCount ? ' (' + probe.toolCount + ' tools ready).' : '.'))
+              setNotice('Verified live' + (probe.toolCount ? ' (' + probe.toolCount + ' tools ready).' : '.'))
             } else {
-              setError((probe && probe.message) || 'Connection test did not pass yet. Check your key and click Reconnect.')
-            }
-          } catch (err) {
-            setError(err instanceof Error ? err.message : String(err))
-          } finally {
-            setBusy('')
-          }
-        }
-
-        const handleReconnect = async () => {
-          setBusy('reconnect')
-          setError('')
-          setNotice('')
-          try {
-            const res = await ctx.connection.rpc.call('/ecom-composio', 'reconnect', { probe: true })
-            if (!res || !res.ok) {
-              throw new Error((res && res.error && res.error.message) || 'Reconnect failed')
-            }
-            setStatus(res.value)
-            const probe = res.value.probe
-            if (probe && probe.ok) {
-              setNotice('Reconnected and verified.')
-            } else {
-              setNotice('Reconnect triggered. Status: ' + ((res.value.mcp && res.value.mcp.status) || 'unknown') + '.')
+              setError((probe && probe.message) || 'Connection test failed.')
             }
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
@@ -455,240 +438,213 @@ window.__ModuleLoader__.load({
           setSkillModal(res.value)
         }
 
-        const runQuickPrompt = (label, prompt) => {
+        const startChat = (prompt) => {
           if (ctx.uiWorkspace && typeof ctx.uiWorkspace.startSession === 'function') {
             ctx.uiWorkspace.startSession(undefined, {
               agentPreset: 'standard',
               prompt,
               whenDraftExists: 'append',
             })
-            return
-          }
-          if (typeof navigator !== 'undefined' && navigator.clipboard) {
-            navigator.clipboard.writeText(prompt)
-            setCopiedLabel(label)
-            setTimeout(() => setCopiedLabel(''), 1800)
+            if (props && typeof props.close === 'function') props.close()
           }
         }
 
         const badge = badgeInfo(status)
         const skills = (status && Array.isArray(status.skills) ? status.skills : []) || []
         const mcp = (status && status.mcp) || {}
+        const connected = Boolean(status && status.connected)
+        const authUrl = auth && auth.authorizationUrl
 
         return h(
           'div',
-          { className: 'ec-page' },
+          { className: 'ec-root' },
           h(
             'div',
-            { className: 'ec-wrap' },
+            { className: 'ec-head' },
             h(
               'div',
-              { className: 'ec-header' },
+              null,
               h(
                 'div',
-                null,
+                { className: 'ec-title-row' },
+                h('h2', { className: 'ec-title' }, 'Composio'),
                 h(
-                  'div',
-                  { className: 'ec-title-row' },
-                  h('h1', { className: 'ec-title' }, 'Composio'),
-                  h(
-                    'span',
-                    { className: 'ec-pill' },
-                    h('span', { className: 'ec-dot', style: { background: badge.color } }),
-                    badge.label,
-                  ),
-                ),
-                h(
-                  'p',
-                  { className: 'ec-subtitle' },
-                  'Connect 500+ apps and load your custom saved skills on demand.',
+                  'span',
+                  { className: 'ec-pill' },
+                  h('span', { className: 'ec-dot', style: { background: badge.color } }),
+                  badge.label,
                 ),
               ),
-              h(
-                'div',
-                { className: 'ec-controls' },
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'ec-btn ec-btn-sm',
-                    disabled: Boolean(busy),
-                    onClick: handleTest,
-                  },
-                  busy === 'probe' ? 'Testing...' : 'Test',
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'ec-btn ec-btn-sm',
-                    disabled: Boolean(busy),
-                    onClick: handleReconnect,
-                  },
-                  busy === 'reconnect' ? 'Reconnecting...' : 'Reconnect',
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'ec-btn ec-btn-sm',
-                    disabled: loading,
-                    onClick: loadStatus,
-                  },
-                  'Refresh',
-                ),
-              ),
+              h('p', { className: 'ec-sub' }, '1-click OAuth for 500+ apps and your saved custom skills.'),
             ),
-            error ? h('div', { className: 'ec-banner ec-banner-error' }, error) : null,
-            notice ? h('div', { className: 'ec-banner ec-banner-ok' }, notice) : null,
             h(
               'div',
-              { className: 'ec-card' },
-              h('h2', { className: 'ec-card-title' }, 'API Key'),
-              h(
-                'p',
-                { className: 'ec-meta' },
-                loading
-                  ? 'Checking status...'
-                  : status && status.configured
-                    ? 'Current key source: ' + status.keySource + '. MCP state: ' + (mcp.status || 'ready') + (mcp.toolCount ? ' (' + mcp.toolCount + ' tools)' : '') + '.'
-                    : 'No Composio API key saved yet. Grab yours from the Composio dashboard and paste it below.',
-              ),
-              mcp && mcp.error
-                ? h('div', { className: 'ec-banner ec-banner-error' }, mcp.error)
+              { className: 'ec-row' },
+              connected
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'ec-btn ec-btn-sm',
+                      disabled: Boolean(busy),
+                      onClick: handleTest,
+                    },
+                    busy === 'probe' ? 'Testing...' : 'Test',
+                  )
                 : null,
               h(
-                'form',
-                { className: 'ec-key-row', onSubmit: handleSaveKey },
-                h('input', {
-                  type: 'password',
-                  autoComplete: 'off',
-                  className: 'ec-input',
-                  placeholder: status && status.configured ? 'Paste a new key to replace...' : 'Paste COMPOSIO_API_KEY...',
-                  value: apiKeyInput,
-                  onChange: (e) => setApiKeyInput(e.target.value),
-                }),
-                h(
-                  'button',
-                  {
-                    type: 'submit',
-                    className: 'ec-btn ec-btn-primary',
-                    disabled: Boolean(busy) || !apiKeyInput.trim(),
-                  },
-                  busy === 'save' ? 'Saving...' : 'Save & Connect',
-                ),
-                status && status.configured
-                  ? confirmClear
-                    ? h(
-                        React.Fragment,
-                        null,
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'ec-btn ec-btn-danger ec-btn-sm',
-                            disabled: Boolean(busy),
-                            onClick: handleClearKey,
-                          },
-                          'Confirm Remove',
-                        ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'ec-btn ec-btn-sm',
-                            onClick: () => setConfirmClear(false),
-                          },
-                          'Cancel',
-                        ),
-                      )
-                    : h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ec-btn ec-btn-sm',
+                  disabled: loading,
+                  onClick: () => loadStatus(),
+                },
+                'Refresh',
+              ),
+            ),
+          ),
+          error ? h('div', { className: 'ec-banner ec-banner-error' }, error) : null,
+          notice ? h('div', { className: 'ec-banner ec-banner-ok' }, notice) : null,
+          h(
+            'div',
+            { className: 'ec-card' },
+            h('h3', { className: 'ec-card-title' }, connected ? 'Account Connected' : 'Connect in 1 Click'),
+            h(
+              'p',
+              { className: 'ec-meta' },
+              loading
+                ? 'Checking connection...'
+                : connected
+                  ? 'Signed in with OAuth. ' + (mcp.toolCount || 0) + ' tools load on demand whenever you ask.'
+                  : isAuthActive(auth)
+                    ? 'Approve access in your browser tab. This connects automatically.'
+                    : 'Sign in with Composio OAuth. No API keys to copy or paste.',
+            ),
+            auth && auth.phase === 'failed' && auth.lastError
+              ? h('div', { className: 'ec-banner ec-banner-error' }, auth.lastError)
+              : null,
+            h(
+              'div',
+              { className: 'ec-row' },
+              connected
+                ? confirmSignOut
+                  ? h(
+                      React.Fragment,
+                      null,
+                      h(
                         'button',
                         {
                           type: 'button',
                           className: 'ec-btn ec-btn-danger ec-btn-sm',
                           disabled: Boolean(busy),
-                          onClick: () => setConfirmClear(true),
+                          onClick: handleSignOut,
                         },
-                        'Remove Key',
-                      )
-                  : null,
-              ),
-              h(
-                'p',
-                { className: 'ec-meta' },
-                'Stored locally in .env, never printed or shared. ',
-                h(
-                  'a',
-                  {
-                    className: 'ec-link',
-                    href: (status && status.dashboardUrl) || 'https://dashboard.composio.dev',
-                    target: '_blank',
-                    rel: 'noreferrer',
-                  },
-                  'Open Composio Dashboard',
-                ),
-              ),
+                        busy === 'signout' ? 'Signing out...' : 'Confirm Sign Out',
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'ec-btn ec-btn-sm',
+                          onClick: () => setConfirmSignOut(false),
+                        },
+                        'Cancel',
+                      ),
+                    )
+                  : h(
+                      React.Fragment,
+                      null,
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'ec-btn ec-btn-primary ec-btn-sm',
+                          onClick: () =>
+                            startChat(
+                              'Use COMPOSIO_SEARCH_SKILLS to list my saved custom skills and check which apps are connected.',
+                            ),
+                        },
+                        'Check My Apps & Skills',
+                      ),
+                      h(
+                        'a',
+                        {
+                          className: 'ec-btn ec-btn-sm',
+                          href: (status && status.dashboardUrl) || 'https://dashboard.composio.dev',
+                          target: '_blank',
+                          rel: 'noreferrer',
+                        },
+                        'Open Dashboard',
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'ec-btn ec-btn-danger ec-btn-sm',
+                          disabled: Boolean(busy),
+                          onClick: () => setConfirmSignOut(true),
+                        },
+                        'Sign Out',
+                      ),
+                    )
+                : isAuthActive(auth)
+                  ? h(
+                      React.Fragment,
+                      null,
+                      authUrl
+                        ? h(
+                            'a',
+                            {
+                              className: 'ec-btn ec-btn-primary',
+                              href: authUrl,
+                              target: '_blank',
+                              rel: 'noreferrer',
+                            },
+                            'Open Sign-In Page',
+                          )
+                        : null,
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'ec-btn ec-btn-sm',
+                          disabled: Boolean(busy),
+                          onClick: handleCancelAuth,
+                        },
+                        'Cancel',
+                      ),
+                    )
+                  : h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'ec-btn ec-btn-primary',
+                        disabled: Boolean(busy),
+                        onClick: handleConnect,
+                      },
+                      busy === 'auth' ? 'Opening Browser...' : 'Connect with Composio',
+                    ),
             ),
+          ),
+          h(
+            'div',
+            { className: 'ec-card' },
+            h('h3', { className: 'ec-card-title' }, 'Bundled Playbooks'),
             h(
               'div',
-              { className: 'ec-card' },
-              h('h2', { className: 'ec-card-title' }, 'Quick Actions'),
-              h(
-                'div',
-                { className: 'ec-actions-row' },
+              { className: 'ec-row' },
+              skills.map((sk) =>
                 h(
                   'button',
                   {
+                    key: sk.slug,
                     type: 'button',
-                    className: 'ec-btn',
-                    onClick: () =>
-                      runQuickPrompt(
-                        'apps',
-                        'Load Composio tools and check which apps are currently connected for me. Summarize them briefly with status.',
-                      ),
+                    className: 'ec-chip',
+                    title: sk.description,
+                    onClick: () => openSkill(sk.slug),
                   },
-                  copiedLabel === 'apps' ? 'Copied Prompt' : 'Check My Connected Apps',
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'ec-btn',
-                    onClick: () =>
-                      runQuickPrompt(
-                        'skills',
-                        'Use COMPOSIO_SEARCH_SKILLS to list my saved custom skills in Composio and summarize what each one does.',
-                      ),
-                  },
-                  copiedLabel === 'skills' ? 'Copied Prompt' : 'List My Saved Skills',
-                ),
-              ),
-            ),
-            h(
-              'div',
-              { className: 'ec-card' },
-              h('h2', { className: 'ec-card-title' }, 'Composio Skills'),
-              h(
-                'p',
-                { className: 'ec-meta' },
-                'Click any bundled skill to inspect its playbook.',
-              ),
-              h(
-                'div',
-                { className: 'ec-grid' },
-                skills.map((sk) =>
-                  h(
-                    'button',
-                    {
-                      key: sk.slug,
-                      type: 'button',
-                      className: 'ec-skill-card',
-                      onClick: () => openSkill(sk.slug),
-                    },
-                    h('span', { className: 'ec-skill-name' }, sk.name),
-                    h('span', { className: 'ec-skill-desc' }, sk.description),
-                  ),
+                  sk.name,
                 ),
               ),
             ),
@@ -696,16 +652,10 @@ window.__ModuleLoader__.load({
           skillModal
             ? h(
                 'div',
-                {
-                  className: 'ec-backdrop',
-                  onClick: () => setSkillModal(null),
-                },
+                { className: 'ec-backdrop', onClick: () => setSkillModal(null) },
                 h(
                   'div',
-                  {
-                    className: 'ec-modal',
-                    onClick: (e) => e.stopPropagation(),
-                  },
+                  { className: 'ec-modal', onClick: (e) => e.stopPropagation() },
                   h(
                     'div',
                     { className: 'ec-modal-head' },
@@ -741,36 +691,36 @@ window.__ModuleLoader__.load({
         ensureStyles()
       }
 
-      const ComposioPage = createComposioPage(ctx)
+      const ComposioSection = createComposioSection(ctx)
 
       ctx.effect(
         () =>
-          ctx.slots.inject('main', () =>
+          ctx.slots.inject('settings.section', () =>
             ctx.slots.register(
               {
-                name: 'main',
-                key: PANEL_ID,
+                name: 'settings.section',
+                id: SECTION_ID,
+                order: 35,
+                label: () => 'Composio',
               },
-              ComposioPage,
+              ComposioSection,
             ),
           ),
-        'ecom-composio: main page',
+        'ecom-composio: settings section',
       )
 
       ctx.effect(
         () =>
-          ctx.slots.inject('sidebar.panellist', () =>
+          ctx.slots.inject('settings.section.icon', () =>
             ctx.slots.register(
               {
-                name: 'sidebar.panellist',
-                id: PANEL_ID,
-                order: 6,
-                label: () => 'Composio',
+                name: 'settings.section.icon',
+                id: SECTION_ID,
               },
               ComposioIcon,
             ),
           ),
-        'ecom-composio: sidebar entry',
+        'ecom-composio: settings icon',
       )
     }
 

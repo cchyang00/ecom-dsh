@@ -8,32 +8,23 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
 
-    const PANEL_ID = 'ecom-browser'
+    const SECTION_ID = 'ecom-browser'
     const STYLE_ID = 'ecom-dsh-browser-styles'
 
     const CSS = `
-      .ebr-page {
-        height: 100%;
-        overflow-y: auto;
-        padding: 28px 32px 48px;
-        background: var(--dsw-alias-bg-base, #ffffff);
-        color: var(--dsw-alias-label-primary, #111827);
-        font-family: inherit;
-        box-sizing: border-box;
-      }
-      .ebr-wrap {
-        max-width: 920px;
-        margin: 0 auto;
+      .ebr-root {
         display: flex;
         flex-direction: column;
-        gap: 20px;
+        gap: 14px;
+        color: var(--dsw-alias-label-primary, #111827);
+        font-family: inherit;
       }
-      .ebr-header {
+      .ebr-head {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-start;
+        align-items: center;
         justify-content: space-between;
-        gap: 16px;
+        gap: 12px;
       }
       .ebr-title-row {
         display: flex;
@@ -41,21 +32,21 @@ window.__ModuleLoader__.load({
         gap: 10px;
       }
       .ebr-title {
-        font-size: 24px;
+        font-size: 18px;
         font-weight: 650;
         margin: 0;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.01em;
       }
-      .ebr-subtitle {
-        margin: 4px 0 0;
-        font-size: 13.5px;
+      .ebr-sub {
+        margin: 2px 0 0;
+        font-size: 13px;
         color: var(--dsw-alias-label-secondary, #6b7280);
       }
       .ebr-pill {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 4px 10px;
+        padding: 3px 10px;
         border-radius: 999px;
         font-size: 12px;
         font-weight: 600;
@@ -67,52 +58,43 @@ window.__ModuleLoader__.load({
         height: 7px;
         border-radius: 999px;
       }
-      .ebr-controls {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        align-items: center;
-      }
       .ebr-card {
         background: var(--dsw-alias-bg-layer-1, #f9fafb);
         border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
         border-radius: var(--dsw-radius-xl, 14px);
-        padding: 18px 20px;
+        padding: 16px 18px;
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 10px;
       }
       .ebr-card-title {
-        font-size: 15px;
+        font-size: 14px;
         font-weight: 650;
         margin: 0;
       }
       .ebr-meta {
-        font-size: 13px;
+        font-size: 12.5px;
         color: var(--dsw-alias-label-secondary, #6b7280);
         margin: 0;
-        line-height: 1.5;
+        line-height: 1.45;
         word-break: break-all;
       }
       .ebr-row {
         display: flex;
-        gap: 8px;
         flex-wrap: wrap;
+        gap: 8px;
         align-items: center;
       }
       .ebr-input {
         flex: 1;
-        min-width: 240px;
-        padding: 9px 12px;
+        min-width: 200px;
+        padding: 8px 11px;
         border-radius: var(--dsw-radius-md, 10px);
         border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,0.14));
         background: var(--dsw-alias-bg-base, #ffffff);
         color: var(--dsw-alias-label-primary, #111827);
-        font-size: 13.5px;
+        font-size: 13px;
         outline: none;
-      }
-      .ebr-input:focus {
-        border-color: var(--dsw-alias-brand-primary, #4d6bfe);
       }
       .ebr-btn {
         display: inline-flex;
@@ -140,18 +122,14 @@ window.__ModuleLoader__.load({
         border-color: var(--dsw-alias-brand-primary, #4d6bfe);
         color: #ffffff;
       }
-      .ebr-btn-primary:hover:not(:disabled) {
-        opacity: 0.92;
-        background: var(--dsw-alias-brand-primary, #4d6bfe);
-      }
       .ebr-btn-sm {
         padding: 6px 11px;
         font-size: 12.5px;
       }
       .ebr-banner {
-        padding: 10px 14px;
+        padding: 9px 12px;
         border-radius: var(--dsw-radius-md, 10px);
-        font-size: 13px;
+        font-size: 12.5px;
         border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
         background: var(--dsw-alias-bg-layer-2, #f3f4f6);
       }
@@ -165,42 +143,37 @@ window.__ModuleLoader__.load({
         border-color: rgba(16, 185, 129, 0.28);
         background: rgba(16, 185, 129, 0.06);
       }
-      .ebr-tab-list {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
       .ebr-tab-item {
         background: var(--dsw-alias-bg-base, #ffffff);
         border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
         border-radius: var(--dsw-radius-md, 10px);
-        padding: 10px 12px;
+        padding: 8px 11px;
         display: flex;
         flex-direction: column;
         gap: 2px;
       }
       .ebr-tab-title {
-        font-size: 13.5px;
+        font-size: 13px;
         font-weight: 600;
       }
       .ebr-tab-url {
-        font-size: 12px;
+        font-size: 11.5px;
         color: var(--dsw-alias-label-tertiary, #6b7280);
-        word-break: break-all;
       }
-      .ebr-skill-card {
-        text-align: left;
-        background: var(--dsw-alias-bg-base, #ffffff);
-        border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
-        border-radius: var(--dsw-radius-md, 10px);
-        padding: 14px 15px;
-        display: flex;
-        flex-direction: column;
+      .ebr-chip {
+        display: inline-flex;
+        align-items: center;
         gap: 6px;
-        cursor: pointer;
+        padding: 6px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.1));
+        background: var(--dsw-alias-bg-base, #ffffff);
         color: inherit;
+        font-size: 12.5px;
+        font-weight: 550;
+        cursor: pointer;
       }
-      .ebr-skill-card:hover {
+      .ebr-chip:hover {
         border-color: var(--dsw-alias-brand-primary, #4d6bfe);
       }
       .ebr-backdrop {
@@ -211,11 +184,11 @@ window.__ModuleLoader__.load({
         align-items: center;
         justify-content: center;
         padding: 20px;
-        z-index: 9999;
+        z-index: 10050;
       }
       .ebr-modal {
-        width: min(760px, 100%);
-        max-height: 84vh;
+        width: min(740px, 100%);
+        max-height: 82vh;
         background: var(--dsw-alias-bg-overlay, #ffffff);
         color: var(--dsw-alias-label-primary, #111827);
         border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.1));
@@ -228,11 +201,11 @@ window.__ModuleLoader__.load({
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 16px 20px;
+        padding: 14px 18px;
         border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
       }
       .ebr-modal-body {
-        padding: 18px 20px;
+        padding: 16px 18px;
         overflow-y: auto;
       }
       .ebr-pre {
@@ -266,8 +239,8 @@ window.__ModuleLoader__.load({
       return h(
         'svg',
         {
-          width: props.size || 18,
-          height: props.size || 18,
+          width: (props && props.size) || 18,
+          height: (props && props.size) || 18,
           viewBox: '0 0 24 24',
           fill: 'none',
           stroke: 'currentColor',
@@ -290,8 +263,8 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function createBrowserPage(ctx) {
-      return function BrowserPage() {
+    function createBrowserSection(ctx) {
+      return function BrowserSection() {
         const [status, setStatus] = React.useState(null)
         const [loading, setLoading] = React.useState(true)
         const [busy, setBusy] = React.useState('')
@@ -335,7 +308,7 @@ window.__ModuleLoader__.load({
               throw new Error((res && res.error && res.error.message) || 'Failed to start browser')
             }
             setStatus(res.value)
-            setNotice('Persistent Agent Browser is ready on port ' + res.value.port + '.')
+            setNotice('Persistent Browser is live on port ' + res.value.port + '.')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -353,7 +326,7 @@ window.__ModuleLoader__.load({
               throw new Error((res && res.error && res.error.message) || 'Failed to open sign-in window')
             }
             setStatus(res.value)
-            setNotice('Opened sign-in tabs. Sign in once in that Chrome window and your sessions stay saved.')
+            setNotice('Opened sign-in tabs. Log in once and your sessions stay saved.')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -399,168 +372,127 @@ window.__ModuleLoader__.load({
 
         return h(
           'div',
-          { className: 'ebr-page' },
+          { className: 'ebr-root' },
           h(
             'div',
-            { className: 'ebr-wrap' },
+            { className: 'ebr-head' },
             h(
               'div',
-              { className: 'ebr-header' },
+              null,
               h(
                 'div',
-                null,
-                h(
-                  'div',
-                  { className: 'ebr-title-row' },
-                  h('h1', { className: 'ebr-title' }, 'Browser'),
-                  h(
-                    'span',
-                    { className: 'ebr-pill' },
-                    h('span', {
-                      className: 'ebr-dot',
-                      style: {
-                        background: running
-                          ? 'var(--dsw-alias-state-success-primary, #10b981)'
-                          : 'var(--dsw-alias-label-tertiary, #9ca3af)',
-                      },
-                    }),
-                    running ? 'Running · Port ' + port : 'Stopped · Port ' + port,
-                  ),
-                ),
-                h(
-                  'p',
-                  { className: 'ebr-subtitle' },
-                  'Dedicated auto-healing Chrome profile for signed-in web workflows.',
-                ),
-              ),
-              h(
-                'div',
-                { className: 'ebr-controls' },
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'ebr-btn ebr-btn-primary ebr-btn-sm',
-                    disabled: Boolean(busy),
-                    onClick: handleEnsure,
-                  },
-                  busy === 'ensure' ? 'Starting...' : 'Start / Heal Browser',
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'ebr-btn ebr-btn-sm',
-                    disabled: Boolean(busy),
-                    onClick: handleOpenSetup,
-                  },
-                  busy === 'setup' ? 'Opening...' : 'Open Sign-In Window',
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'ebr-btn ebr-btn-sm',
-                    disabled: loading,
-                    onClick: loadStatus,
-                  },
-                  'Refresh',
-                ),
-              ),
-            ),
-            error ? h('div', { className: 'ebr-banner ebr-banner-error' }, error) : null,
-            notice ? h('div', { className: 'ebr-banner ebr-banner-ok' }, notice) : null,
-            h(
-              'div',
-              { className: 'ebr-card' },
-              h('h2', { className: 'ebr-card-title' }, 'Dedicated Profile'),
-              h(
-                'p',
-                { className: 'ebr-meta' },
-                status ? status.profileDir : 'Checking profile path...',
-              ),
-              h(
-                'p',
-                { className: 'ebr-meta' },
-                'Isolated from your personal Chrome windows. Uses CDP port ' + port + ' and Playwright MCP as headless fallback.',
-              ),
-              h(
-                'form',
-                { className: 'ebr-row', onSubmit: handleOpenUrl },
-                h('input', {
-                  type: 'text',
-                  className: 'ebr-input',
-                  placeholder: 'Open a page in Persistent Browser (e.g. https://example.com)',
-                  value: urlInput,
-                  onChange: (e) => setUrlInput(e.target.value),
-                }),
-                h(
-                  'button',
-                  {
-                    type: 'submit',
-                    className: 'ebr-btn',
-                    disabled: Boolean(busy) || !urlInput.trim(),
-                  },
-                  busy === 'open' ? 'Opening...' : 'Open',
-                ),
-              ),
-            ),
-            h(
-              'div',
-              { className: 'ebr-card' },
-              h('h2', { className: 'ebr-card-title' }, 'Open Tabs (' + tabs.length + ')'),
-              loading
-                ? h('p', { className: 'ebr-meta' }, 'Checking tabs...')
-                : tabs.length === 0
-                  ? h(
-                      'p',
-                      { className: 'ebr-meta' },
-                      running
-                        ? 'No open page tabs yet.'
-                        : 'Browser is stopped. Click "Start / Heal Browser" or "Open Sign-In Window" to launch.',
-                    )
-                  : h(
-                      'div',
-                      { className: 'ebr-tab-list' },
-                      tabs.map((tab) =>
-                        h(
-                          'div',
-                          { key: tab.id || tab.url, className: 'ebr-tab-item' },
-                          h('span', { className: 'ebr-tab-title' }, tab.title || '(Untitled)'),
-                          h('span', { className: 'ebr-tab-url' }, displayHost(tab.url)),
-                        ),
-                      ),
-                    ),
-            ),
-            h(
-              'div',
-              { className: 'ebr-card' },
-              h('h2', { className: 'ebr-card-title' }, 'Persistent Browser Skill'),
-              h(
-                'button',
-                { type: 'button', className: 'ebr-skill-card', onClick: openSkill },
-                h('span', { className: 'ebr-tab-title' }, 'persistent-browser'),
+                { className: 'ebr-title-row' },
+                h('h2', { className: 'ebr-title' }, 'Persistent Browser'),
                 h(
                   'span',
-                  { className: 'ebr-meta' },
-                  'Auto-healing Chrome CDP workflow, prompt-injection firewall, and calm pauses on logins, 2FA, CAPTCHAs, and payments.',
+                  { className: 'ebr-pill' },
+                  h('span', {
+                    className: 'ebr-dot',
+                    style: {
+                      background: running
+                        ? 'var(--dsw-alias-state-success-primary, #10b981)'
+                        : 'var(--dsw-alias-label-tertiary, #9ca3af)',
+                    },
+                  }),
+                  running ? 'Running · Port ' + port : 'Stopped · Port ' + port,
                 ),
               ),
+              h('p', { className: 'ebr-sub' }, 'Dedicated auto-healing Chrome profile for signed-in web workflows.'),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'ebr-btn ebr-btn-sm',
+                disabled: loading,
+                onClick: loadStatus,
+              },
+              'Refresh',
             ),
           ),
+          error ? h('div', { className: 'ebr-banner ebr-banner-error' }, error) : null,
+          notice ? h('div', { className: 'ebr-banner ebr-banner-ok' }, notice) : null,
+          h(
+            'div',
+            { className: 'ebr-card' },
+            h('h3', { className: 'ebr-card-title' }, 'Quick Controls'),
+            h(
+              'div',
+              { className: 'ebr-row' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ebr-btn ebr-btn-primary ebr-btn-sm',
+                  disabled: Boolean(busy),
+                  onClick: handleEnsure,
+                },
+                busy === 'ensure' ? 'Starting...' : 'Start / Heal Browser',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ebr-btn ebr-btn-sm',
+                  disabled: Boolean(busy),
+                  onClick: handleOpenSetup,
+                },
+                busy === 'setup' ? 'Opening...' : 'Open Sign-In Window',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ebr-chip',
+                  onClick: openSkill,
+                },
+                'Read Playbook',
+              ),
+            ),
+            h(
+              'form',
+              { className: 'ebr-row', onSubmit: handleOpenUrl },
+              h('input', {
+                type: 'text',
+                className: 'ebr-input',
+                placeholder: 'Open a URL in Persistent Browser...',
+                value: urlInput,
+                onChange: (e) => setUrlInput(e.target.value),
+              }),
+              h(
+                'button',
+                {
+                  type: 'submit',
+                  className: 'ebr-btn ebr-btn-sm',
+                  disabled: Boolean(busy) || !urlInput.trim(),
+                },
+                'Open',
+              ),
+            ),
+            h('p', { className: 'ebr-meta' }, status ? 'Profile: ' + status.profileDir : 'Checking profile...'),
+          ),
+          tabs.length > 0
+            ? h(
+                'div',
+                { className: 'ebr-card' },
+                h('h3', { className: 'ebr-card-title' }, 'Open Tabs (' + tabs.length + ')'),
+                tabs.map((tab) =>
+                  h(
+                    'div',
+                    { key: tab.id || tab.url, className: 'ebr-tab-item' },
+                    h('span', { className: 'ebr-tab-title' }, tab.title || '(Untitled)'),
+                    h('span', { className: 'ebr-tab-url' }, displayHost(tab.url)),
+                  ),
+                ),
+              )
+            : null,
           skillModal
             ? h(
                 'div',
-                {
-                  className: 'ebr-backdrop',
-                  onClick: () => setSkillModal(null),
-                },
+                { className: 'ebr-backdrop', onClick: () => setSkillModal(null) },
                 h(
                   'div',
-                  {
-                    className: 'ebr-modal',
-                    onClick: (e) => e.stopPropagation(),
-                  },
+                  { className: 'ebr-modal', onClick: (e) => e.stopPropagation() },
                   h(
                     'div',
                     { className: 'ebr-modal-head' },
@@ -587,7 +519,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const inject = ['slots', 'connection', 'uiWorkspace']
+    const inject = ['slots', 'connection']
 
     function apply(ctx) {
       if (typeof ctx.effect === 'function') {
@@ -596,36 +528,36 @@ window.__ModuleLoader__.load({
         ensureStyles()
       }
 
-      const BrowserPage = createBrowserPage(ctx)
+      const BrowserSection = createBrowserSection(ctx)
 
       ctx.effect(
         () =>
-          ctx.slots.inject('main', () =>
+          ctx.slots.inject('settings.section', () =>
             ctx.slots.register(
               {
-                name: 'main',
-                key: PANEL_ID,
+                name: 'settings.section',
+                id: SECTION_ID,
+                order: 36,
+                label: () => 'Browser',
               },
-              BrowserPage,
+              BrowserSection,
             ),
           ),
-        'ecom-browser: main page',
+        'ecom-browser: settings section',
       )
 
       ctx.effect(
         () =>
-          ctx.slots.inject('sidebar.panellist', () =>
+          ctx.slots.inject('settings.section.icon', () =>
             ctx.slots.register(
               {
-                name: 'sidebar.panellist',
-                id: PANEL_ID,
-                order: 7,
-                label: () => 'Browser',
+                name: 'settings.section.icon',
+                id: SECTION_ID,
               },
               BrowserIcon,
             ),
           ),
-        'ecom-browser: sidebar entry',
+        'ecom-browser: settings icon',
       )
     }
 

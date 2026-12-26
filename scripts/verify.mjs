@@ -44,6 +44,7 @@ const needles = [
   'ecom-bots',
   'ecom-composio',
   'ecom-composio-skills',
+  'credentialKey: mcp-client/composio',
   'ecom-browser',
   'ecom-browser-skills',
   'ecom-computer-use',
@@ -383,34 +384,78 @@ assert.ok(composioTools.has('composio_reconnect'))
 assert.ok(composioPrompt && composioPrompt.name === 'ecom-composio')
 assert.ok(composioRpc)
 
-const compTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-composio-test-'))
-const savedEnvKey = process.env.COMPOSIO_API_KEY
-try {
-  delete process.env.COMPOSIO_API_KEY
-  const fakeSecret = 'cmp_test_secret_value_987654321'
-  const saveRes = await composioMod.handleComposioRpc('saveKey', { apiKey: fakeSecret }, { rootDir: compTmp })
-  assert.equal(saveRes.ok, true)
-  assert.equal(saveRes.value.configured, true)
-  assert.equal(JSON.stringify(saveRes).includes(fakeSecret), false, 'saveKey RPC must never echo secret')
-
-  const statusRes = await composioMod.handleComposioRpc('status', {}, { rootDir: compTmp })
-  assert.equal(statusRes.ok, true)
-  assert.equal(statusRes.value.configured, true)
-  assert.equal(JSON.stringify(statusRes).includes(fakeSecret), false, 'status RPC must never echo secret')
-
-  const skillRes = await composioMod.handleComposioRpc('skill', { slug: 'composio' }, { rootDir: compTmp })
-  assert.equal(skillRes.ok, true)
-  assert.ok(skillRes.value.content.includes('COMPOSIO_SEARCH_SKILLS'))
-
-  const clearRes = await composioMod.handleComposioRpc('clearKey', {}, { rootDir: compTmp })
-  assert.equal(clearRes.ok, true)
-  assert.equal(clearRes.value.configured, false)
-} finally {
-  if (savedEnvKey === undefined) delete process.env.COMPOSIO_API_KEY
-  else process.env.COMPOSIO_API_KEY = savedEnvKey
-  await fsp.rm(compTmp, { recursive: true, force: true })
+const composioMockState = {
+  state: 'waiting-authorization',
+  authorization: null,
+  cancelledId: null,
+  signedOut: false,
 }
-console.log('  OK: ecom-plugin-composio tools, RPC, secret masking, and skill loader passed')
+const mockMcpManager = {
+  list() {
+    return [
+      {
+        name: 'composio',
+        configured: true,
+        status:
+          composioMockState.state === 'connected'
+            ? { state: 'connected', toolCount: 12, connectedAt: Date.now() }
+            : { state: 'waiting-authorization', reason: 'missing', lastError: 'Sign in required' },
+        authorization: composioMockState.authorization,
+      },
+    ]
+  },
+  async startAuthorization(serverName) {
+    assert.equal(serverName, 'composio')
+    composioMockState.authorization = {
+      id: 'att-1',
+      phase: 'waiting-browser',
+      authorizationUrl: 'https://connect.composio.dev/oauth/authorize?state=test',
+    }
+    return composioMockState.authorization
+  },
+  async cancelAuthorization(serverName, id) {
+    assert.equal(serverName, 'composio')
+    composioMockState.cancelledId = id
+    composioMockState.authorization = { id, phase: 'cancelled' }
+  },
+  async signOut(serverName) {
+    assert.equal(serverName, 'composio')
+    composioMockState.signedOut = true
+    composioMockState.state = 'waiting-authorization'
+  },
+}
+const mockComposioCtx = {
+  get(svc) {
+    return svc === 'mcpManager' ? mockMcpManager : undefined
+  },
+}
+
+const statusRes = await composioMod.handleComposioRpc('status', {}, { ctx: mockComposioCtx })
+assert.equal(statusRes.ok, true)
+assert.equal(statusRes.value.authMode, 'oauth')
+assert.equal(statusRes.value.connected, false)
+
+const startRes = await composioMod.handleComposioRpc(
+  'startAuth',
+  { openBrowser: false },
+  { ctx: mockComposioCtx },
+)
+assert.equal(startRes.ok, true)
+assert.equal(startRes.value.authorization.phase, 'waiting-browser')
+assert.ok(startRes.value.authorization.authorizationUrl.startsWith('https://connect.composio.dev/'))
+
+const cancelRes = await composioMod.handleComposioRpc('cancelAuth', { id: 'att-1' }, { ctx: mockComposioCtx })
+assert.equal(cancelRes.ok, true)
+assert.equal(composioMockState.cancelledId, 'att-1')
+
+const signOutRes = await composioMod.handleComposioRpc('signOut', {}, { ctx: mockComposioCtx })
+assert.equal(signOutRes.ok, true)
+assert.equal(composioMockState.signedOut, true)
+
+const skillRes = await composioMod.handleComposioRpc('skill', { slug: 'composio' }, { ctx: mockComposioCtx })
+assert.equal(skillRes.ok, true)
+assert.ok(skillRes.value.content.includes('COMPOSIO_SEARCH_SKILLS'))
+console.log('  OK: ecom-plugin-composio OAuth tools, RPC (startAuth/cancelAuth/signOut), and skill loader passed')
 
 // 10b. Persistent Browser plugin
 const browserMod = await import(
@@ -498,6 +543,9 @@ const cuaStatus = await cuaTools.get('computer_use_status').execute({})
 assert.equal(cuaStatus.skillName, 'skydive-computer-use')
 assert.equal(typeof cuaStatus.supportedPlatform, 'boolean')
 assert.equal(cuaStatus.cuaEnabled, false)
-console.log('  OK: ecom-plugin-computer-use tool and systemPrompt passed')
+const cuaSkillRpc = await cuaMod.handleComputerUseRpc('skill', {})
+assert.equal(cuaSkillRpc.ok, true)
+assert.ok(cuaSkillRpc.value.content.includes('cua_run_code'))
+console.log('  OK: ecom-plugin-computer-use tool, RPC, and systemPrompt passed')
 
 console.log('\nAll verification checks passed.')

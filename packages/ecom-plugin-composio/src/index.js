@@ -1,5 +1,5 @@
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -10,11 +10,6 @@ const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const SKILLS_DIR = path.join(PLUGIN_ROOT, 'skills')
 const DASHBOARD_URL = 'https://dashboard.composio.dev'
 const MCP_URL = 'https://connect.composio.dev/mcp'
-const ENV_KEY = 'COMPOSIO_API_KEY'
-
-function getDshHome() {
-  return process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
-}
 
 function unquote(val) {
   const s = String(val ?? '').trim()
@@ -22,122 +17,6 @@ function unquote(val) {
     return s.slice(1, -1)
   }
   return s
-}
-
-function parseDotEnvHasKey(filePath, keyName) {
-  if (!filePath || !fs.existsSync(filePath)) return false
-  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/)
-  for (const raw of lines) {
-    const line = raw.trim()
-    if (!line || line.startsWith('#')) continue
-    const eq = line.indexOf('=')
-    if (eq <= 0) continue
-    const k = line.slice(0, eq).trim()
-    const v = unquote(line.slice(eq + 1))
-    if (k === keyName && v.length > 0) return true
-  }
-  return false
-}
-
-function parseCredsYamlHasKey(filePath, keyName) {
-  if (!filePath || !fs.existsSync(filePath)) return false
-  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/)
-  let inRefs = false
-  for (const raw of lines) {
-    if (/^\s*#/.test(raw) || !raw.trim()) continue
-    if (/^refs:\s*$/.test(raw)) {
-      inRefs = true
-      continue
-    }
-    if (/^[a-zA-Z0-9_-]+:/.test(raw)) {
-      inRefs = false
-      continue
-    }
-    if (inRefs) {
-      const m = raw.match(/^\s+([A-Z0-9_]+):\s*(.+?)\s*$/)
-      if (m && m[1] === keyName && unquote(m[2]).length > 0) return true
-    }
-  }
-  return false
-}
-
-export function detectComposioKeySource(rootDir = process.cwd()) {
-  const dshHome = getDshHome()
-  const credsYaml = path.join(dshHome, '.credentials.yaml')
-  const projectEnv = path.join(rootDir, '.env')
-  const homeEnv = path.join(dshHome, '.env')
-
-  if (parseCredsYamlHasKey(credsYaml, ENV_KEY)) {
-    return { configured: true, source: 'credentials.yaml' }
-  }
-  if (typeof process.env[ENV_KEY] === 'string' && process.env[ENV_KEY].trim().length > 0) {
-    return { configured: true, source: 'shell-env' }
-  }
-  if (parseDotEnvHasKey(projectEnv, ENV_KEY)) {
-    return { configured: true, source: '.env' }
-  }
-  if (parseDotEnvHasKey(homeEnv, ENV_KEY)) {
-    return { configured: true, source: '~/.dsh/.env' }
-  }
-  return { configured: false, source: null }
-}
-
-function updateEnvFileValue(envPath, keyName, nextValue) {
-  const existing = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : ''
-  const lineBreak = existing.includes('\r\n') ? '\r\n' : '\n'
-  const lines = existing.length > 0 ? existing.split(/\r?\n/) : []
-  const formatted = `${keyName}=${nextValue}`
-  let replaced = false
-
-  const updated = lines.map((line) => {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#')) return line
-    const eq = trimmed.indexOf('=')
-    if (eq <= 0) return line
-    const k = trimmed.slice(0, eq).trim()
-    if (k === keyName) {
-      replaced = true
-      return formatted
-    }
-    return line
-  })
-
-  if (!replaced) {
-    if (updated.length > 0 && updated[updated.length - 1] !== '') {
-      updated.push('')
-    }
-    updated.push(formatted)
-  }
-
-  const out = updated.join(lineBreak).replace(/(?:\r?\n)*$/, lineBreak)
-  fs.mkdirSync(path.dirname(envPath), { recursive: true })
-  fs.writeFileSync(envPath, out, 'utf8')
-  if (process.platform !== 'win32') {
-    fs.chmodSync(envPath, 0o600)
-  }
-}
-
-export function saveComposioKey(rootDir, rawKey) {
-  const key = String(rawKey ?? '').trim()
-  if (/[\r\n]/.test(key)) {
-    throw new Error('API key cannot contain newlines.')
-  }
-  if (key.length < 8) {
-    throw new Error('Please paste a valid Composio API key (at least 8 characters).')
-  }
-  const envPath = path.join(rootDir || process.cwd(), '.env')
-  updateEnvFileValue(envPath, ENV_KEY, key)
-  process.env[ENV_KEY] = key
-  return { saved: true, source: '.env' }
-}
-
-export function clearComposioKey(rootDir) {
-  const envPath = path.join(rootDir || process.cwd(), '.env')
-  if (fs.existsSync(envPath)) {
-    updateEnvFileValue(envPath, ENV_KEY, '')
-  }
-  delete process.env[ENV_KEY]
-  return { cleared: true }
 }
 
 function parseSkillFrontmatter(markdown) {
@@ -209,6 +88,27 @@ export function readBundledSkill(slug) {
   }
 }
 
+function redactError(rawError) {
+  if (!rawError) return null
+  const text = typeof rawError === 'string' ? rawError : rawError.message || 'Connection error'
+  return String(text)
+    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/x-consumer-api-key[^\s,}]*/gi, 'x-consumer-api-key=[redacted]')
+}
+
+function getSafeAuthView(rawAuth) {
+  if (!rawAuth || typeof rawAuth !== 'object') return null
+  return {
+    id: rawAuth.id || null,
+    phase: rawAuth.phase || null,
+    authorizationUrl:
+      typeof rawAuth.authorizationUrl === 'string' && /^https:\/\//i.test(rawAuth.authorizationUrl)
+        ? rawAuth.authorizationUrl
+        : null,
+    lastError: redactError(rawAuth.lastError),
+  }
+}
+
 function getSafeMcpView(ctx) {
   const mcpManager = ctx?.get?.('mcpManager')
   if (!mcpManager || typeof mcpManager.list !== 'function') {
@@ -216,84 +116,158 @@ function getSafeMcpView(ctx) {
       available: false,
       state: 'unavailable',
       status: 'unavailable',
+      reason: null,
       toolCount: 0,
+      connectedAt: null,
       error: null,
+      authorization: null,
       url: MCP_URL,
       transport: 'streamable-http',
+      authMode: 'oauth',
     }
   }
   try {
     const views = mcpManager.list() || []
-    const row = views.find(
-      (v) => v?.serverName === 'composio' || v?.name === 'composio',
-    )
+    const row = views.find((v) => v?.name === 'composio' || v?.serverName === 'composio')
     if (!row) {
       return {
         available: true,
-        state: 'missing',
+        state: 'not-registered',
         status: 'not-registered',
+        reason: null,
         toolCount: 0,
+        connectedAt: null,
         error: null,
+        authorization: null,
         url: MCP_URL,
         transport: 'streamable-http',
+        authMode: 'oauth',
       }
     }
-    const rawStatus = row.status
-    const statusStr =
-      typeof rawStatus === 'string'
-        ? rawStatus
-        : typeof rawStatus?.state === 'string'
-          ? rawStatus.state
-          : typeof row.state === 'string'
-            ? row.state
-            : 'unknown'
-    const rawError =
-      (typeof rawStatus === 'object' && rawStatus?.error) ||
-      row.error ||
-      row.lastError ||
-      null
-    const errorMsg = rawError
-      ? String(typeof rawError === 'string' ? rawError : rawError.message || 'Connection error')
-          .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
-          .replace(/x-consumer-api-key[^\s,}]*/gi, 'x-consumer-api-key=[redacted]')
-      : null
-    const toolCount =
-      typeof row.toolCount === 'number'
-        ? row.toolCount
-        : Array.isArray(row.tools)
-          ? row.tools.length
-          : 0
+    const st = row.status && typeof row.status === 'object' ? row.status : { state: String(row.status || 'unknown') }
+    const state = typeof st.state === 'string' ? st.state : 'unknown'
+    const toolCount = typeof st.toolCount === 'number' ? st.toolCount : 0
+    const connectedAt = typeof st.connectedAt === 'number' ? st.connectedAt : null
+    const reason = typeof st.reason === 'string' ? st.reason : null
+    const error = redactError(st.lastError || st.error)
     return {
       available: true,
-      state: statusStr,
-      status: statusStr,
+      state,
+      status: state,
+      reason,
       toolCount,
-      error: errorMsg,
+      connectedAt,
+      error,
+      authorization: getSafeAuthView(row.authorization),
       url: MCP_URL,
       transport: 'streamable-http',
+      authMode: 'oauth',
     }
   } catch (err) {
     return {
       available: true,
       state: 'error',
       status: 'error',
+      reason: null,
       toolCount: 0,
+      connectedAt: null,
       error: err instanceof Error ? err.message : String(err),
+      authorization: null,
       url: MCP_URL,
       transport: 'streamable-http',
+      authMode: 'oauth',
     }
   }
 }
 
-export function getComposioStatus(ctx, rootDir = process.cwd()) {
-  const keyInfo = detectComposioKeySource(rootDir)
+export function getComposioStatus(ctx) {
+  const mcp = getSafeMcpView(ctx)
   return {
-    configured: keyInfo.configured,
-    keySource: keyInfo.source,
-    mcp: getSafeMcpView(ctx),
+    connected: mcp.state === 'connected',
+    authMode: 'oauth',
+    mcp,
     skills: listBundledSkills(),
     dashboardUrl: DASHBOARD_URL,
   }
+}
+
+function openUrlInSystemBrowser(url) {
+  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return false
+  try {
+    if (process.platform === 'win32') {
+      const child = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      })
+      child.unref()
+      return true
+    }
+    if (process.platform === 'darwin') {
+      const child = spawn('open', [url], { detached: true, stdio: 'ignore' })
+      child.unref()
+      return true
+    }
+    const child = spawn('xdg-open', [url], { detached: true, stdio: 'ignore' })
+    child.unref()
+    return true
+  } catch {
+    return false
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+export async function startComposioAuth(ctx, { openBrowser = true, waitMs = 10000 } = {}) {
+  const mcpManager = ctx?.get?.('mcpManager')
+  if (!mcpManager || typeof mcpManager.startAuthorization !== 'function') {
+    throw new Error('MCP OAuth manager is unavailable in this runtime.')
+  }
+  const initial = await mcpManager.startAuthorization('composio')
+  let authView = getSafeAuthView(initial)
+
+  const deadline = Date.now() + Math.max(1000, Number(waitMs) || 10000)
+  while (authView && authView.phase === 'starting' && Date.now() < deadline) {
+    await sleep(150)
+    const current = getSafeMcpView(ctx)
+    if (current.authorization) {
+      authView = current.authorization
+    }
+  }
+
+  let openedBrowser = false
+  if (openBrowser && authView && authView.authorizationUrl) {
+    openedBrowser = openUrlInSystemBrowser(authView.authorizationUrl)
+  }
+
+  return {
+    ...getComposioStatus(ctx),
+    authorization: authView,
+    openedBrowser,
+  }
+}
+
+export async function cancelComposioAuth(ctx, attemptId) {
+  const mcpManager = ctx?.get?.('mcpManager')
+  if (!mcpManager || typeof mcpManager.cancelAuthorization !== 'function') {
+    throw new Error('MCP OAuth manager is unavailable in this runtime.')
+  }
+  const id = attemptId || getSafeMcpView(ctx).authorization?.id
+  if (id) {
+    await mcpManager.cancelAuthorization('composio', id)
+  }
+  return getComposioStatus(ctx)
+}
+
+export async function signOutComposio(ctx) {
+  const mcpManager = ctx?.get?.('mcpManager')
+  if (!mcpManager || typeof mcpManager.signOut !== 'function') {
+    throw new Error('MCP OAuth manager is unavailable in this runtime.')
+  }
+  await mcpManager.signOut('composio')
+  return getComposioStatus(ctx)
 }
 
 function summarizeProbeResult(probe) {
@@ -301,15 +275,9 @@ function summarizeProbeResult(probe) {
   return {
     ok: Boolean(probe.ok),
     stage: probe.stage || null,
-    toolCount:
-      typeof probe.toolCount === 'number'
-        ? probe.toolCount
-        : Array.isArray(probe.tools)
-          ? probe.tools.length
-          : null,
-    message: probe.error
-      ? String(typeof probe.error === 'string' ? probe.error : probe.error.message || 'Probe failed')
-      : probe.message || null,
+    toolCount: Array.isArray(probe.toolNames) ? probe.toolNames.length : null,
+    toolNames: Array.isArray(probe.toolNames) ? probe.toolNames.slice(0, 20) : [],
+    message: probe.ok ? null : redactError(probe.message || 'Probe failed'),
   }
 }
 
@@ -329,43 +297,36 @@ async function restartAndMaybeProbe(ctx, { doRestart = true, doProbe = false } =
   return probe
 }
 
-export async function handleComposioRpc(endpoint, payload, { ctx = null, rootDir = process.cwd() } = {}) {
+export async function handleComposioRpc(endpoint, payload, { ctx = null } = {}) {
   try {
     const body = payload && typeof payload === 'object' ? payload : {}
     if (endpoint === 'status') {
-      return { ok: true, value: getComposioStatus(ctx, rootDir) }
+      return { ok: true, value: getComposioStatus(ctx) }
     }
-    if (endpoint === 'saveKey') {
-      saveComposioKey(rootDir, body.apiKey)
-      let reconnectError = null
-      try {
-        await restartAndMaybeProbe(ctx, { doRestart: true, doProbe: false })
-      } catch (err) {
-        reconnectError = err instanceof Error ? err.message : String(err)
-      }
+    if (endpoint === 'startAuth') {
       return {
         ok: true,
-        value: {
-          ...getComposioStatus(ctx, rootDir),
-          reconnectError,
-        },
+        value: await startComposioAuth(ctx, {
+          openBrowser: body.openBrowser !== false,
+          waitMs: body.waitMs,
+        }),
       }
     }
-    if (endpoint === 'clearKey') {
-      clearComposioKey(rootDir)
-      try {
-        await restartAndMaybeProbe(ctx, { doRestart: true, doProbe: false })
-      } catch {
-        // Ignore disconnect error after key removal.
-      }
-      return { ok: true, value: getComposioStatus(ctx, rootDir) }
+    if (endpoint === 'cancelAuth') {
+      return { ok: true, value: await cancelComposioAuth(ctx, body.id) }
+    }
+    if (endpoint === 'signOut') {
+      return { ok: true, value: await signOutComposio(ctx) }
     }
     if (endpoint === 'reconnect') {
-      const probe = await restartAndMaybeProbe(ctx, { doRestart: true, doProbe: Boolean(body.probe) })
+      const probe = await restartAndMaybeProbe(ctx, {
+        doRestart: true,
+        doProbe: Boolean(body.probe),
+      })
       return {
         ok: true,
         value: {
-          ...getComposioStatus(ctx, rootDir),
+          ...getComposioStatus(ctx),
           probe,
         },
       }
@@ -375,7 +336,7 @@ export async function handleComposioRpc(endpoint, payload, { ctx = null, rootDir
       return {
         ok: true,
         value: {
-          ...getComposioStatus(ctx, rootDir),
+          ...getComposioStatus(ctx),
           probe,
         },
       }
@@ -408,15 +369,15 @@ function registerComposioTools(tCtx, rootCtx) {
     defineTool({
       name: 'composio_status',
       description:
-        'Check whether COMPOSIO_API_KEY is configured, view Composio MCP connection health, and list bundled Composio skills. Never returns secrets.',
+        'Check Composio OAuth connection health, loaded MCP tool count, and bundled Composio skills. Never returns tokens or secrets.',
       parameters: {},
       output: {
         schema: {
           type: 'object',
           additionalProperties: false,
           properties: {
-            configured: { type: 'boolean', required: true },
-            keySource: { type: 'string' },
+            connected: { type: 'boolean', required: true },
+            authMode: { type: 'string', required: true },
             mcp: { type: 'object', additionalProperties: true, required: true },
             skills: {
               type: 'array',
@@ -430,9 +391,11 @@ function registerComposioTools(tCtx, rootCtx) {
           {
             type: 'text',
             text: [
-              `Composio key: ${value.configured ? `SET (${value.keySource})` : 'NOT SET'}`,
-              `MCP state: ${value.mcp.status}${value.mcp.toolCount ? ` (${value.mcp.toolCount} tools)` : ''}`,
-              value.mcp.error ? `Error: ${value.mcp.error}` : '',
+              `Composio status: ${value.mcp.status}${value.mcp.toolCount ? ` (${value.mcp.toolCount} tools)` : ''}`,
+              value.mcp.state === 'waiting-authorization'
+                ? 'Action needed: Open the Composio tab in the left sidebar and click "Connect with Composio".'
+                : '',
+              value.mcp.error ? `Detail: ${value.mcp.error}` : '',
               `Skills: ${value.skills.map((s) => s.name).join(', ') || 'none'}`,
               `Dashboard: ${value.dashboardUrl}`,
             ]
@@ -441,15 +404,8 @@ function registerComposioTools(tCtx, rootCtx) {
           },
         ],
       },
-      async execute(_args, exec) {
-        const status = getComposioStatus(rootCtx, exec?.cwd || process.cwd())
-        return {
-          configured: status.configured,
-          ...(status.keySource ? { keySource: status.keySource } : {}),
-          mcp: status.mcp,
-          skills: status.skills,
-          dashboardUrl: status.dashboardUrl,
-        }
+      async execute() {
+        return getComposioStatus(rootCtx)
       },
     }),
   )
@@ -458,7 +414,7 @@ function registerComposioTools(tCtx, rootCtx) {
     defineTool({
       name: 'composio_reconnect',
       description:
-        'Restart the Composio MCP connection (and optionally probe it) after credentials or network state change.',
+        'Restart the Composio MCP connection (and optionally probe it) after OAuth sign-in or network changes.',
       parameters: {
         probe: {
           type: 'boolean',
@@ -473,17 +429,17 @@ function registerComposioTools(tCtx, rootCtx) {
         render: (_args, value) => [
           {
             type: 'text',
-            text: `Composio reconnected. Key: ${value.configured ? `SET (${value.keySource})` : 'NOT SET'}. MCP state: ${value.mcp.status}.${value.probe ? ` Probe ok: ${value.probe.ok}.` : ''}`,
+            text: `Composio reconnected. MCP state: ${value.mcp.status}.${value.probe ? ` Probe ok: ${value.probe.ok}.` : ''}`,
           },
         ],
       },
-      async execute(args, exec) {
+      async execute(args) {
         const probe = await restartAndMaybeProbe(rootCtx, {
           doRestart: true,
           doProbe: Boolean(args.probe),
         })
         return {
-          ...getComposioStatus(rootCtx, exec?.cwd || process.cwd()),
+          ...getComposioStatus(rootCtx),
           probe,
         }
       },
@@ -504,10 +460,10 @@ export function apply(ctx) {
             text: () =>
               [
                 '## Composio (`mcp__composio__load_tools`, `composio_status`, `composio_reconnect`)',
-                'Use Composio for external apps and custom saved organization skills:',
+                'Use Composio for external apps and custom saved organization skills (connected via 1-click OAuth in the Composio tab):',
                 '- Check `COMPOSIO_SEARCH_SKILLS` first for recurring or domain workflows, and load matches with `COMPOSIO_USE_SKILL`.',
                 '- Discover app tools with `COMPOSIO_SEARCH_TOOLS` (`session: { generate_id: true }`). Never invent slugs; fetch `schemaRef` via `COMPOSIO_GET_TOOL_SCHEMAS` before calling `COMPOSIO_MULTI_EXECUTE_TOOL`.',
-                '- When OAuth is needed, call `COMPOSIO_MANAGE_CONNECTIONS`, share the `redirect_url` as a clickable Markdown link in your final reply, and verify `ACTIVE` status before running app actions.',
+                '- When an individual app needs OAuth, call `COMPOSIO_MANAGE_CONNECTIONS`, share the `redirect_url` as a clickable Markdown link in your final reply, and verify `ACTIVE` status before running actions.',
                 '- Ask for confirmation before irreversible writes, outbound sends, refunds, deletes, or bulk paid runs.',
               ].join('\n'),
           }),
@@ -517,7 +473,7 @@ export function apply(ctx) {
 
     ctx.inject(['connection', 'webServer'], (scope) => {
       scope.connection.rpc.handle('/ecom-composio', (endpoint, payload) =>
-        handleComposioRpc(endpoint, payload, { ctx: scope, rootDir: process.cwd() }),
+        handleComposioRpc(endpoint, payload, { ctx: scope }),
       )
     })
   } else if (ctx.tools) {

@@ -1,6 +1,12 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
 export const name = 'ecom-computer-use'
+
+const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const SKILL_PATH = path.join(PLUGIN_ROOT, 'skills', 'skydive-computer-use', 'SKILL.md')
 
 export function getComputerUseStatus(ctx) {
   const platform = process.platform
@@ -13,8 +19,45 @@ export function getComputerUseStatus(ctx) {
     cuaEnabled,
     cuaReady,
     howToEnable:
-      'Open Settings -> Computer Use, toggle Computer Use ON, and enable Show live previews.',
+      'Open Plugins -> Computer use, toggle Computer Use ON, and enable Show live previews.',
     skillName: 'skydive-computer-use',
+  }
+}
+
+export async function handleComputerUseRpc(endpoint, _payload, { ctx = null } = {}) {
+  try {
+    if (endpoint === 'status') {
+      return { ok: true, value: getComputerUseStatus(ctx) }
+    }
+    if (endpoint === 'skill') {
+      if (!fs.existsSync(SKILL_PATH)) {
+        throw new Error('skydive-computer-use SKILL.md not found.')
+      }
+      return {
+        ok: true,
+        value: {
+          name: 'skydive-computer-use',
+          content: fs.readFileSync(SKILL_PATH, 'utf8'),
+        },
+      }
+    }
+    return {
+      ok: false,
+      error: {
+        code: 'ecom-computer-use/unknown-endpoint',
+        message: `Unknown endpoint: ${endpoint}`,
+        details: {},
+      },
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      error: {
+        code: 'ecom-computer-use/error',
+        message: err instanceof Error ? err.message : String(err),
+        details: {},
+      },
+    }
   }
 }
 
@@ -77,6 +120,12 @@ export function apply(ctx) {
               ].join('\n'),
           }),
         'ecom-computer-use: system-prompt guidance',
+      )
+    })
+
+    ctx.inject(['connection', 'webServer'], (scope) => {
+      scope.connection.rpc.handle('/ecom-computer-use', (endpoint, payload) =>
+        handleComputerUseRpc(endpoint, payload, { ctx: scope }),
       )
     })
   } else if (ctx.tools) {

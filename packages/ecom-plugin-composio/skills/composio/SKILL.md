@@ -1,15 +1,15 @@
 ---
 name: composio
-description: Master playbook for Composio MCP across 500+ connected apps, tool discovery, schema checks, OAuth links, saved org skills, and remote workbench execution.
+description: Master playbook for Composio MCP across 500+ connected apps, 1-click OAuth sign-in, tool discovery, schema checks, saved org skills, and remote workbench execution.
 ---
 
 # Composio Master Playbook
 
-Composio is the primary integration hub for external apps (email, calendar, docs, spreadsheets, project trackers, git hosts, chat apps, ads, and custom org workflows). It loads tools on demand through `mcp__composio__load_tools` to keep context fast and small.
+Composio is the primary integration hub for external apps (email, calendar, docs, spreadsheets, project trackers, git hosts, chat apps, ads, and custom org workflows). Users connect once with 1-click OAuth in the **Composio** tab, and tools load on demand through `mcp__composio__load_tools`.
 
 ## Core Flow
 
-1. **Check status first if unsure:** Call `composio_status` to confirm `COMPOSIO_API_KEY` is configured and the MCP server is connected. If disconnected after adding a key, call `composio_reconnect`.
+1. **Check status first if unsure:** Call `composio_status` to confirm the Composio MCP connection is active. If it says authorization is needed, tell the user to open the **Composio** tab and click **Connect with Composio** (1-click OAuth sign-in).
 2. **Search saved org skills first:** For any multi-step or recurring workflow, load and call `COMPOSIO_SEARCH_SKILLS` before inventing steps. If a saved skill matches, call `COMPOSIO_USE_SKILL` with its exact `slug` and follow it.
 3. **Discover app tools:** Call `COMPOSIO_SEARCH_TOOLS` with `session: { generate_id: true }` (regenerate the session when switching to a completely new task). Reuse the returned `session_id` on every follow-up Composio meta-tool call.
 4. **Never guess schemas or slugs:** Only call tool slugs returned by `COMPOSIO_SEARCH_TOOLS`. Whenever a result returns a `schemaRef`, fetch the full schema with `COMPOSIO_GET_TOOL_SCHEMAS` before executing.

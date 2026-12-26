@@ -5,8 +5,8 @@
         serverName: composio
         transport: streamable-http
         url: https://connect.composio.dev/mcp
-        headers:
-          x-consumer-api-key: '${credential:COMPOSIO_API_KEY}'
+        oauth:
+          credentialKey: mcp-client/composio
         toolLoading: on-demand
         startupTimeoutMs: 30000
 
