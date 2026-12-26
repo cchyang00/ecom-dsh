@@ -1,7 +1,17 @@
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import {
+  evaluatePreToolGuard,
+  evaluateTurnStoppingGuard,
+  observeToolResult,
+  resolveBotForAgent,
+  runBotValidation,
+  SessionGuardTracker,
+} from './guard.js'
 import {
   buildBotPersonaPrefix,
   buildBotSubagentPrompt,
@@ -35,11 +45,101 @@ async function loadCompactionConfig() {
   return cachedCompactionMod
 }
 
+let cachedWorkflowCompiler = null
+async function loadWorkflowCompiler() {
+  if (cachedWorkflowCompiler) return cachedWorkflowCompiler
+  try {
+    cachedWorkflowCompiler = await import('ecom-dsh-workflows/compiler')
+  } catch {
+    const fallbackPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '..',
+      '..',
+      'ecom-workflows',
+      'src',
+      'compiler.js',
+    )
+    if (fs.existsSync(fallbackPath)) {
+      cachedWorkflowCompiler = await import(new URL(`file:///${fallbackPath.replaceAll('\\', '/')}`).href)
+    } else {
+      cachedWorkflowCompiler = { compileWorkflowBlueprint: null }
+    }
+  }
+  return cachedWorkflowCompiler
+}
+
+async function loadCompiledWorkflowsForBot(root, bot) {
+  if (!Array.isArray(bot?.workflows) || bot.workflows.length === 0) return []
+  const mod = await loadWorkflowCompiler()
+  if (typeof mod?.compileWorkflowBlueprint !== 'function') return []
+  const out = []
+  for (const slug of bot.workflows) {
+    const wfPath = path.resolve(root, 'workflows', slug, 'workflow.json')
+    if (!fs.existsSync(wfPath)) continue
+    try {
+      const wf = JSON.parse(fs.readFileSync(wfPath, 'utf8'))
+      const compiled = mod.compileWorkflowBlueprint(wf)
+      if (compiled?.markdown) out.push(compiled.markdown)
+    } catch {
+      // Ignore malformed workflow JSON here; bot_validate reports it explicitly.
+    }
+  }
+  return out
+}
+
 export function findBotsRoot(hintCwd) {
   if (hintCwd && fs.existsSync(path.join(hintCwd, 'bots'))) {
     return path.resolve(hintCwd)
   }
   return process.cwd()
+}
+
+export function computeReadiness(rootDir, ctx = null) {
+  const root = rootDir || findBotsRoot()
+  let modelReady = Boolean(
+    process.env.KIMI_CODE_API_KEY ||
+      process.env.MOONSHOT_API_KEY ||
+      process.env.ALIBABA_CODING_API_KEY ||
+      process.env.ALIBABA_MODEL_STUDIO_API_KEY ||
+      process.env.GLM_CODING_API_KEY ||
+      process.env.DEEPSEEK_API_KEY,
+  )
+  if (!modelReady) {
+    const envPath = path.join(root, '.env')
+    if (fs.existsSync(envPath)) {
+      const envText = fs.readFileSync(envPath, 'utf8')
+      modelReady = /^(KIMI_CODE_API_KEY|MOONSHOT_API_KEY|ALIBABA_CODING_API_KEY|ALIBABA_MODEL_STUDIO_API_KEY|GLM_CODING_API_KEY|DEEPSEEK_API_KEY)=.+$/m.test(
+        envText,
+      )
+    }
+  }
+
+  let composioReady = false
+  try {
+    const mcpManager = ctx?.get?.('mcpManager')
+    if (mcpManager && typeof mcpManager.list === 'function') {
+      const row = (mcpManager.list() || []).find((v) => v?.name === 'composio' || v?.serverName === 'composio')
+      composioReady = row?.status?.state === 'connected'
+    }
+  } catch {
+    composioReady = false
+  }
+
+  const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), '.local', 'share')
+  const browserProfileDir = path.join(localAppData, 'ecom-dsh', 'agent-browser-profile')
+  const browserReady = fs.existsSync(browserProfileDir)
+
+  const memoryDir = process.env.ECOM_MEMORY_DIR || path.join(os.homedir(), '.dsh', 'ecom-memory')
+  const memoryReady = fs.existsSync(path.join(memoryDir, 'USER.md')) || fs.existsSync(path.join(memoryDir, 'MEMORY.md'))
+
+  const items = [
+    { id: 'model', label: 'Model Ready', ready: modelReady, hint: 'Add a key in .env or Settings -> Models' },
+    { id: 'composio', label: 'Composio OAuth', ready: composioReady, hint: 'Sign in via Settings -> Composio' },
+    { id: 'browser', label: 'Persistent Browser', ready: browserReady, hint: 'Launch once in Settings -> Browser' },
+    { id: 'memory', label: 'Hermes Memory', ready: memoryReady, hint: 'Manage in Settings -> Memory' },
+  ]
+  const readyCount = items.filter((i) => i.ready).length
+  return { items, readyCount, total: items.length }
 }
 
 const activePresetDisposers = new Map()
@@ -72,13 +172,14 @@ export async function syncBotPresets(agentPresets, rootDir, { includePluginManag
       const botSkillsDir = path.resolve(root, bot.botDir, 'skills')
       const skillDirs = fs.existsSync(botSkillsDir) ? [botSkillsDir] : []
       const presetId = bot.presetId || `bot-${bot.id}`
+      const compiledWorkflows = await loadCompiledWorkflowsForBot(root, bot)
       const disposer = await agentPresets.register({
         id: presetId,
         name: bot.name,
         description: bot.tagline || bot.description || `Dedicated bot chat (${bot.id})`,
         order: 100 + i,
         plugins: buildPresetPlugins({
-          personaPrefix: buildBotPersonaPrefix(bot),
+          personaPrefix: buildBotPersonaPrefix(bot, { compiledWorkflows }),
           skillDirs,
           compactionConfig: COMPACTION_350K_CONFIG,
           includePluginManager,
@@ -98,7 +199,7 @@ export async function syncBotPresets(agentPresets, rootDir, { includePluginManag
 
 let livePresetSync = null
 
-export async function handleBotsRpc(endpoint, payload, rootOverride) {
+export async function handleBotsRpc(endpoint, payload, rootOverride, { ctx = null } = {}) {
   try {
     const root = rootOverride || findBotsRoot()
     const body = payload && typeof payload === 'object' ? payload : {}
@@ -109,6 +210,12 @@ export async function handleBotsRpc(endpoint, payload, rootOverride) {
           bots: listBots(root),
           availableSkills: listAvailableSkills(root),
         },
+      }
+    }
+    if (endpoint === 'readiness') {
+      return {
+        ok: true,
+        value: computeReadiness(root, ctx),
       }
     }
     if (endpoint === 'get') {
@@ -127,6 +234,12 @@ export async function handleBotsRpc(endpoint, payload, rootOverride) {
       return {
         ok: true,
         value: listAvailableSkills(root),
+      }
+    }
+    if (endpoint === 'validate') {
+      return {
+        ok: true,
+        value: runBotValidation(root, { botId: body.botId, targetPath: body.targetPath || '' }),
       }
     }
     if (endpoint === 'create') {
@@ -190,10 +303,13 @@ const BAKED_SKILL_SCHEMA = {
       content: { type: 'string' },
       composioSlug: { type: 'string' },
       title: { type: 'string' },
+      rules: { type: 'object', additionalProperties: true },
+      references: { type: 'array', items: { type: 'object', additionalProperties: true } },
+      validators: { type: 'array', items: { type: 'object', additionalProperties: true } },
     },
   },
   description:
-    'Full SKILL.md entries pulled once (for example from COMPOSIO_USE_SKILL) and baked locally into bots/<id>/skills/.',
+    'Full SKILL.md entries pulled once (plus optional rules.json, references/, and validators/) baked locally into bots/<id>/skills/.',
 }
 
 const PERMISSIONS_SCHEMA = {
@@ -213,7 +329,7 @@ function registerBotTools(tCtx, rootCtx) {
     defineTool({
       name: 'bot_list',
       description:
-        'List all specialist bots configured under bots/<id>/ with their skills, toolkits, communication style, permissions, and presetId.',
+        'List all specialist bots configured under bots/<id>/ with their skills, hard-enforcement status, workflows, toolkits, communication style, permissions, and presetId.',
       parameters: {},
       output: {
         schema: {
@@ -228,7 +344,7 @@ function registerBotTools(tCtx, rootCtx) {
             return [{ type: 'text', text: 'No bots found under bots/.' }]
           }
           const lines = value.bots.map((b) => {
-            const sk = b.skills.map((s) => `${s.name}${s.found ? '' : ' (missing)'}`).join(', ') || 'none'
+            const sk = b.skills.map((s) => `${s.name}${s.hardEnforced ? ' [hard]' : ''}${s.found ? '' : ' (missing)'}`).join(', ') || 'none'
             const tk = b.toolkits.map((t) => `${t.label} [${t.kind}]`).join(', ') || 'none'
             return `- ${b.name} (\`${b.id}\`, preset \`${b.presetId}\`): ${b.tagline || b.description}\n  Skills: ${sk}\n  Toolkits: ${tk}\n  Permissions: ${b.permissions?.mode || 'workspace-write'}`
           })
@@ -244,6 +360,7 @@ function registerBotTools(tCtx, rootCtx) {
           tagline: b.tagline,
           description: b.description,
           workflow: b.workflow,
+          workflows: b.workflows,
           communicationStyle: b.communicationStyle,
           permissions: b.permissions,
           composioSources: b.composioSources,
@@ -254,6 +371,8 @@ function registerBotTools(tCtx, rootCtx) {
             description: s.description,
             source: s.source,
             fromComposio: s.fromComposio,
+            hardEnforced: s.hardEnforced,
+            hasRules: s.hasRules,
             found: s.found,
           })),
           toolkits: b.toolkits,
@@ -267,7 +386,7 @@ function registerBotTools(tCtx, rootCtx) {
     defineTool({
       name: 'bot_inspect',
       description:
-        'Inspect a specialist bot by id, returning its workflow, communication style, permissions, toolkits, Composio sources, and resolved SKILL.md contents.',
+        'Inspect a specialist bot by id, returning its workflow, workflows, communication style, permissions, toolkits, Composio sources, hard rules, and resolved SKILL.md contents.',
       parameters: {
         botId: {
           type: 'string',
@@ -282,7 +401,7 @@ function registerBotTools(tCtx, rootCtx) {
         },
         render: (_args, value) => {
           const skList = (value.skills || [])
-            .map((s) => `- ${s.name} (${s.fromComposio ? 'baked from Composio' : s.source}${s.found ? '' : ', missing'})`)
+            .map((s) => `- ${s.name} (${s.fromComposio ? 'baked from Composio' : s.source}${s.hardEnforced ? ', hard rules' : ''}${s.found ? '' : ', missing'})`)
             .join('\n')
           const tkList = (value.toolkits || [])
             .map((t) => `- [${String(t.kind).toUpperCase()}] ${t.label}: ${(t.tools || []).join(', ')}`)
@@ -322,6 +441,42 @@ function registerBotTools(tCtx, rootCtx) {
       async execute(args, exec) {
         const root = findBotsRoot(exec?.cwd)
         return getBot(root, args.botId, { includeSkillBodies: true })
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'bot_validate',
+      description:
+        'Run mechanical validation and zero-hallucination checks on a bot: resolves skills, parses rules.json, verifies references and validators exist on disk, checks workflows, scans for secrets and banned patterns, and executes validator scripts.',
+      parameters: {
+        botId: {
+          type: 'string',
+          required: true,
+          description: 'Bot slug id to validate (e.g. harness-builder).',
+        },
+        targetPath: {
+          type: 'string',
+          description: 'Optional target file or folder path to pass to validator scripts.',
+        },
+      },
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: true,
+        },
+        render: (_args, value) => {
+          const header = `${value.ok ? 'PASS' : 'FAIL'}: ${value.botName} (${value.summary})`
+          const lines = (value.checks || []).map((c) => `- [${c.ok ? 'PASS' : 'FAIL'}] ${c.name}: ${c.detail}`)
+          return [{ type: 'text', text: [header, ...lines].join('\n') }]
+        },
+      },
+      async execute(args, exec) {
+        return runBotValidation(findBotsRoot(exec?.cwd), {
+          botId: args.botId,
+          targetPath: args.targetPath || '',
+        })
       },
     }),
   )
@@ -386,7 +541,8 @@ function registerBotTools(tCtx, rootCtx) {
           throw new Error('bot_run requires a calling agent context (exec.agent was undefined)')
         }
 
-        const prompt = buildBotSubagentPrompt(bot, args.task)
+        const compiledWorkflows = await loadCompiledWorkflowsForBot(root, bot)
+        const prompt = buildBotSubagentPrompt(bot, args.task, { compiledWorkflows })
         const overrideProvider = args.provider || bot.defaultModel?.provider
         const overrideModel = args.model || bot.defaultModel?.model
         const agentOptions =
@@ -424,7 +580,7 @@ function registerBotTools(tCtx, rootCtx) {
     defineTool({
       name: 'bot_create',
       description:
-        'Create a new dedicated specialist bot under bots/<slug>/ with its workflow, communication style, permissions, toolkits, and baked-in skills (including Composio skills pulled once). Registers its live dedicated bot chat preset immediately.',
+        'Create a new dedicated specialist bot under bots/<slug>/ with its workflow, attached mind-map workflows, communication style, permissions, toolkits, and baked-in hard-enforced skills (SKILL.md + rules.json + references/ + validators/). Registers its live dedicated bot chat preset immediately.',
       parameters: {
         id: { type: 'string', description: 'Optional bot slug id (derived from name when omitted).' },
         name: { type: 'string', required: true, description: 'Human-readable bot name.' },
@@ -432,6 +588,7 @@ function registerBotTools(tCtx, rootCtx) {
         description: { type: 'string', description: 'Longer description of what this bot owns.' },
         accent: { type: 'string', description: 'Optional hex accent color (e.g. #6366f1).' },
         workflow: { type: 'string', description: 'Step-by-step description of how this bot works.' },
+        workflows: { type: 'array', items: { type: 'string' }, description: 'Attached mind-map workflow slug ids.' },
         communicationStyle: {
           type: 'string',
           description: 'How this bot talks (tone, brevity, formatting preferences).',
@@ -449,6 +606,7 @@ function registerBotTools(tCtx, rootCtx) {
         starterSkillName: { type: 'string', description: 'Optional slug for a new bot-owned SKILL.md.' },
         starterSkillDescription: { type: 'string', description: '1-line description for the starter SKILL.md.' },
         starterSkillBody: { type: 'string', description: 'Markdown body for the starter SKILL.md.' },
+        starterSkillRules: { type: 'object', additionalProperties: true, description: 'Optional rules.json for the starter skill.' },
       },
       output: {
         schema: {
@@ -469,6 +627,7 @@ function registerBotTools(tCtx, rootCtx) {
               name: args.starterSkillName,
               description: args.starterSkillDescription,
               body: args.starterSkillBody,
+              rules: args.starterSkillRules,
             }
           : undefined
         const created = createBot(root, {
@@ -478,6 +637,7 @@ function registerBotTools(tCtx, rootCtx) {
           description: args.description,
           accent: args.accent,
           workflow: args.workflow,
+          workflows: args.workflows,
           communicationStyle: args.communicationStyle,
           permissions: args.permissions,
           instructions: args.instructions,
@@ -499,7 +659,7 @@ function registerBotTools(tCtx, rootCtx) {
     defineTool({
       name: 'bot_update',
       description:
-        'Update an existing bot manifest (workflow, communication style, permissions, toolkits, instructions) or refresh its baked-in skills from Composio. Updates its live chat preset immediately.',
+        'Update an existing bot manifest (workflow, workflows, communication style, permissions, toolkits, instructions) or refresh its baked-in skills. Updates its live chat preset immediately.',
       parameters: {
         botId: { type: 'string', required: true, description: 'Existing bot slug id.' },
         name: { type: 'string' },
@@ -507,6 +667,7 @@ function registerBotTools(tCtx, rootCtx) {
         description: { type: 'string' },
         accent: { type: 'string' },
         workflow: { type: 'string' },
+        workflows: { type: 'array', items: { type: 'string' } },
         communicationStyle: { type: 'string' },
         permissions: PERMISSIONS_SCHEMA,
         instructions: { type: 'string' },
@@ -539,7 +700,19 @@ function registerBotTools(tCtx, rootCtx) {
   )
 }
 
+function makeSteerMessage(text) {
+  return {
+    id: randomUUID(),
+    role: 'user',
+    timestamp: Date.now(),
+    content: [{ type: 'text', text }],
+    source: { kind: 'user' },
+  }
+}
+
 export function apply(ctx) {
+  const tracker = new SessionGuardTracker()
+
   if (typeof ctx.inject === 'function') {
     ctx.inject(['agentPresets'], (apCtx) => {
       const includePluginManager = Boolean(ctx.get?.('profileContext'))
@@ -562,6 +735,71 @@ export function apply(ctx) {
 
     ctx.inject(['tools'], (tCtx) => registerBotTools(tCtx, ctx))
 
+    if (typeof ctx.on === 'function') {
+      ctx.on('tools/pre-execute', async (exec, next) => {
+        try {
+          const root = findBotsRoot(exec?.cwd)
+          const agentPresets = ctx.get?.('agentPresets')
+          const bot = resolveBotForAgent(root, exec?.agent, agentPresets)
+          if (bot) {
+            const sid = exec?.agent?.id || exec?.agent?.session?.id
+            const decision = evaluatePreToolGuard({
+              bot,
+              toolName: exec?.name,
+              args: exec?.arguments,
+              state: tracker.get(sid),
+            })
+            if (decision.kind === 'deny') {
+              return decision
+            }
+          }
+        } catch {
+          // Fail open on unexpected guard errors so normal work never crashes.
+        }
+        return next()
+      })
+
+      ctx.on('tools/result', (exec, result) => {
+        try {
+          const sid = exec?.agent?.id || exec?.agent?.session?.id
+          observeToolResult({
+            toolName: exec?.name,
+            args: exec?.arguments,
+            result,
+            state: tracker.get(sid),
+          })
+        } catch {
+          // Observer errors are non-fatal.
+        }
+      })
+
+      ctx.on('agent/turn-stopping', async ({ agent }) => {
+        try {
+          const root = findBotsRoot()
+          const agentPresets = ctx.get?.('agentPresets')
+          const bot = resolveBotForAgent(root, agent, agentPresets)
+          if (!bot) return
+          const sid = agent?.id || agent?.session?.id
+          const res = evaluateTurnStoppingGuard({ bot, state: tracker.get(sid) })
+          if (res.shouldSteer && typeof agent?.steer === 'function') {
+            agent.steer(makeSteerMessage(res.message))
+          }
+        } catch {
+          // Never block turn shutdown on unexpected hook error.
+        }
+      })
+
+      ctx.on('session/event', (session, event) => {
+        const sid = session?.id
+        if (!sid || !event?.type) return
+        if (event.type.startsWith('compaction/')) {
+          tracker.onCompaction(sid)
+        } else if (event.type === 'turn/start') {
+          tracker.onTurnStart(sid)
+        }
+      })
+    }
+
     ctx.inject(['systemPrompt'], (spCtx) => {
       spCtx.effect(
         () =>
@@ -572,13 +810,13 @@ export function apply(ctx) {
               const bots = listBots(findBotsRoot())
               if (!bots.length) return undefined
               const lines = bots.map((b) => {
-                const skillNames = b.skills.map((s) => s.name).join(', ') || 'none'
+                const skillNames = b.skills.map((s) => `${s.name}${s.hardEnforced ? ' [hard]' : ''}`).join(', ') || 'none'
                 const tkNames = b.toolkits.map((t) => t.label).join(', ') || 'none'
                 return `- **${b.name}** (\`${b.id}\`, preset \`${b.presetId}\`): ${b.tagline} | Skills: ${skillNames} | Toolkits: ${tkNames} | Mode: ${b.permissions?.mode || 'workspace-write'}`
               })
               return [
-                '## Specialist Bots (`bot_list`, `bot_inspect`, `bot_run`, `bot_create`, `bot_update`)',
-                'Every bot has its own dedicated chat preset (`bot-<id>`), baked-in skills, communication style, permissions, and 350k smart auto-compaction. Available bots:',
+                '## Specialist Bots (`bot_list`, `bot_inspect`, `bot_run`, `bot_create`, `bot_update`, `bot_validate`)',
+                'Every bot has its own dedicated chat preset (`bot-<id>`), baked-in skills, hard-enforced rules/validators, communication style, permissions, and 350k smart auto-compaction. Available bots:',
                 ...lines,
               ].join('\n')
             },
@@ -589,7 +827,7 @@ export function apply(ctx) {
 
     ctx.inject(['connection', 'webServer'], (scope) => {
       scope.connection.rpc.handle('/ecom-bots', (endpoint, payload) =>
-        handleBotsRpc(endpoint, payload),
+        handleBotsRpc(endpoint, payload, undefined, { ctx: scope }),
       )
     })
   } else if (ctx.tools) {

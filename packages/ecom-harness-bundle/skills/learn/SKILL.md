@@ -18,14 +18,18 @@ Look at what actually happened in the current session:
 
 Pick the single cleanest destination:
 
-1. **Composio Saved Skill** (preferred for app, business, or domain workflows):
+1. **Bounded Hot Memory (`memory_write`):**
+   - Use `target: "user"` for standing personal preferences, tone, or formatting rules (`USER.md`, max 1,500 chars).
+   - Use `target: "memory"` for durable environment facts, gotchas, and conventions (`MEMORY.md`, max 2,600 chars).
+   - Use `target: "fact"` for structured scoped key/value facts searchable later with `memory_search`.
+2. **Composio Saved Skill** (preferred for app, business, or domain workflows):
    - Call `COMPOSIO_SEARCH_SKILLS` first to see if an existing skill already owns this workflow.
    - If updating: always load the current version with `COMPOSIO_USE_SKILL` first, then surgically edit and save via `COMPOSIO_MANAGE_SKILL` (`update` with exact `sk_...` ID).
    - If creating: confirm the title and content, then save via `COMPOSIO_MANAGE_SKILL` (`create`).
-2. **Local Bot or Universal Core Skill** (`bots/<slug>/` or `packages/*/skills/*/SKILL.md`):
-   - Only for reusable bot roles or harness-wide capabilities useful to every user (such as `bot-skill-creator`, `learn`, `persistent-browser`, `skydive-computer-use`, or a bot's `bot.json`).
-3. **Workspace Instructions** (`AGENTS.md` or `.dsh/AGENTS.md`):
-   - For short, standing user preferences (communication style, formatting rules, coding conventions, safety boundaries).
+3. **Local Bot or Hard-Enforced Core Skill** (`bots/<slug>/` or `packages/*/skills/*/`):
+   - Only for reusable bot roles or harness-wide capabilities useful to every user (include `rules.json`, `references/`, and `validators/` when a rule must be mechanically enforced).
+4. **Workspace Instructions** (`AGENTS.md` or `.dsh/AGENTS.md`):
+   - For short, standing repo-level rules and safety boundaries.
 
 ## 3. Confirm, Edit Surgically, Verify
 

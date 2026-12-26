@@ -489,6 +489,84 @@ window.__ModuleLoader__.load({
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+.eb-readiness {
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border-radius: var(--dsw-radius-xl, 14px);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.eb-readiness-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.eb-readiness-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.16));
+  overflow: hidden;
+}
+.eb-readiness-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--dsw-alias-brand-primary, #4d6bfe);
+  transition: width 0.2s ease;
+}
+.eb-ready-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 550;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.18));
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+.eb-ready-ok {
+  color: var(--dsw-alias-state-success-primary, #059669);
+  border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.06);
+}
+.eb-val-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  font-size: 12.5px;
+}
+.eb-val-pass {
+  border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.06);
+}
+.eb-val-fail {
+  border-color: rgba(220, 38, 38, 0.3);
+  background: rgba(220, 38, 38, 0.06);
+}
+.eb-wf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 550;
+  border: 1px solid rgba(77, 107, 254, 0.28);
+  background: rgba(77, 107, 254, 0.08);
+  color: var(--dsw-alias-brand-primary, #4d6bfe);
+}
 @media (max-width: 640px) {
   .eb-page { padding: 20px 16px 36px; }
   .eb-row-2 { grid-template-columns: 1fr; }
@@ -578,18 +656,55 @@ window.__ModuleLoader__.load({
       return 'var(--dsw-alias-brand-primary, #4d6bfe)'
     }
 
-    function InspectorModal({ bot, initialTab, onClose, onChat, onEdit }) {
+    function ShieldIcon() {
+      return h(
+        'svg',
+        {
+          width: 11,
+          height: 11,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 2.2,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          style: { flexShrink: 0, color: '#059669' },
+        },
+        h('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' }),
+        h('path', { d: 'm9 12 2 2 4-4' }),
+      )
+    }
+
+    function InspectorModal({ bot, initialTab, onClose, onChat, onEdit, onValidate }) {
       const [tab, setTab] = React.useState(initialTab || 'overview')
+      const [validating, setValidating] = React.useState(false)
+      const [valResult, setValResult] = React.useState(null)
+      const [valError, setValError] = React.useState('')
       if (!bot) return null
 
       const skills = Array.isArray(bot.skills) ? bot.skills : []
       const toolkits = Array.isArray(bot.toolkits) ? bot.toolkits : []
+      const workflows = Array.isArray(bot.workflows) ? bot.workflows : []
       const perms = (bot.permissions && typeof bot.permissions === 'object' ? bot.permissions : {}) || {}
       const confirmList = Array.isArray(perms.requireConfirmFor) ? perms.requireConfirmFor : []
       const composioSources = Array.isArray(bot.composioSources) ? bot.composioSources : []
       const activeSkill = tab.startsWith('skill:')
         ? skills.find((s) => s.name === tab.slice(6))
         : null
+
+      const runValidationNow = async () => {
+        if (!onValidate) return
+        setValidating(true)
+        setValError('')
+        try {
+          const res = await onValidate(bot.id)
+          setValResult(res)
+        } catch (err) {
+          setValError(err instanceof Error ? err.message : String(err))
+        } finally {
+          setValidating(false)
+        }
+      }
 
       return h(
         'div',
@@ -651,6 +766,15 @@ window.__ModuleLoader__.load({
               'button',
               {
                 type: 'button',
+                className: 'eb-tab' + (tab === 'validation' ? ' eb-tab-active' : ''),
+                onClick: () => setTab('validation'),
+              },
+              'Rules & Validation',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
                 className: 'eb-tab' + (tab === 'toolkits' ? ' eb-tab-active' : ''),
                 onClick: () => setTab('toolkits'),
               },
@@ -681,6 +805,18 @@ window.__ModuleLoader__.load({
                     : null,
                   bot.description
                     ? h('p', { className: 'eb-desc', style: { margin: 0 } }, bot.description)
+                    : null,
+                  workflows.length > 0
+                    ? h(
+                        'div',
+                        null,
+                        h('div', { className: 'eb-section-label' }, 'Attached Mind-Map Workflows'),
+                        h(
+                          'div',
+                          { className: 'eb-chip-row' },
+                          workflows.map((wf) => h('span', { key: wf, className: 'eb-wf-chip' }, wf)),
+                        ),
+                      )
                     : null,
                   bot.workflow
                     ? h(
@@ -736,6 +872,87 @@ window.__ModuleLoader__.load({
                     : null,
                 )
               : null,
+            tab === 'validation'
+              ? h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: 12 } },
+                  h(
+                    'div',
+                    { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } },
+                    h(
+                      'div',
+                      null,
+                      h('div', { style: { fontWeight: 650, fontSize: 14 } }, 'Hard Rules & Zero-Hallucination Check'),
+                      h('div', { className: 'eb-desc' }, 'Verifies skills, rules.json, references, workflows, secrets, and runs validator scripts.'),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'eb-btn eb-btn-primary eb-btn-sm',
+                        disabled: validating,
+                        onClick: runValidationNow,
+                      },
+                      validating ? 'Validating...' : 'Run Validation',
+                    ),
+                  ),
+                  valError ? h('div', { className: 'eb-error', style: { marginBottom: 0 } }, valError) : null,
+                  valResult
+                    ? h(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                        h(
+                          'div',
+                          {
+                            className: 'eb-val-row ' + (valResult.ok ? 'eb-val-pass' : 'eb-val-fail'),
+                            style: { fontWeight: 650 },
+                          },
+                          h('span', null, valResult.ok ? 'ALL CHECKS PASSED' : 'VALIDATION FAILED'),
+                          h('span', null, valResult.summary),
+                        ),
+                        ...(valResult.checks || []).map((c, idx) =>
+                          h(
+                            'div',
+                            {
+                              key: idx,
+                              className: 'eb-val-row ' + (c.ok ? 'eb-val-pass' : 'eb-val-fail'),
+                            },
+                            h(
+                              'div',
+                              null,
+                              h('strong', null, (c.ok ? 'PASS' : 'FAIL') + ' · ' + c.name),
+                              h('div', { className: 'eb-desc' }, c.detail),
+                            ),
+                            h('span', { className: 'eb-pill-meta' }, c.source || 'check'),
+                          ),
+                        ),
+                      )
+                    : null,
+                  h('div', { className: 'eb-section-label', style: { marginTop: 4 } }, 'Enforced Skill Contracts'),
+                  skills.map((s) =>
+                    h(
+                      'div',
+                      { key: s.name, className: 'eb-tk-card' },
+                      h(
+                        'div',
+                        { className: 'eb-tk-card-top' },
+                        s.hardEnforced ? h(ShieldIcon) : null,
+                        h('span', null, s.name),
+                        h('span', { className: 'eb-pill-meta' }, s.hardEnforced ? 'Hard-Enforced' : 'SOP Only'),
+                      ),
+                      s.references && s.references.length
+                        ? h('div', { className: 'eb-tk-tools' }, 'References: ' + s.references.join(', '))
+                        : null,
+                      s.validators && s.validators.length
+                        ? h('div', { className: 'eb-tk-tools' }, 'Validators: ' + s.validators.join(', '))
+                        : null,
+                      s.rules && Array.isArray(s.rules.bannedPatterns) && s.rules.bannedPatterns.length
+                        ? h('div', { className: 'eb-tk-tools' }, 'Blocked rules: ' + s.rules.bannedPatterns.length)
+                        : null,
+                    ),
+                  ),
+                )
+              : null,
             tab === 'toolkits'
               ? h(
                   'div',
@@ -775,6 +992,9 @@ window.__ModuleLoader__.load({
                       { className: 'eb-pill-meta' },
                       activeSkill.fromComposio ? 'Baked from Composio' : 'Source: ' + activeSkill.source,
                     ),
+                    activeSkill.hardEnforced
+                      ? h('span', { className: 'eb-pill-meta', style: { color: '#059669' } }, 'Hard-Enforced')
+                      : null,
                     activeSkill.path ? h('span', { className: 'eb-pill-meta' }, activeSkill.path) : null,
                   ),
                   activeSkill.description
@@ -787,6 +1007,14 @@ window.__ModuleLoader__.load({
                       ? activeSkill.content || '(Empty SKILL.md)'
                       : 'SKILL.md was not found in bot-owned, plugin, bundle, or workspace skill folders.',
                   ),
+                  activeSkill.hasRules && activeSkill.rules
+                    ? h(
+                        'div',
+                        { style: { marginTop: 12 } },
+                        h('div', { className: 'eb-section-label' }, 'rules.json (Machine-Enforced)'),
+                        h('pre', { className: 'eb-pre' }, JSON.stringify(activeSkill.rules, null, 2)),
+                      )
+                    : null,
                 )
               : null,
           ),
@@ -801,7 +1029,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function BotFormModal({ mode, initialBot, availableSkills, onClose, onSave }) {
+    function BotFormModal({ mode, initialBot, availableSkills, availableWorkflows, onClose, onSave }) {
       const isEdit = mode === 'edit' && Boolean(initialBot)
       const initPerms = (isEdit && initialBot.permissions) || {}
       const [name, setName] = React.useState(isEdit ? initialBot.name || '' : '')
@@ -809,6 +1037,9 @@ window.__ModuleLoader__.load({
       const [description, setDescription] = React.useState(isEdit ? initialBot.description || '' : '')
       const [accent, setAccent] = React.useState((isEdit && initialBot.accent) || ACCENT_PRESETS[0])
       const [workflow, setWorkflow] = React.useState(isEdit ? initialBot.workflow || '' : '')
+      const [selectedWorkflows, setSelectedWorkflows] = React.useState(
+        isEdit && Array.isArray(initialBot.workflows) ? initialBot.workflows : [],
+      )
       const [communicationStyle, setCommunicationStyle] = React.useState(
         isEdit ? initialBot.communicationStyle || '' : 'Short, clear plain English. Ask before risky actions.',
       )
@@ -854,6 +1085,7 @@ window.__ModuleLoader__.load({
             description: description.trim(),
             accent,
             workflow: workflow.trim(),
+            workflows: selectedWorkflows,
             communicationStyle: communicationStyle.trim(),
             permissions: {
               mode: permMode,
@@ -1095,6 +1327,34 @@ window.__ModuleLoader__.load({
                     : null,
                 )
               : null,
+            availableWorkflows && availableWorkflows.length > 0
+              ? h(
+                  'div',
+                  { className: 'eb-field' },
+                  h('label', null, 'Attach Mind-Map Workflows'),
+                  h(
+                    'div',
+                    { className: 'eb-check-grid' },
+                    availableWorkflows.map((wf) =>
+                      h(
+                        'label',
+                        { key: wf.id, className: 'eb-check-item' },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: selectedWorkflows.includes(wf.id),
+                          onChange: () => toggleItem(selectedWorkflows, setSelectedWorkflows, wf.id),
+                        }),
+                        h(
+                          'div',
+                          null,
+                          h('div', { style: { fontWeight: 600 } }, wf.name),
+                          h('div', { className: 'eb-tk-tools' }, wf.nodeCount + ' nodes'),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
             h(
               'div',
               { className: 'eb-field' },
@@ -1145,6 +1405,15 @@ window.__ModuleLoader__.load({
       return function BotsPage() {
         const [bots, setBots] = React.useState([])
         const [availableSkills, setAvailableSkills] = React.useState([])
+        const [availableWorkflows, setAvailableWorkflows] = React.useState([])
+        const [readiness, setReadiness] = React.useState(null)
+        const [hideReadiness, setHideReadiness] = React.useState(() => {
+          try {
+            return typeof localStorage !== 'undefined' && localStorage.getItem('eb-hide-readiness') === '1'
+          } catch {
+            return false
+          }
+        })
         const [loading, setLoading] = React.useState(true)
         const [error, setError] = React.useState('')
         const [query, setQuery] = React.useState('')
@@ -1156,18 +1425,46 @@ window.__ModuleLoader__.load({
           setLoading(true)
           setError('')
           try {
-            const res = await ctx.connection.rpc.call('/ecom-bots', 'list', {})
+            const [res, readyRes, wfRes] = await Promise.all([
+              ctx.connection.rpc.call('/ecom-bots', 'list', {}),
+              ctx.connection.rpc.call('/ecom-bots', 'readiness', {}).catch(() => null),
+              ctx.connection.rpc.call('/ecom-workflows', 'list', {}).catch(() => null),
+            ])
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to load bots')
             }
             setBots(Array.isArray(res.value.bots) ? res.value.bots : [])
             setAvailableSkills(Array.isArray(res.value.availableSkills) ? res.value.availableSkills : [])
+            if (readyRes && readyRes.ok) setReadiness(readyRes.value)
+            if (wfRes && wfRes.ok && Array.isArray(wfRes.value.workflows)) {
+              setAvailableWorkflows(wfRes.value.workflows)
+            }
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
             setLoading(false)
           }
         }, [])
+
+        const handleValidateBot = async (botId) => {
+          const res = await ctx.connection.rpc.call('/ecom-bots', 'validate', { botId })
+          if (!res || !res.ok) {
+            throw new Error((res && res.error && res.error.message) || 'Validation failed')
+          }
+          return res.value
+        }
+
+        const toggleHideReadiness = (hide) => {
+          setHideReadiness(hide)
+          try {
+            if (typeof localStorage !== 'undefined') {
+              if (hide) localStorage.setItem('eb-hide-readiness', '1')
+              else localStorage.removeItem('eb-hide-readiness')
+            }
+          } catch {
+            // ignore storage errors
+          }
+        }
 
         React.useEffect(() => {
           loadBots()
@@ -1284,6 +1581,64 @@ window.__ModuleLoader__.load({
               ),
             ),
             error ? h('div', { className: 'eb-error' }, error) : null,
+            readiness && !hideReadiness
+              ? h(
+                  'div',
+                  { className: 'eb-readiness' },
+                  h(
+                    'div',
+                    { className: 'eb-readiness-top' },
+                    h(
+                      'div',
+                      { style: { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' } },
+                      h('strong', { style: { fontSize: 13 } }, 'Setup Readiness'),
+                      h(
+                        'span',
+                        { className: 'eb-pill-meta' },
+                        readiness.readyCount + ' / ' + readiness.total + ' Ready',
+                      ),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'eb-btn eb-btn-quiet eb-btn-sm',
+                        onClick: () => toggleHideReadiness(true),
+                      },
+                      'Hide',
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'eb-readiness-track' },
+                    h('div', {
+                      className: 'eb-readiness-fill',
+                      style: {
+                        width: Math.round((readiness.readyCount / Math.max(1, readiness.total)) * 100) + '%',
+                      },
+                    }),
+                  ),
+                  h(
+                    'div',
+                    { className: 'eb-chip-row' },
+                    (readiness.items || []).map((item) =>
+                      h(
+                        'span',
+                        {
+                          key: item.id,
+                          className: 'eb-ready-pill' + (item.ready ? ' eb-ready-ok' : ''),
+                          title: item.hint,
+                        },
+                        h('span', {
+                          className: 'eb-dot',
+                          style: { background: item.ready ? '#059669' : '#9ca3af' },
+                        }),
+                        item.label,
+                      ),
+                    ),
+                  ),
+                )
+              : null,
             loading
               ? h('div', { className: 'eb-empty' }, 'Loading bots...')
               : filtered.length === 0
@@ -1360,11 +1715,24 @@ window.__ModuleLoader__.load({
                                               : 'var(--dsw-alias-state-success-primary, #10b981)',
                                       },
                                     }),
+                                    sk.hardEnforced ? h(ShieldIcon) : null,
                                     sk.name,
                                   ),
                                 ),
                               ),
                         ),
+                        Array.isArray(bot.workflows) && bot.workflows.length > 0
+                          ? h(
+                              'div',
+                              null,
+                              h('div', { className: 'eb-section-label' }, 'Workflows'),
+                              h(
+                                'div',
+                                { className: 'eb-chip-row' },
+                                bot.workflows.map((wf) => h('span', { key: wf, className: 'eb-wf-chip' }, wf)),
+                              ),
+                            )
+                          : null,
                         bot.communicationStyle
                           ? h(
                               'div',
@@ -1431,6 +1799,7 @@ window.__ModuleLoader__.load({
                 onClose: () => setInspector(null),
                 onChat: handleChat,
                 onEdit: openEditor,
+                onValidate: handleValidateBot,
               })
             : null,
           formModal
@@ -1438,6 +1807,7 @@ window.__ModuleLoader__.load({
                 mode: formModal.mode,
                 initialBot: formModal.bot,
                 availableSkills,
+                availableWorkflows,
                 onClose: () => setFormModal(null),
                 onSave: handleSaveBot,
               })

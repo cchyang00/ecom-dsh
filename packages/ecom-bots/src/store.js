@@ -183,16 +183,57 @@ export function normalizeComposioSources(raw) {
   return [...bySlug.values()]
 }
 
+function listRelativeFiles(baseDir, subDir, filterFn) {
+  const dir = path.join(baseDir, subDir)
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return []
+  const results = []
+  const walk = (curr) => {
+    for (const entry of fs.readdirSync(curr, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(curr, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (!filterFn || filterFn(entry.name)) {
+        results.push(path.relative(baseDir, full).replaceAll(path.sep, '/'))
+      }
+    }
+  }
+  walk(dir)
+  return results
+}
+
 function readSkillFile(workspaceRoot, skillFilePath, fallbackName, source, includeContent = false) {
   const content = fs.readFileSync(skillFilePath, 'utf8')
   const parsed = parseSkillFrontmatter(content)
   const relPath = path.relative(workspaceRoot, skillFilePath).replaceAll(path.sep, '/')
+  const skillDirAbs = path.dirname(skillFilePath)
+  const skillDir = path.relative(workspaceRoot, skillDirAbs).replaceAll(path.sep, '/')
+  const rulesPath = path.join(skillDirAbs, 'rules.json')
+  let rules = null
+  let hasRules = false
+  let rulesError = null
+  if (fs.existsSync(rulesPath) && fs.statSync(rulesPath).isFile()) {
+    hasRules = true
+    try {
+      rules = JSON.parse(fs.readFileSync(rulesPath, 'utf8'))
+    } catch (err) {
+      rulesError = err instanceof Error ? err.message : String(err)
+    }
+  }
+  const references = listRelativeFiles(skillDirAbs, 'references')
+  const validators = listRelativeFiles(skillDirAbs, 'validators', (fn) => /\.(mjs|js)$/i.test(fn))
+
   const entry = {
     name: parsed.name || fallbackName,
     description: parsed.description || '',
     source,
     path: relPath,
+    skillDir,
     found: true,
+    hasRules,
+    rules,
+    rulesError,
+    references,
+    validators,
+    hardEnforced: Boolean(hasRules || validators.length > 0),
   }
   if (includeContent) {
     entry.content = content
@@ -342,6 +383,16 @@ function hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies = false } =
     fromComposio: composioBySkill.has(sanitizeSlug(sk.name)),
   }))
 
+  const workflows = Array.isArray(raw.workflows)
+    ? [...new Set(raw.workflows.map((w) => {
+        try {
+          return sanitizeSlug(w)
+        } catch {
+          return ''
+        }
+      }).filter(Boolean))]
+    : []
+
   return {
     id,
     presetId: `bot-${id}`,
@@ -351,6 +402,7 @@ function hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies = false } =
     tagline: String(raw.tagline ?? '').trim(),
     description: String(raw.description ?? '').trim(),
     workflow: String(raw.workflow ?? '').trim(),
+    workflows,
     communicationStyle: String(raw.communicationStyle ?? '').trim(),
     permissions: normalizePermissions(raw.permissions),
     composioSources,
@@ -360,6 +412,33 @@ function hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies = false } =
     toolkits,
     instructions,
     botDir: path.relative(workspaceRoot, botDir).replaceAll(path.sep, '/'),
+  }
+}
+
+function writeSkillExtras(skDir, spec) {
+  if (!spec || typeof spec !== 'object') return
+  if (spec.rules && typeof spec.rules === 'object') {
+    fs.writeFileSync(path.join(skDir, 'rules.json'), JSON.stringify(spec.rules, null, 2) + '\n', 'utf8')
+  }
+  if (Array.isArray(spec.references)) {
+    for (const ref of spec.references) {
+      if (!ref || !ref.name || typeof ref.content !== 'string') continue
+      const safeName = path.basename(String(ref.name).trim())
+      if (!safeName) continue
+      const refsDir = path.join(skDir, 'references')
+      fs.mkdirSync(refsDir, { recursive: true })
+      fs.writeFileSync(path.join(refsDir, safeName), ref.content, 'utf8')
+    }
+  }
+  if (Array.isArray(spec.validators)) {
+    for (const val of spec.validators) {
+      if (!val || !val.name || typeof val.content !== 'string') continue
+      const safeName = path.basename(String(val.name).trim())
+      if (!safeName) continue
+      const valsDir = path.join(skDir, 'validators')
+      fs.mkdirSync(valsDir, { recursive: true })
+      fs.writeFileSync(path.join(valsDir, safeName), val.content, 'utf8')
+    }
   }
 }
 
@@ -381,6 +460,7 @@ function writeBakedSkills(botDir, bakedSkills, skillList, seenSkills, composioSo
     const skDir = resolveInside(botDir, 'skills', skSlug)
     fs.mkdirSync(skDir, { recursive: true })
     fs.writeFileSync(path.join(skDir, 'SKILL.md'), finalContent, 'utf8')
+    writeSkillExtras(skDir, item)
 
     if (!seenSkills.has(skSlug)) {
       seenSkills.add(skSlug)
@@ -518,6 +598,7 @@ export function createBot(workspaceRoot, spec = {}) {
     fs.mkdirSync(skDir, { recursive: true })
     const skContent = `---\nname: ${skSlug}\ndescription: ${skDesc}\n---\n\n${skBody}\n`
     fs.writeFileSync(path.join(skDir, 'SKILL.md'), skContent, 'utf8')
+    writeSkillExtras(skDir, spec.starterSkill)
     if (!seenSkills.has(skSlug)) {
       seenSkills.add(skSlug)
       skillList.unshift(skSlug)
@@ -534,6 +615,10 @@ export function createBot(workspaceRoot, spec = {}) {
     .map((tk, i) => normalizeToolkit(tk, i))
     .filter(Boolean)
 
+  const workflows = Array.isArray(spec.workflows)
+    ? [...new Set(spec.workflows.map((w) => sanitizeSlug(w)).filter(Boolean))]
+    : []
+
   const manifest = {
     id,
     name,
@@ -542,6 +627,7 @@ export function createBot(workspaceRoot, spec = {}) {
     tagline: String(spec.tagline ?? '').trim(),
     description: String(spec.description ?? '').trim(),
     workflow: String(spec.workflow ?? '').trim(),
+    workflows,
     communicationStyle: String(spec.communicationStyle ?? '').trim(),
     permissions: normalizePermissions(spec.permissions),
     composioSources: [...composioSourcesMap.values()],
@@ -572,6 +658,7 @@ export function updateBot(workspaceRoot, botId, patch = {}) {
     'tagline',
     'description',
     'workflow',
+    'workflows',
     'communicationStyle',
     'permissions',
     'composioSources',
@@ -592,6 +679,8 @@ export function updateBot(workspaceRoot, botId, patch = {}) {
       next.skills = (Array.isArray(patch.skills) ? patch.skills : [])
         .map((s) => sanitizeSlug(typeof s === 'string' ? s : s?.name ?? ''))
         .filter(Boolean)
+    } else if (key === 'workflows') {
+      next.workflows = [...new Set((Array.isArray(patch.workflows) ? patch.workflows : []).map((w) => sanitizeSlug(w)).filter(Boolean))]
     } else if (key === 'permissions') {
       next.permissions = normalizePermissions(patch.permissions)
     } else if (key === 'composioSources') {
@@ -629,7 +718,7 @@ export function deleteBot(workspaceRoot, botId) {
   return { deleted: true, id }
 }
 
-export function buildBotPersonaPrefix(bot) {
+export function buildBotPersonaPrefix(bot, { compiledWorkflows = [] } = {}) {
   const parts = [
     `You are "${bot.name}" (bot id: \`${bot.id}\`), a dedicated specialist bot powered by the {{model}} model.`,
   ]
@@ -656,6 +745,31 @@ export function buildBotPersonaPrefix(bot) {
     permLines.push(perms.rules)
   }
   parts.push('', '## Permission Rules & Boundaries', ...permLines)
+
+  const enforcedSkills = (bot.skills || []).filter((s) => s.found && s.hardEnforced)
+  if (enforcedSkills.length > 0) {
+    parts.push('', '## Hard-Enforced Skill Contracts (Mechanically Checked)')
+    for (const sk of enforcedSkills) {
+      const lines = [`- **${sk.name}** (${sk.skillDir || sk.path}):`]
+      if (sk.rules?.requireReadReferences?.length) {
+        lines.push(`  - Must read before editing: ${sk.rules.requireReadReferences.map((r) => `\`${sk.skillDir}/${r}\``).join(', ')}`)
+      }
+      if (sk.rules?.bannedPatterns?.length) {
+        lines.push(`  - Blocked patterns: ${sk.rules.bannedPatterns.map((b) => b.reason || b.pattern).join('; ')}`)
+      }
+      if (sk.rules?.requireValidatorPassBeforeDone) {
+        lines.push(`  - Required before finishing: call \`bot_validate\` (botId: \`${bot.id}\`) after any edit.`)
+      }
+      parts.push(...lines)
+    }
+  }
+
+  if (Array.isArray(compiledWorkflows) && compiledWorkflows.length > 0) {
+    parts.push('', '## Attached Mind-Map Workflows')
+    for (const wfMarkdown of compiledWorkflows) {
+      if (wfMarkdown) parts.push(wfMarkdown, '')
+    }
+  }
 
   if (bot.instructions) {
     parts.push('', '## Additional Instructions', bot.instructions)
@@ -692,9 +806,9 @@ export function buildBotPersonaPrefix(bot) {
   return parts.join('\n')
 }
 
-export function buildBotSubagentPrompt(bot, taskPrompt) {
+export function buildBotSubagentPrompt(bot, taskPrompt, opts = {}) {
   return [
-    buildBotPersonaPrefix(bot),
+    buildBotPersonaPrefix(bot, opts),
     '',
     '## Assigned Task',
     String(taskPrompt ?? '').trim(),

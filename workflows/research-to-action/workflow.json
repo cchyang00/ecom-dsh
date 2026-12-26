@@ -1,0 +1,105 @@
+{
+  "id": "research-to-action",
+  "name": "Research to Action",
+  "description": "General-use mind-map workflow: gather live sources, synthesize with a specialist bot, verify mechanically, pause for human approval, and publish through Composio.",
+  "accent": "#4d6bfe",
+  "updatedAt": "2026-12-26T22:20:00.000Z",
+  "nodes": [
+    {
+      "id": "goal-inputs",
+      "type": "trigger",
+      "title": "Goal & Inputs",
+      "subtitle": "Scope, constraints, target format",
+      "x": 50,
+      "y": 170,
+      "config": {
+        "instructions": "Collect the user's goal, audience, and deadline. Search past memory first via memory_search.",
+        "expectedOutput": "Crisp 3-bullet brief."
+      }
+    },
+    {
+      "id": "browser-research",
+      "type": "browser",
+      "title": "Live Web Research",
+      "subtitle": "Persistent Browser (CDP 9355)",
+      "x": 330,
+      "y": 80,
+      "config": {
+        "toolHint": "browser_ensure, web_search",
+        "instructions": "Gather verified primary sources and capture exact URLs and facts.",
+        "expectedOutput": "Sourced research notes with zero guesses."
+      }
+    },
+    {
+      "id": "memory-check",
+      "type": "composio",
+      "title": "Pull App Context",
+      "subtitle": "Connected Composio apps",
+      "x": 330,
+      "y": 260,
+      "config": {
+        "toolHint": "COMPOSIO_SEARCH_SKILLS, COMPOSIO_SEARCH_TOOLS",
+        "instructions": "Check relevant saved Composio skills and active app context once.",
+        "expectedOutput": "Relevant workspace context."
+      }
+    },
+    {
+      "id": "bot-synthesis",
+      "type": "bot",
+      "title": "Bot Synthesis",
+      "subtitle": "Draft deliverable from proof",
+      "x": 610,
+      "y": 170,
+      "config": {
+        "botId": "harness-builder",
+        "instructions": "Combine verified research and app context into the requested output with zero placeholders.",
+        "expectedOutput": "Complete draft ready for validation."
+      }
+    },
+    {
+      "id": "validator-gate",
+      "type": "validate",
+      "title": "Hard Validator Gate",
+      "subtitle": "Mechanical proof check",
+      "x": 890,
+      "y": 170,
+      "config": {
+        "instructions": "Confirm every cited path exists on disk, zero secrets leaked, and no placeholder text remains.",
+        "expectedOutput": "PASS validation summary."
+      }
+    },
+    {
+      "id": "human-approval",
+      "type": "approval",
+      "title": "Human Approval",
+      "subtitle": "Quick yes before live action",
+      "x": 1170,
+      "y": 170,
+      "config": {
+        "requireApproval": true,
+        "instructions": "Show the validated draft and ask the user for explicit approval before sending or publishing.",
+        "expectedOutput": "User approval."
+      }
+    },
+    {
+      "id": "final-output",
+      "type": "output",
+      "title": "Deliver & Log",
+      "subtitle": "Summary + save durable lesson",
+      "x": 1450,
+      "y": 170,
+      "config": {
+        "expectedOutput": "Short summary with verified links and optional /learn capture."
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e-1", "from": "goal-inputs", "to": "browser-research" },
+    { "id": "e-2", "from": "goal-inputs", "to": "memory-check" },
+    { "id": "e-3", "from": "browser-research", "to": "bot-synthesis" },
+    { "id": "e-4", "from": "memory-check", "to": "bot-synthesis" },
+    { "id": "e-5", "from": "bot-synthesis", "to": "validator-gate" },
+    { "id": "e-6", "from": "validator-gate", "to": "human-approval", "label": "Pass" },
+    { "id": "e-7", "from": "human-approval", "to": "final-output", "label": "Approved" }
+  ]
+}

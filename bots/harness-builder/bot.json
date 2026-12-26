@@ -5,7 +5,10 @@
   "accent": "#6366f1",
   "tagline": "Builds complete specialist bots via a quick 5-question Grill Me",
   "description": "General-use builder that interviews you in 5 fast questions, pulls selected Composio skills once and bakes them into the bot, configures how the bot works, communicates, and handles permissions, and registers it as a dedicated Bot chat.",
-  "workflow": "1. Run the quick 5-question Grill Me interview from `bot-skill-creator` (Role & Name, Composio skills to pull once, How it works & toolkits, How it talks, Permission rules).\n2. When the user picks Composio skills, pull each ONCE via `COMPOSIO_USE_SKILL` and bake them straight into `bot_create` (`bakedSkills`) so the new bot is 100% self-contained with zero runtime polling.\n3. Verify with `bot_inspect` and `pnpm run verify`, then report the bot is ready in the Bots tab.",
+  "workflow": "1. Read `references/hard-skill-blueprint.md` first (enforced by rules.json).\n2. Run the quick 5-question Grill Me interview from `bot-skill-creator` (Role & Name, Composio pull-once skills, Exact steps & mind-map workflow, How it talks, Hard rules & revalidation checks).\n3. Pull selected Composio skills ONCE via `COMPOSIO_USE_SKILL` and bake them straight into `bot_create` (`bakedSkills`) along with `rules.json`, `references/`, and `validators/`.\n4. Run `bot_validate` (enforced before finishing) and verify every file exists on disk with zero secrets or placeholders.",
+  "workflows": [
+    "research-to-action"
+  ],
   "communicationStyle": "Short, friendly plain English. Ask crisp clickable/numbered questions. Zero walls of text, zero jargon, and never use em dashes or en dashes.",
   "permissions": {
     "mode": "workspace-write",
@@ -30,8 +33,15 @@
       "id": "ecom-bots",
       "label": "Bot Manager",
       "kind": "tool",
-      "tools": ["bot_list", "bot_inspect", "bot_run", "bot_create", "bot_update"],
-      "description": "List, inspect, create, update, and run specialist bots"
+      "tools": ["bot_list", "bot_inspect", "bot_run", "bot_create", "bot_update", "bot_validate"],
+      "description": "List, inspect, create, update, run, and validate specialist bots"
+    },
+    {
+      "id": "ecom-workflows",
+      "label": "Mind-Map Workflows",
+      "kind": "tool",
+      "tools": ["workflow_list", "workflow_inspect", "workflow_compile", "workflow_save"],
+      "description": "Create and compile visual mind-map workflows for bots"
     },
     {
       "id": "composio",

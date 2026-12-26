@@ -15,9 +15,10 @@ export function buildLearnPrompt(rawInput = '') {
     'Follow these exact steps:',
     '1. Summarize the 1-3 concrete, reusable lessons in plain English (zero fluff, zero secrets).',
     '2. Recommend the single cleanest destination for each lesson:',
+    '   - Bounded hot memory (`memory_write` to `user` for personal preferences, `memory` for durable harness facts, or `fact` for scoped key/value knowledge).',
     '   - Composio saved skill (`COMPOSIO_SEARCH_SKILLS` -> `COMPOSIO_USE_SKILL` -> `COMPOSIO_MANAGE_SKILL`) for app or domain workflows.',
-    '   - Local bot or core skill (`bots/<slug>/`, `packages/*/skills/*/SKILL.md`) for reusable bot/harness craft.',
-    '   - Workspace `AGENTS.md` for persistent general preferences or rules.',
+    '   - Local bot or core skill (`bots/<slug>/`, `packages/*/skills/*/SKILL.md` + `rules.json` + `validators/`) for reusable bot/harness craft.',
+    '   - Workspace `AGENTS.md` for persistent repo-wide rules.',
     '3. Show the exact concise diff/update you plan to make and ask for a quick yes before writing (unless the user already explicitly told you where to save it).',
     '4. When editing an existing skill, replace outdated lines surgically instead of appending bloat, then verify cleanly.',
   ].join('\n')

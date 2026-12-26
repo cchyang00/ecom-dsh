@@ -48,6 +48,9 @@ const needles = [
   'ecom-browser-skills',
   'ecom-computer-use',
   'ecom-computer-use-skills',
+  'ecom-memory',
+  'ecom-memory-skills',
+  'ecom-workflows',
   'thresholdRatio: 0.334',
   'thresholdRatio: 0.35',
 ]
@@ -386,6 +389,8 @@ for (const expectedBundle of [
   './packages/ecom-plugin-composio',
   './packages/ecom-plugin-browser',
   './packages/ecom-plugin-computer-use',
+  './packages/ecom-plugin-memory',
+  './packages/ecom-workflows',
 ]) {
   assert.ok(Array.isArray(updInfo.bundles) && updInfo.bundles.includes(expectedBundle), `expected ${expectedBundle}`)
 }
@@ -612,5 +617,233 @@ const cuaSkillRpc = await cuaMod.handleComputerUseRpc('skill', {})
 assert.equal(cuaSkillRpc.ok, true)
 assert.ok(cuaSkillRpc.value.content.includes('cua_run_code'))
 console.log('  OK: ecom-plugin-computer-use tool, RPC, and systemPrompt passed')
+
+console.log('\n=== 11. Hermes-style memory plugin tests ===')
+const memStore = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-memory', 'src', 'store.js')).href
+)
+const memMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-memory', 'src', 'index.js')).href
+)
+assert.equal(memMod.name, 'ecom-memory')
+
+const memTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-mem-test-'))
+const sessTmp = path.join(memTmp, 'sessions')
+fs.mkdirSync(sessTmp, { recursive: true })
+try {
+  // Budget enforcement
+  const addedUser = memStore.mutateCuratedEntry(memTmp, {
+    target: 'user',
+    action: 'add',
+    content: 'Prefers short plain English replies.',
+  })
+  assert.ok(addedUser.chars > 0 && addedUser.limit === memStore.USER_CHAR_LIMIT)
+  assert.throws(
+    () => memStore.writeCuratedMemory(memTmp, 'user', 'x'.repeat(memStore.USER_CHAR_LIMIT + 10)),
+    /limit exceeded/i,
+  )
+  assert.throws(
+    () => memStore.writeCuratedMemory(memTmp, 'memory', 'x'.repeat(memStore.MEMORY_CHAR_LIMIT + 10)),
+    /limit exceeded/i,
+  )
+
+  // Secret blocker (construct token dynamically so secret scanners never flag verify.mjs)
+  const fakeSecret = ['s', 'k', '-', 'testfake1234567890abcdef'].join('')
+  assert.throws(
+    () => memStore.mutateCuratedEntry(memTmp, { target: 'memory', action: 'add', content: `key=${fakeSecret}` }),
+    /Blocked secret/i,
+  )
+
+  // Frozen per-session snapshot stays stable mid-session, refreshes on invalidate
+  const snap1 = memMod.getFrozenMemorySnapshot('sess-a', memTmp)
+  memStore.mutateCuratedEntry(memTmp, {
+    target: 'memory',
+    action: 'add',
+    content: 'Composio uses 1-click OAuth.',
+  })
+  const snap2 = memMod.getFrozenMemorySnapshot('sess-a', memTmp)
+  assert.equal(snap1, snap2, 'snapshot must remain frozen during session for KV cache')
+  memMod.invalidateMemorySnapshot('sess-a')
+  const snap3 = memMod.getFrozenMemorySnapshot('sess-a', memTmp)
+  assert.ok(snap3.includes('Composio uses 1-click OAuth.'), 'invalidated snapshot must refresh')
+
+  // Fact ledger + supersede + FTS5 search
+  memStore.recordFact(memTmp, { scope: 'global', key: 'compaction-target', value: '500k' })
+  memStore.recordFact(memTmp, { scope: 'global', key: 'compaction-target', value: '350k' })
+  const activeFacts = memStore.listFacts(memTmp)
+  assert.equal(activeFacts.length, 1)
+  assert.equal(activeFacts[0].value, '350k')
+
+  // Session JSONL indexing & FTS5 search (plain .jsonl test fixture)
+  const fixtureLines = [
+    JSON.stringify({ type: 'session', id: 's-demo-1', createdAt: '2026-12-26T00:00:00Z', cwd: memTmp, agentPreset: 'bot-harness-builder' }),
+    JSON.stringify({ type: 'session/title', data: { title: 'OAuth Wiring Chat' } }),
+    JSON.stringify({ type: 'user/message', seq: 1, data: { content: [{ type: 'text', text: 'How do we link Composio with zero keys?' }] } }),
+    JSON.stringify({ type: 'assistant/message', seq: 2, data: { message: { content: [{ type: 'text', text: 'Use native DSH MCP OAuth on connect.composio.dev.' }] } } }),
+  ]
+  fs.writeFileSync(path.join(sessTmp, 'session.v4.jsonl'), fixtureLines.join('\n') + '\n', 'utf8')
+  const syncRes = memStore.syncDshSessions(memTmp, sessTmp)
+  assert.equal(syncRes.indexed, 1)
+  assert.equal(syncRes.totalMessages, 2)
+
+  const searchRes = memStore.searchMemory(memTmp, { query: 'Composio OAuth', scope: 'all' })
+  assert.ok(searchRes.sessions.length >= 1, 'expected FTS5 session match')
+  assert.ok(searchRes.sessions[0].title.includes('OAuth Wiring Chat'))
+
+  const rpcMem = await memMod.handleMemoryRpc('search', { query: '350k', scope: 'facts' }, { memoryDir: memTmp, sessionsRoot: sessTmp })
+  assert.equal(rpcMem.ok, true)
+  assert.equal(rpcMem.value.facts.length, 1)
+  const rpcMemSkill = await memMod.handleMemoryRpc('skill', { slug: 'hermes-memory' }, { memoryDir: memTmp, sessionsRoot: sessTmp })
+  assert.equal(rpcMemSkill.ok, true)
+  assert.ok(rpcMemSkill.value.content.includes('USER.md'))
+  console.log('  OK: Hermes memory budgets, secret blocker, frozen snapshots, fact supersede, and SQLite FTS5 search passed')
+} finally {
+  memMod.invalidateMemorySnapshot()
+  await fsp.rm(memTmp, { recursive: true, force: true })
+}
+
+console.log('\n=== 12. Mind-map workflows plugin tests ===')
+const wfCompiler = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'compiler.js')).href
+)
+const wfStore = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'store.js')).href
+)
+const wfMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'index.js')).href
+)
+assert.equal(wfMod.name, 'ecom-workflows')
+
+const starterWfs = wfStore.listWorkflows(ROOT_DIR)
+const researchWf = starterWfs.find((w) => w.id === 'research-to-action')
+assert.ok(researchWf && researchWf.valid, 'expected valid starter workflow research-to-action')
+const fullWf = wfStore.getWorkflow(ROOT_DIR, 'research-to-action')
+assert.ok(fullWf.compiled.markdown.includes('HARD VALIDATION GATE'))
+assert.ok(fullWf.compiled.markdown.includes('HUMAN APPROVAL PAUSE'))
+
+const cyclicCompiled = wfCompiler.compileWorkflowBlueprint({
+  id: 'cycle-test',
+  name: 'Cycle Test',
+  nodes: [
+    { id: 'a', type: 'trigger', title: 'A' },
+    { id: 'b', type: 'bot', title: 'B' },
+  ],
+  edges: [
+    { id: 'e1', from: 'a', to: 'b' },
+    { id: 'e2', from: 'b', to: 'a' },
+  ],
+})
+assert.equal(cyclicCompiled.ok, false, 'expected cycle detection to fail compile')
+assert.ok(cyclicCompiled.errors.some((e) => /cycle/i.test(e)))
+
+const wfTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-test-'))
+try {
+  const starter = wfStore.createStarterWorkflowSpec('Demo Flow')
+  const savedWf = wfStore.saveWorkflow(wfTmp, starter, { applyAutoLayout: true })
+  assert.equal(savedWf.id, 'demo-flow')
+  assert.equal(savedWf.compiled.ok, true)
+  const rpcWfList = await wfMod.handleWorkflowsRpc('list', {}, wfTmp)
+  assert.equal(rpcWfList.ok, true)
+  assert.equal(rpcWfList.value.workflows.length, 1)
+  const rpcWfDel = await wfMod.handleWorkflowsRpc('delete', { workflowId: 'demo-flow' }, wfTmp)
+  assert.equal(rpcWfDel.ok, true)
+  console.log('  OK: Mind-map workflows starter, compiler, cycle detection, auto-layout, and CRUD RPC passed')
+} finally {
+  await fsp.rm(wfTmp, { recursive: true, force: true })
+}
+
+console.log('\n=== 13. Hard-enforced skills & no-hallucination revalidation tests ===')
+const guardMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-bots', 'src', 'guard.js')).href
+)
+const builderFull = botsStore.getBot(ROOT_DIR, 'harness-builder', { includeSkillBodies: true })
+const bsc = builderFull.skills.find((s) => s.name === 'bot-skill-creator')
+assert.ok(bsc && bsc.hardEnforced && bsc.hasRules, 'expected bot-skill-creator to be hard-enforced')
+assert.ok(bsc.references.includes('references/hard-skill-blueprint.md'))
+assert.ok(bsc.validators.includes('validators/validate-bot.mjs'))
+
+const gTracker = new guardMod.SessionGuardTracker()
+const gState = gTracker.get('sess-guard-1')
+
+// Must DENY mutating call before reading required reference
+const denyUnread = guardMod.evaluatePreToolGuard({
+  bot: builderFull,
+  toolName: 'write_file',
+  args: { Path: 'bots/demo/bot.json', Content: '{"ok":true}' },
+  state: gState,
+})
+assert.equal(denyUnread.kind, 'deny', 'must block mutation before reading required reference')
+assert.ok(denyUnread.reason.includes('hard-skill-blueprint.md'))
+
+// Reading required reference unlocks mutations
+guardMod.observeToolResult({
+  toolName: 'read_file',
+  args: { Path: bsc.skillDir + '/references/hard-skill-blueprint.md' },
+  result: { ok: true },
+  state: gState,
+})
+
+// Must DENY banned placeholder and em dash patterns
+const denyTodo = guardMod.evaluatePreToolGuard({
+  bot: builderFull,
+  toolName: 'write_file',
+  args: { Path: 'bots/demo/SKILL.md', Content: 'Step 1: [TODO] fill this in' },
+  state: gState,
+})
+assert.equal(denyTodo.kind, 'deny', 'must block [TODO] placeholder')
+
+const denyEmDash = guardMod.evaluatePreToolGuard({
+  bot: builderFull,
+  toolName: 'write_file',
+  args: { Path: 'bots/demo/SKILL.md', Content: 'Clean text\u2014without slop' },
+  state: gState,
+})
+assert.equal(denyEmDash.kind, 'deny', 'must block em dash')
+
+// Clean write passes
+const allowClean = guardMod.evaluatePreToolGuard({
+  bot: builderFull,
+  toolName: 'write_file',
+  args: { Path: 'bots/demo/SKILL.md', Content: 'Clean verified text: zero placeholders.' },
+  state: gState,
+})
+assert.equal(allowClean.kind, 'allow')
+
+// Observe successful mutation -> turn-stopping MUST steer until bot_validate passes (capped at 2)
+guardMod.observeToolResult({
+  toolName: 'write_file',
+  args: { Path: 'bots/demo/SKILL.md' },
+  result: { ok: true },
+  state: gState,
+})
+const steer1 = guardMod.evaluateTurnStoppingGuard({ bot: builderFull, state: gState })
+assert.equal(steer1.shouldSteer, true)
+const steer2 = guardMod.evaluateTurnStoppingGuard({ bot: builderFull, state: gState })
+assert.equal(steer2.shouldSteer, true)
+const steer3 = guardMod.evaluateTurnStoppingGuard({ bot: builderFull, state: gState })
+assert.equal(steer3.shouldSteer, false, 'must respect max 2 steer cap')
+
+// Reset turn and confirm passing bot_validate clears stop guard
+gTracker.onTurnStart('sess-guard-1')
+guardMod.observeToolResult({
+  toolName: 'write_file',
+  args: { Path: 'bots/demo/SKILL.md' },
+  result: { ok: true },
+  state: gState,
+})
+guardMod.observeToolResult({
+  toolName: 'bot_validate',
+  args: { botId: 'harness-builder' },
+  result: { value: { ok: true } },
+  state: gState,
+})
+const afterVal = guardMod.evaluateTurnStoppingGuard({ bot: builderFull, state: gState })
+assert.equal(afterVal.shouldSteer, false, 'must allow stopping after bot_validate passes')
+
+// Run real validator script end-to-end against harness-builder
+const realVal = guardMod.runBotValidation(ROOT_DIR, { botId: 'harness-builder' })
+assert.equal(realVal.ok, true, `expected harness-builder validation pass, got: ${JSON.stringify(realVal.checks.filter((c) => !c.ok))}`)
+assert.ok(realVal.ranScripts.length >= 1, 'expected validate-bot.mjs to execute')
+console.log(`  OK: Hard skill guard, turn-stopping revalidation, and real validate-bot.mjs passed (${realVal.passed}/${realVal.total} checks)`)
 
 console.log('\nAll verification checks passed.')
