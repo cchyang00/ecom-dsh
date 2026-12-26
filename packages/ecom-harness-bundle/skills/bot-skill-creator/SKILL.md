@@ -1,62 +1,52 @@
 ---
 name: bot-skill-creator
-description: Design, build, and continuously improve specialist bots (bots/<slug>/) and reusable skills (local harness skills or custom Composio skills) while keeping the harness lean.
+description: Build complete specialist bots via a fast 5-question Grill Me interview, pull selected Composio skills once to bake them locally, and configure workflow, communication style, and permission rules.
 ---
 
-# Bot & Skill Creator
+# Bot & Skill Creator (5-Question Grill Me)
 
-Use this skill whenever you create, refine, or audit a specialist **Bot** or a reusable **Skill**.
+Every bot in this harness is a **dedicated, self-contained bot chat** (`bot-<slug>`) with:
+- Baked-in skills (including Composio skills **pulled once** at build time, zero runtime polling)
+- Clear **How It Works** workflow and toolkits
+- Exact **How It Talks** communication style
+- Explicit **Permission Rules** and confirmation gates
+- Smart **350k token auto-compaction**
 
-## 1. Decide Where It Belongs First (Keep the Harness Lean)
+## 1. Run the Fast 5-Question Grill Me
 
-Before creating anything, place it in the single right home:
+When the user asks to create a bot, keep it fast and friendly (use `ask_user_question` or 5 crisp numbered questions, grouped together when helpful):
 
-- **Custom domain, app, or personal workflow skill -> Composio (`COMPOSIO_MANAGE_SKILL`)**
-  Examples: ad engines, storefront builders, CRM/support playbooks, content pipelines, client-specific workflows. Any user signed into the same Composio org gets them automatically with zero local repo bloat.
-- **Specialist Bot -> Local `bots/<slug>/`**
-  An upgraded subagent with a clear role, attached skills, and declared toolkits (`composio`, `persistent-browser`, `computer-use`, `filesystem`, `shell`) visible in the **Bots** tab and runnable via `bot_run`.
-- **Universal skill useful to 100% of users -> Local `packages/ecom-harness-bundle/skills/`**
-  Only core craft everyone benefits from (like `bot-skill-creator`, `learn`, `dsh-plugin-author`).
+1. **Role & Name:** What should we call this bot, and what single job does it own?
+2. **Skills (Pull Once from Composio):** Run `COMPOSIO_SEARCH_SKILLS` **once** (when Composio is connected) to show matching saved skills. Let the user pick which Composio skills (or local skills) to bake in.
+3. **How It Works & Toolkits:** What are its core steps, and which toolkits does it need (`composio`, `persistent-browser`, `computer-use`, `filesystem`, `shell`)?
+4. **How It Talks:** Short and direct, step-by-step coach, creative partner, or detailed analyst? Any formatting rules (for example, no fluff or no em dashes)?
+5. **Permission Rules:** Default mode (`read-only`, `workspace-write`, or `full-with-confirm`), plus what it must **always ask before doing** (spending money, sending messages, deleting files, publishing live).
 
-## 2. Design a Great Skill (`SKILL.md`)
+## 2. Pull Selected Composio Skills ONCE and Bake Them In
 
-Every skill (local or Composio) should be short, sharp, and immediately executable:
-
-1. **Clear YAML frontmatter:**
-   ```yaml
-   ---
-   name: short-kebab-slug
-   description: One clear sentence stating what this skill does and when to load it.
-   ---
+1. For each Composio skill the user picked, call `COMPOSIO_USE_SKILL` **once** to fetch its full Markdown.
+2. Pass each fetched skill directly inside `bot_create`'s `bakedSkills` array:
+   ```json
+   {
+     "name": "short-skill-slug",
+     "title": "Human Title",
+     "description": "One-line description",
+     "content": "<full SKILL.md content>",
+     "composioSlug": "<exact-composio-slug>"
+   }
    ```
-2. **Concrete workflow, zero filler:** Lead with the decision rules and exact step-by-step flow. Avoid long background essays or generic pep talks.
-3. **Explicit tool names & boundaries:** Name exact tools (`COMPOSIO_SEARCH_TOOLS`, `browser_ensure`, `cua_run_code`, `bot_run`), safety gates (ask before spend, sends, deletes), and verification steps.
-4. **Portable & secret-free:** Zero API keys, tokens, passwords, brand/store hardcoding, or machine-specific local paths (`C:\Users\...`, `/Users/...`).
-5. **Tight length:** Aim for 30 to 90 lines. When improving a skill later, replace outdated or weak lines surgically instead of appending extra sections.
+3. `bot_create` writes each skill locally to `bots/<slug>/skills/<skill>/SKILL.md`, saves `composioSources` metadata in `bot.json`, and immediately registers the bot's live dedicated chat preset (`bot-<slug>`).
+4. After build, the bot needs **zero** runtime Composio skill fetching. When the user explicitly wants to refresh a skill later, pull it once again via `COMPOSIO_USE_SKILL` and call `bot_update` with `bakedSkills`.
 
-## 3. Design a Clean Bot (`bots/<slug>/`)
+## 3. Writing Sharp, Lean Skills (`SKILL.md`)
 
-```text
-bots/<slug>/
-  bot.json                      # Identity, preset, skills, toolkits, instructions
-  INSTRUCTIONS.md               # Optional long-form instructions
-  skills/<skill-slug>/SKILL.md  # Optional bot-owned skill (highest priority)
-```
+- Always start with YAML frontmatter (`name`, `description`).
+- Lead with concrete steps, exact tool names, and clear safety gates. Aim for 30 to 90 lines.
+- Zero API keys, tokens, passwords, or machine-specific local paths (`C:\Users\...`).
+- When improving a skill later with `/learn`, replace weak lines surgically instead of piling on bloat.
 
-Checklist before saving a bot via `bot_create`:
-1. **Single focused job:** Crisp `name`, 1-line `tagline`, and clear `description`.
-2. **Default preset:** Use `"agentPreset": "standard"`.
-3. **Right toolkits declared** so the **Bots** card shows clearly what the bot can reach:
-   - `composio` (`mcp`, `mcpServer: "composio"`) for connected apps and custom Composio skills.
-   - `persistent-browser` (`cli`, `browser_ensure` + `agent-browser --cdp 9355`) for web-only workflows.
-   - `computer-use` (`tool`, `cua_run_code` + `computer_use_status`) for desktop apps.
-   - `filesystem` / `shell` / `ecom-bots` when local file or build work is needed.
-4. **Point to Composio skills when domain-specific:** In the bot's `instructions`, tell the bot to search/load its custom Composio skills via `COMPOSIO_SEARCH_SKILLS` / `COMPOSIO_USE_SKILL` rather than duplicating domain playbooks locally.
+## 4. Verify and Hand Off
 
-## 4. Verify and Improve Over Time
-
-After creating or editing any local bot or skill:
-1. Run `bot_inspect` on the bot to confirm every declared skill resolves (`found: true`).
-2. Run `pnpm run verify` to confirm config, tools, and RPC checks pass.
-3. For a Composio skill, confirm it appears cleanly via `COMPOSIO_SEARCH_SKILLS`.
-4. Whenever real usage uncovers a gap or user correction, run `/learn` to tighten the exact rule and re-test.
+1. Call `bot_inspect` to confirm every skill resolves (`found: true`), plus workflow, tone, and permissions look clean.
+2. Run `pnpm run verify` if you touched core packages or starter bots.
+3. Tell the user in 2 short lines that their bot is ready under **Bots -> Chat** (and that **Edit** lets them adjust it anytime).

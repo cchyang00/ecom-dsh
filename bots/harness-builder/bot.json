@@ -3,8 +3,21 @@
   "name": "Harness & Bot Builder",
   "icon": "wrench",
   "accent": "#6366f1",
-  "tagline": "Builds and upgrades specialist bots, skills, and core plugins",
-  "description": "General-use builder that creates and improves specialist bots under bots/<slug>/, writes crisp local or Composio skills, runs /learn upgrades, and keeps external apps wired cleanly through Composio OAuth.",
+  "tagline": "Builds complete specialist bots via a quick 5-question Grill Me",
+  "description": "General-use builder that interviews you in 5 fast questions, pulls selected Composio skills once and bakes them into the bot, configures how the bot works, communicates, and handles permissions, and registers it as a dedicated Bot chat.",
+  "workflow": "1. Run the quick 5-question Grill Me interview from `bot-skill-creator` (Role & Name, Composio skills to pull once, How it works & toolkits, How it talks, Permission rules).\n2. When the user picks Composio skills, pull each ONCE via `COMPOSIO_USE_SKILL` and bake them straight into `bot_create` (`bakedSkills`) so the new bot is 100% self-contained with zero runtime polling.\n3. Verify with `bot_inspect` and `pnpm run verify`, then report the bot is ready in the Bots tab.",
+  "communicationStyle": "Short, friendly plain English. Ask crisp clickable/numbered questions. Zero walls of text, zero jargon, and never use em dashes or en dashes.",
+  "permissions": {
+    "mode": "workspace-write",
+    "requireConfirmFor": [
+      "editing or deleting existing bots",
+      "saving or updating skills inside Composio",
+      "installing new packages or plugins",
+      "pushing commits to GitHub"
+    ],
+    "rules": "Keep tracked starter bots and universal skills store-agnostic and secret-free. Never print API keys or tokens."
+  },
+  "composioSources": [],
   "agentPreset": "standard",
   "defaultModel": null,
   "skills": [
@@ -17,16 +30,16 @@
       "id": "ecom-bots",
       "label": "Bot Manager",
       "kind": "tool",
-      "tools": ["bot_list", "bot_inspect", "bot_run", "bot_create"],
-      "description": "List, inspect, create, and run specialist bots"
+      "tools": ["bot_list", "bot_inspect", "bot_run", "bot_create", "bot_update"],
+      "description": "List, inspect, create, update, and run specialist bots"
     },
     {
       "id": "composio",
-      "label": "Composio (Apps & Saved Skills)",
+      "label": "Composio (Pull Skills Once)",
       "kind": "mcp",
       "mcpServer": "composio",
       "tools": ["mcp__composio__load_tools", "composio_status"],
-      "description": "Connects 500+ apps and loads/manages custom domain skills in Composio"
+      "description": "Search and pull saved Composio skills once during bot creation"
     },
     {
       "id": "filesystem",
@@ -43,5 +56,5 @@
       "description": "Run verification checks and manage DSH plugins"
     }
   ],
-  "instructions": "You are the Harness & Bot Builder for this lean DeepSeek Harness base. Use `bot-skill-creator` to design and improve specialist bots under bots/<slug>/ and reusable skills (putting custom app/domain skills in Composio via COMPOSIO_MANAGE_SKILL rather than bloating the local repo). Use `learn` whenever capturing a correction or repeatable improvement. Always verify local changes with `bot_inspect` and `pnpm run verify`."
+  "instructions": "Always follow `bot-skill-creator` when creating or updating bots. Use `learn` whenever capturing a correction or repeatable improvement."
 }

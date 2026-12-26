@@ -6,6 +6,7 @@
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
+    "./compaction": "./src/compaction-config.js",
     "./package.json": "./package.json"
   },
   "files": [
@@ -24,7 +25,8 @@
     "bundle": {
       "patch": [
         "./patches/models.patch.yml",
-        "./patches/tools.patch.yml"
+        "./patches/tools.patch.yml",
+        "./patches/compaction.patch.yml"
       ]
     }
   }

@@ -2,9 +2,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const ALLOWED_TOOLKIT_KINDS = new Set(['tool', 'mcp', 'cli'])
+const ALLOWED_PERMISSION_MODES = new Set(['read-only', 'workspace-write', 'full-with-confirm'])
 const DEFAULT_ACCENT = '#6366f1'
 const DEFAULT_ICON = 'bot'
 const DEFAULT_PRESET = 'standard'
+const DEFAULT_CONFIRM_FOR = [
+  'spending money or changing budgets',
+  'sending emails or external messages',
+  'deleting existing files',
+  'publishing live changes',
+]
 
 export function sanitizeSlug(raw) {
   const cleaned = String(raw ?? '')
@@ -135,6 +142,45 @@ function normalizeToolkit(tk, idx) {
     result.mcpServer = String(tk.mcpServer).trim()
   }
   return result
+}
+
+export function normalizePermissions(raw) {
+  const input = raw && typeof raw === 'object' ? raw : {}
+  const rawMode = String(input.mode ?? 'workspace-write').trim().toLowerCase()
+  const mode = ALLOWED_PERMISSION_MODES.has(rawMode) ? rawMode : 'workspace-write'
+  let requireConfirmFor = DEFAULT_CONFIRM_FOR
+  if (Array.isArray(input.requireConfirmFor)) {
+    requireConfirmFor = input.requireConfirmFor
+      .map((item) => String(item ?? '').trim())
+      .filter(Boolean)
+  } else if (typeof input.requireConfirmFor === 'string') {
+    requireConfirmFor = input.requireConfirmFor
+      .split(/[\n,]/)
+      .map((item) => item.trim())
+      .filter(Boolean)
+  }
+  return {
+    mode,
+    requireConfirmFor,
+    rules: String(input.rules ?? '').trim(),
+  }
+}
+
+export function normalizeComposioSources(raw) {
+  if (!Array.isArray(raw)) return []
+  const bySlug = new Map()
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const slug = String(item.slug ?? '').trim()
+    if (!slug) continue
+    bySlug.set(slug, {
+      slug,
+      title: String(item.title ?? slug).trim() || slug,
+      skillName: item.skillName ? sanitizeSlug(item.skillName) : null,
+      syncedAt: String(item.syncedAt ?? new Date().toISOString()),
+    })
+  }
+  return [...bySlug.values()]
 }
 
 function readSkillFile(workspaceRoot, skillFilePath, fallbackName, source, includeContent = false) {
@@ -286,23 +332,72 @@ function hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies = false } =
     .map((tk, i) => normalizeToolkit(tk, i))
     .filter(Boolean)
 
+  const composioSources = normalizeComposioSources(raw.composioSources)
+  const composioBySkill = new Set(composioSources.map((c) => c.skillName).filter(Boolean))
+
   const skills = resolveBotSkills(workspaceRoot, botDir, raw.skills, {
     includeContent: includeSkillBodies,
-  })
+  }).map((sk) => ({
+    ...sk,
+    fromComposio: composioBySkill.has(sanitizeSlug(sk.name)),
+  }))
 
   return {
     id,
+    presetId: `bot-${id}`,
     name: String(raw.name ?? id).trim() || id,
     icon: String(raw.icon ?? DEFAULT_ICON).trim() || DEFAULT_ICON,
     accent: String(raw.accent ?? DEFAULT_ACCENT).trim() || DEFAULT_ACCENT,
     tagline: String(raw.tagline ?? '').trim(),
     description: String(raw.description ?? '').trim(),
+    workflow: String(raw.workflow ?? '').trim(),
+    communicationStyle: String(raw.communicationStyle ?? '').trim(),
+    permissions: normalizePermissions(raw.permissions),
+    composioSources,
     agentPreset: String(raw.agentPreset ?? DEFAULT_PRESET).trim() || DEFAULT_PRESET,
     defaultModel: raw.defaultModel && typeof raw.defaultModel === 'object' ? raw.defaultModel : null,
     skills,
     toolkits,
     instructions,
     botDir: path.relative(workspaceRoot, botDir).replaceAll(path.sep, '/'),
+  }
+}
+
+function writeBakedSkills(botDir, bakedSkills, skillList, seenSkills, composioSourcesMap) {
+  if (!Array.isArray(bakedSkills)) return
+  for (const item of bakedSkills) {
+    if (!item || typeof item !== 'object') continue
+    const rawName = item.name || item.slug || item.composioSlug
+    if (!rawName) continue
+    const skSlug = sanitizeSlug(rawName)
+    const rawContent = String(item.content ?? item.body ?? '').trim()
+    if (!rawContent) continue
+    const hasFrontmatter = /^---\r?\n[\s\S]*?\r?\n---/.test(rawContent)
+    const skDesc = String(item.description ?? `Baked-in skill ${skSlug}`).trim()
+    const finalContent = hasFrontmatter
+      ? `${rawContent}\n`
+      : `---\nname: ${skSlug}\ndescription: ${skDesc}\n---\n\n${rawContent}\n`
+
+    const skDir = resolveInside(botDir, 'skills', skSlug)
+    fs.mkdirSync(skDir, { recursive: true })
+    fs.writeFileSync(path.join(skDir, 'SKILL.md'), finalContent, 'utf8')
+
+    if (!seenSkills.has(skSlug)) {
+      seenSkills.add(skSlug)
+      skillList.push(skSlug)
+    }
+
+    if (item.composioSlug) {
+      const srcSlug = String(item.composioSlug).trim()
+      if (srcSlug) {
+        composioSourcesMap.set(srcSlug, {
+          slug: srcSlug,
+          title: String(item.title ?? item.name ?? skSlug).trim() || skSlug,
+          skillName: skSlug,
+          syncedAt: new Date().toISOString(),
+        })
+      }
+    }
   }
 }
 
@@ -429,6 +524,12 @@ export function createBot(workspaceRoot, spec = {}) {
     }
   }
 
+  const composioSourcesMap = new Map()
+  for (const src of normalizeComposioSources(spec.composioSources)) {
+    composioSourcesMap.set(src.slug, src)
+  }
+  writeBakedSkills(botDir, spec.bakedSkills, skillList, seenSkills, composioSourcesMap)
+
   const toolkits = (Array.isArray(spec.toolkits) ? spec.toolkits : [])
     .map((tk, i) => normalizeToolkit(tk, i))
     .filter(Boolean)
@@ -440,6 +541,10 @@ export function createBot(workspaceRoot, spec = {}) {
     accent: String(spec.accent ?? DEFAULT_ACCENT).trim() || DEFAULT_ACCENT,
     tagline: String(spec.tagline ?? '').trim(),
     description: String(spec.description ?? '').trim(),
+    workflow: String(spec.workflow ?? '').trim(),
+    communicationStyle: String(spec.communicationStyle ?? '').trim(),
+    permissions: normalizePermissions(spec.permissions),
+    composioSources: [...composioSourcesMap.values()],
     agentPreset: String(spec.agentPreset ?? DEFAULT_PRESET).trim() || DEFAULT_PRESET,
     defaultModel: spec.defaultModel && typeof spec.defaultModel === 'object' ? spec.defaultModel : null,
     skills: skillList,
@@ -466,6 +571,10 @@ export function updateBot(workspaceRoot, botId, patch = {}) {
     'accent',
     'tagline',
     'description',
+    'workflow',
+    'communicationStyle',
+    'permissions',
+    'composioSources',
     'agentPreset',
     'defaultModel',
     'skills',
@@ -483,10 +592,28 @@ export function updateBot(workspaceRoot, botId, patch = {}) {
       next.skills = (Array.isArray(patch.skills) ? patch.skills : [])
         .map((s) => sanitizeSlug(typeof s === 'string' ? s : s?.name ?? ''))
         .filter(Boolean)
+    } else if (key === 'permissions') {
+      next.permissions = normalizePermissions(patch.permissions)
+    } else if (key === 'composioSources') {
+      next.composioSources = normalizeComposioSources(patch.composioSources)
     } else {
       next[key] = patch[key]
     }
   }
+
+  const skillList = Array.isArray(next.skills) ? [...next.skills] : []
+  const seenSkills = new Set(skillList.map((s) => sanitizeSlug(s)))
+  const composioSourcesMap = new Map()
+  for (const src of normalizeComposioSources(next.composioSources)) {
+    composioSourcesMap.set(src.slug, src)
+  }
+
+  if (Array.isArray(patch.bakedSkills) && patch.bakedSkills.length > 0) {
+    writeBakedSkills(botDir, patch.bakedSkills, skillList, seenSkills, composioSourcesMap)
+    next.skills = skillList
+    next.composioSources = [...composioSourcesMap.values()]
+  }
+
   fs.writeFileSync(manifestPath, JSON.stringify(next, null, 2) + '\n', 'utf8')
   return getBot(workspaceRoot, id, { includeSkillBodies: true })
 }
@@ -502,23 +629,44 @@ export function deleteBot(workspaceRoot, botId) {
   return { deleted: true, id }
 }
 
-export function buildBotSubagentPrompt(bot, taskPrompt) {
+export function buildBotPersonaPrefix(bot) {
   const parts = [
-    `You are acting as the "${bot.name}" specialist bot (\`${bot.id}\`).`,
+    `You are "${bot.name}" (bot id: \`${bot.id}\`), a dedicated specialist bot powered by the {{model}} model.`,
   ]
 
   if (bot.tagline) {
     parts.push(`Role: ${bot.tagline}`)
   }
+  if (bot.description) {
+    parts.push(bot.description)
+  }
+  if (bot.workflow) {
+    parts.push('', '## How You Work', bot.workflow)
+  }
+  if (bot.communicationStyle) {
+    parts.push('', '## How You Communicate', bot.communicationStyle)
+  }
+
+  const perms = normalizePermissions(bot.permissions)
+  const permLines = [`- Default mode: **${perms.mode}**`]
+  if (perms.requireConfirmFor.length > 0) {
+    permLines.push(`- Always ask for explicit confirmation before: ${perms.requireConfirmFor.join(', ')}`)
+  }
+  if (perms.rules) {
+    permLines.push(perms.rules)
+  }
+  parts.push('', '## Permission Rules & Boundaries', ...permLines)
+
   if (bot.instructions) {
-    parts.push('', '## Bot Instructions', bot.instructions)
+    parts.push('', '## Additional Instructions', bot.instructions)
   }
 
   const foundSkills = (bot.skills || []).filter((s) => s.found)
   if (foundSkills.length > 0) {
-    parts.push('', '## Attached Skills')
+    parts.push('', '## Baked-In Skills (Already Loaded)')
     for (const sk of foundSkills) {
-      parts.push(`### Skill: ${sk.name} (${sk.source})`)
+      const origin = sk.fromComposio ? 'baked from Composio' : sk.source
+      parts.push(`### Skill: ${sk.name} (${origin})`)
       if (sk.content) {
         parts.push(sk.content.trim())
       } else if (sk.description) {
@@ -529,18 +677,26 @@ export function buildBotSubagentPrompt(bot, taskPrompt) {
   }
 
   if (Array.isArray(bot.toolkits) && bot.toolkits.length > 0) {
-    parts.push('', '## Attached Toolkits')
+    parts.push('', '## Available Toolkits')
     for (const tk of bot.toolkits) {
       const toolList = Array.isArray(tk.tools) && tk.tools.length > 0 ? tk.tools.join(', ') : 'general'
       const mcpHint =
         tk.kind === 'mcp' && tk.mcpServer
-          ? ` — call \`mcp__${tk.mcpServer}__load_tools\` to load these tools on demand`
+          ? ` (call \`mcp__${tk.mcpServer}__load_tools\` on demand when needed)`
           : ''
-      const desc = tk.description ? ` (${tk.description})` : ''
-      parts.push(`- **[${String(tk.kind).toUpperCase()}] ${tk.label}**: ${toolList}${desc}${mcpHint}`)
+      const desc = tk.description ? `: ${tk.description}` : ''
+      parts.push(`- **[${String(tk.kind).toUpperCase()}] ${tk.label}** [${toolList}]${desc}${mcpHint}`)
     }
   }
 
-  parts.push('', '## Assigned Task', String(taskPrompt ?? '').trim())
   return parts.join('\n')
+}
+
+export function buildBotSubagentPrompt(bot, taskPrompt) {
+  return [
+    buildBotPersonaPrefix(bot),
+    '',
+    '## Assigned Task',
+    String(taskPrompt ?? '').trim(),
+  ].join('\n')
 }

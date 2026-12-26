@@ -557,12 +557,36 @@ window.__ModuleLoader__.load({
       return 'Tool'
     }
 
-    function InspectorModal({ bot, initialTab, onClose, onChat }) {
+    const ACCENT_PRESETS = [
+      '#6366f1',
+      '#2563eb',
+      '#059669',
+      '#d97706',
+      '#dc2626',
+      '#7c3aed',
+    ]
+
+    function permissionLabel(mode) {
+      if (mode === 'read-only') return 'Read Only'
+      if (mode === 'full-with-confirm') return 'Full + Confirm'
+      return 'Workspace Write'
+    }
+
+    function permissionColor(mode) {
+      if (mode === 'read-only') return 'var(--dsw-alias-state-success-primary, #10b981)'
+      if (mode === 'full-with-confirm') return 'var(--dsw-alias-state-warn-primary, #d97706)'
+      return 'var(--dsw-alias-brand-primary, #4d6bfe)'
+    }
+
+    function InspectorModal({ bot, initialTab, onClose, onChat, onEdit }) {
       const [tab, setTab] = React.useState(initialTab || 'overview')
       if (!bot) return null
 
       const skills = Array.isArray(bot.skills) ? bot.skills : []
       const toolkits = Array.isArray(bot.toolkits) ? bot.toolkits : []
+      const perms = (bot.permissions && typeof bot.permissions === 'object' ? bot.permissions : {}) || {}
+      const confirmList = Array.isArray(perms.requireConfirmFor) ? perms.requireConfirmFor : []
+      const composioSources = Array.isArray(bot.composioSources) ? bot.composioSources : []
       const activeSkill = tab.startsWith('skill:')
         ? skills.find((s) => s.name === tab.slice(6))
         : null
@@ -605,7 +629,7 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'eb-sub-meta' },
-                  bot.id + ' · ' + (bot.agentPreset || 'ecommerce'),
+                  (bot.presetId || 'bot-' + bot.id) + ' · ' + permissionLabel(perms.mode) + ' · 350k auto-compact',
                 ),
               ),
             ),
@@ -651,15 +675,65 @@ window.__ModuleLoader__.load({
             tab === 'overview'
               ? h(
                   'div',
-                  null,
+                  { style: { display: 'flex', flexDirection: 'column', gap: 14 } },
                   bot.tagline
-                    ? h('p', { style: { margin: '0 0 6px', fontSize: 14, fontWeight: 600 } }, bot.tagline)
+                    ? h('p', { style: { margin: 0, fontSize: 14, fontWeight: 600 } }, bot.tagline)
                     : null,
                   bot.description
-                    ? h('p', { className: 'eb-desc', style: { marginBottom: 18 } }, bot.description)
+                    ? h('p', { className: 'eb-desc', style: { margin: 0 } }, bot.description)
                     : null,
-                  h('div', { className: 'eb-section-label' }, 'System Instructions'),
-                  h('pre', { className: 'eb-pre' }, bot.instructions || '(No custom instructions set)'),
+                  bot.workflow
+                    ? h(
+                        'div',
+                        null,
+                        h('div', { className: 'eb-section-label' }, 'How It Works'),
+                        h('pre', { className: 'eb-pre' }, bot.workflow),
+                      )
+                    : null,
+                  bot.communicationStyle
+                    ? h(
+                        'div',
+                        null,
+                        h('div', { className: 'eb-section-label' }, 'How It Talks'),
+                        h('pre', { className: 'eb-pre' }, bot.communicationStyle),
+                      )
+                    : null,
+                  h(
+                    'div',
+                    null,
+                    h('div', { className: 'eb-section-label' }, 'Permissions'),
+                    h(
+                      'div',
+                      { className: 'eb-tk-card' },
+                      h('div', { style: { fontWeight: 600, fontSize: 13 } }, 'Mode: ' + permissionLabel(perms.mode)),
+                      confirmList.length > 0
+                        ? h('div', { className: 'eb-desc' }, 'Always confirm before: ' + confirmList.join(', '))
+                        : null,
+                      perms.rules ? h('div', { className: 'eb-desc' }, perms.rules) : null,
+                    ),
+                  ),
+                  composioSources.length > 0
+                    ? h(
+                        'div',
+                        null,
+                        h('div', { className: 'eb-section-label' }, 'Baked from Composio (Pulled Once)'),
+                        h(
+                          'div',
+                          { className: 'eb-chip-row' },
+                          composioSources.map((src) =>
+                            h('span', { key: src.slug, className: 'eb-pill-meta' }, src.title || src.slug),
+                          ),
+                        ),
+                      )
+                    : null,
+                  bot.instructions
+                    ? h(
+                        'div',
+                        null,
+                        h('div', { className: 'eb-section-label' }, 'Extra Instructions'),
+                        h('pre', { className: 'eb-pre' }, bot.instructions),
+                      )
+                    : null,
                 )
               : null,
             tab === 'toolkits'
@@ -696,7 +770,11 @@ window.__ModuleLoader__.load({
                   h(
                     'div',
                     { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 } },
-                    h('span', { className: 'eb-pill-meta' }, 'Source: ' + activeSkill.source),
+                    h(
+                      'span',
+                      { className: 'eb-pill-meta' },
+                      activeSkill.fromComposio ? 'Baked from Composio' : 'Source: ' + activeSkill.source,
+                    ),
                     activeSkill.path ? h('span', { className: 'eb-pill-meta' }, activeSkill.path) : null,
                   ),
                   activeSkill.description
@@ -707,7 +785,7 @@ window.__ModuleLoader__.load({
                     { className: 'eb-pre' },
                     activeSkill.found
                       ? activeSkill.content || '(Empty SKILL.md)'
-                      : 'SKILL.md was not found in bot-owned, bundle, or workspace skill folders.',
+                      : 'SKILL.md was not found in bot-owned, plugin, bundle, or workspace skill folders.',
                   ),
                 )
               : null,
@@ -716,20 +794,40 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'eb-modal-foot' },
             h('button', { type: 'button', className: 'eb-btn', onClick: onClose }, 'Close'),
+            h('button', { type: 'button', className: 'eb-btn', onClick: () => onEdit(bot) }, 'Edit'),
             h('button', { type: 'button', className: 'eb-btn eb-btn-primary', onClick: () => onChat(bot) }, 'Chat'),
           ),
         ),
       )
     }
 
-    function CreateBotModal({ availableSkills, onClose, onCreate }) {
-      const [name, setName] = React.useState('')
-      const [tagline, setTagline] = React.useState('')
-      const [description, setDescription] = React.useState('')
-      const [agentPreset, setAgentPreset] = React.useState('standard')
-      const [instructions, setInstructions] = React.useState('')
-      const [selectedSkills, setSelectedSkills] = React.useState([])
-      const [selectedToolkits, setSelectedToolkits] = React.useState(['filesystem'])
+    function BotFormModal({ mode, initialBot, availableSkills, onClose, onSave }) {
+      const isEdit = mode === 'edit' && Boolean(initialBot)
+      const initPerms = (isEdit && initialBot.permissions) || {}
+      const [name, setName] = React.useState(isEdit ? initialBot.name || '' : '')
+      const [tagline, setTagline] = React.useState(isEdit ? initialBot.tagline || '' : '')
+      const [description, setDescription] = React.useState(isEdit ? initialBot.description || '' : '')
+      const [accent, setAccent] = React.useState((isEdit && initialBot.accent) || ACCENT_PRESETS[0])
+      const [workflow, setWorkflow] = React.useState(isEdit ? initialBot.workflow || '' : '')
+      const [communicationStyle, setCommunicationStyle] = React.useState(
+        isEdit ? initialBot.communicationStyle || '' : 'Short, clear plain English. Ask before risky actions.',
+      )
+      const [permMode, setPermMode] = React.useState(initPerms.mode || 'workspace-write')
+      const [confirmFor, setConfirmFor] = React.useState(
+        Array.isArray(initPerms.requireConfirmFor)
+          ? initPerms.requireConfirmFor.join(', ')
+          : 'spending money, sending messages, deleting files, publishing live',
+      )
+      const [permRules, setPermRules] = React.useState(initPerms.rules || '')
+      const [instructions, setInstructions] = React.useState(isEdit ? initialBot.instructions || '' : '')
+      const [selectedSkills, setSelectedSkills] = React.useState(
+        isEdit && Array.isArray(initialBot.skills) ? initialBot.skills.map((s) => s.name) : [],
+      )
+      const [selectedToolkits, setSelectedToolkits] = React.useState(
+        isEdit && Array.isArray(initialBot.toolkits)
+          ? initialBot.toolkits.map((t) => t.id)
+          : ['composio', 'filesystem'],
+      )
       const [starterSkillName, setStarterSkillName] = React.useState('')
       const [starterSkillDesc, setStarterSkillDesc] = React.useState('')
       const [starterSkillBody, setStarterSkillBody] = React.useState('')
@@ -754,19 +852,30 @@ window.__ModuleLoader__.load({
             name: name.trim(),
             tagline: tagline.trim() || 'Specialist assistant bot',
             description: description.trim(),
-            agentPreset,
+            accent,
+            workflow: workflow.trim(),
+            communicationStyle: communicationStyle.trim(),
+            permissions: {
+              mode: permMode,
+              requireConfirmFor: confirmFor
+                .split(/[\n,]/)
+                .map((x) => x.trim())
+                .filter(Boolean),
+              rules: permRules.trim(),
+            },
+            agentPreset: 'standard',
             instructions: instructions.trim(),
             skills: selectedSkills,
             toolkits: PRESET_TOOLKITS.filter((tk) => selectedToolkits.includes(tk.id)),
           }
-          if (starterSkillName.trim()) {
+          if (!isEdit && starterSkillName.trim()) {
             payload.starterSkill = {
               name: starterSkillName.trim(),
               description: starterSkillDesc.trim() || ('Playbook for ' + name.trim()),
               body: starterSkillBody.trim() || '# Playbook\n\nAdd steps and checks here.',
             }
           }
-          await onCreate(payload)
+          await onSave(payload, isEdit ? initialBot.id : null)
           onClose()
         } catch (error) {
           setErr(error instanceof Error ? error.message : String(error))
@@ -789,7 +898,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'eb-modal-head' },
-            h('div', { style: { fontWeight: 650, fontSize: 16 } }, 'Create New Bot'),
+            h('div', { style: { fontWeight: 650, fontSize: 16 } }, isEdit ? 'Edit Bot' : 'Quick Create Bot'),
             h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: onClose }, 'Close'),
           ),
           h(
@@ -805,7 +914,7 @@ window.__ModuleLoader__.load({
                 h('label', null, 'Bot Name'),
                 h('input', {
                   className: 'eb-input',
-                  placeholder: 'e.g. Research Assistant, Coding Helper',
+                  placeholder: 'e.g. Research Assistant, Ad Strategist',
                   value: name,
                   onChange: (e) => setName(e.target.value),
                   required: true,
@@ -814,16 +923,26 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'eb-field' },
-                h('label', null, 'Agent Preset'),
+                h('label', null, 'Badge Color'),
                 h(
-                  'select',
-                  {
-                    className: 'eb-select',
-                    value: agentPreset,
-                    onChange: (e) => setAgentPreset(e.target.value),
-                  },
-                  h('option', { value: 'standard' }, 'standard (General — Recommended)'),
-                  h('option', { value: 'ecommerce' }, 'ecommerce (Ecommerce & Natives)'),
+                  'div',
+                  { style: { display: 'flex', alignItems: 'center', gap: 8, paddingTop: 6 } },
+                  ACCENT_PRESETS.map((col) =>
+                    h('button', {
+                      key: col,
+                      type: 'button',
+                      title: col,
+                      onClick: () => setAccent(col),
+                      style: {
+                        width: 24,
+                        height: 24,
+                        borderRadius: 999,
+                        border: accent === col ? '2px solid var(--dsw-alias-label-primary, #111827)' : '2px solid transparent',
+                        background: col,
+                        cursor: 'pointer',
+                      },
+                    }),
+                  ),
                 ),
               ),
             ),
@@ -841,22 +960,77 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'eb-field' },
-              h('label', null, 'Description (optional)'),
-              h('input', {
-                className: 'eb-input',
-                placeholder: 'Short overview shown inside Inspect',
-                value: description,
-                onChange: (e) => setDescription(e.target.value),
+              h('label', null, 'How It Works (Workflow)'),
+              h('textarea', {
+                className: 'eb-textarea',
+                rows: 3,
+                placeholder: '1. Gather facts first. 2. Follow baked-in skills. 3. Verify output before replying...',
+                value: workflow,
+                onChange: (e) => setWorkflow(e.target.value),
               }),
             ),
             h(
               'div',
               { className: 'eb-field' },
-              h('label', null, 'Instructions'),
+              h('label', null, 'How It Talks (Communication Style)'),
               h('textarea', {
                 className: 'eb-textarea',
-                rows: 3,
-                placeholder: 'Core instructions loaded every time this bot runs...',
+                rows: 2,
+                placeholder: 'Tone, brevity, formatting preferences...',
+                value: communicationStyle,
+                onChange: (e) => setCommunicationStyle(e.target.value),
+              }),
+            ),
+            h(
+              'div',
+              { className: 'eb-row-2' },
+              h(
+                'div',
+                { className: 'eb-field' },
+                h('label', null, 'Permission Mode'),
+                h(
+                  'select',
+                  {
+                    className: 'eb-select',
+                    value: permMode,
+                    onChange: (e) => setPermMode(e.target.value),
+                  },
+                  h('option', { value: 'read-only' }, 'Read Only (Safest)'),
+                  h('option', { value: 'workspace-write' }, 'Workspace Write (Recommended)'),
+                  h('option', { value: 'full-with-confirm' }, 'Full Access + Confirm Gates'),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'eb-field' },
+                h('label', null, 'Always Confirm Before'),
+                h('input', {
+                  className: 'eb-input',
+                  placeholder: 'spending money, sending emails, deleting files',
+                  value: confirmFor,
+                  onChange: (e) => setConfirmFor(e.target.value),
+                }),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'eb-field' },
+              h('label', null, 'Extra Permission Rules (optional)'),
+              h('input', {
+                className: 'eb-input',
+                placeholder: 'e.g. Never touch live storefronts or print API keys.',
+                value: permRules,
+                onChange: (e) => setPermRules(e.target.value),
+              }),
+            ),
+            h(
+              'div',
+              { className: 'eb-field' },
+              h('label', null, 'Extra Instructions (optional)'),
+              h('textarea', {
+                className: 'eb-textarea',
+                rows: 2,
+                placeholder: 'Any extra context loaded into this dedicated bot chat...',
                 value: instructions,
                 onChange: (e) => setInstructions(e.target.value),
               }),
@@ -864,7 +1038,7 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'eb-field' },
-              h('label', null, 'Attach Existing Skills'),
+              h('label', null, 'Attach Skills'),
               availableSkills.length === 0
                 ? h('div', { className: 'eb-desc' }, 'No shared skills found yet.')
                 : h(
@@ -889,36 +1063,38 @@ window.__ModuleLoader__.load({
                     ),
                   ),
             ),
-            h(
-              'div',
-              { className: 'eb-field' },
-              h('label', null, 'Create New Bot-Owned Skill (optional)'),
-              h(
-                'div',
-                { className: 'eb-row-2' },
-                h('input', {
-                  className: 'eb-input',
-                  placeholder: 'Skill slug (e.g. headline-lab)',
-                  value: starterSkillName,
-                  onChange: (e) => setStarterSkillName(e.target.value),
-                }),
-                h('input', {
-                  className: 'eb-input',
-                  placeholder: '1-line skill description',
-                  value: starterSkillDesc,
-                  onChange: (e) => setStarterSkillDesc(e.target.value),
-                }),
-              ),
-              starterSkillName.trim()
-                ? h('textarea', {
-                    className: 'eb-textarea',
-                    rows: 3,
-                    placeholder: 'Starter SKILL.md instructions...',
-                    value: starterSkillBody,
-                    onChange: (e) => setStarterSkillBody(e.target.value),
-                  })
-                : null,
-            ),
+            !isEdit
+              ? h(
+                  'div',
+                  { className: 'eb-field' },
+                  h('label', null, 'Create New Bot-Owned Skill (optional)'),
+                  h(
+                    'div',
+                    { className: 'eb-row-2' },
+                    h('input', {
+                      className: 'eb-input',
+                      placeholder: 'Skill slug (e.g. weekly-review)',
+                      value: starterSkillName,
+                      onChange: (e) => setStarterSkillName(e.target.value),
+                    }),
+                    h('input', {
+                      className: 'eb-input',
+                      placeholder: '1-line skill description',
+                      value: starterSkillDesc,
+                      onChange: (e) => setStarterSkillDesc(e.target.value),
+                    }),
+                  ),
+                  starterSkillName.trim()
+                    ? h('textarea', {
+                        className: 'eb-textarea',
+                        rows: 3,
+                        placeholder: 'Starter SKILL.md instructions...',
+                        value: starterSkillBody,
+                        onChange: (e) => setStarterSkillBody(e.target.value),
+                      })
+                    : null,
+                )
+              : null,
             h(
               'div',
               { className: 'eb-field' },
@@ -955,7 +1131,11 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'eb-modal-foot' },
             h('button', { type: 'button', className: 'eb-btn', onClick: onClose }, 'Cancel'),
-            h('button', { type: 'submit', className: 'eb-btn eb-btn-primary', disabled: saving }, saving ? 'Creating...' : 'Create Bot'),
+            h(
+              'button',
+              { type: 'submit', className: 'eb-btn eb-btn-primary', disabled: saving },
+              saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Bot',
+            ),
           ),
         ),
       )
@@ -969,7 +1149,7 @@ window.__ModuleLoader__.load({
         const [error, setError] = React.useState('')
         const [query, setQuery] = React.useState('')
         const [inspector, setInspector] = React.useState(null)
-        const [showCreate, setShowCreate] = React.useState(false)
+        const [formModal, setFormModal] = React.useState(null)
         const [confirmDeleteId, setConfirmDeleteId] = React.useState(null)
 
         const loadBots = React.useCallback(async () => {
@@ -1008,23 +1188,40 @@ window.__ModuleLoader__.load({
           setInspector({ bot: res.value, initialTab: initialTab || 'overview' })
         }
 
+        const openEditor = async (bot) => {
+          setError('')
+          const res = await ctx.connection.rpc.call('/ecom-bots', 'get', { botId: bot.id })
+          if (!res || !res.ok) {
+            setError((res && res.error && res.error.message) || 'Failed to load bot for editing')
+            return
+          }
+          setInspector(null)
+          setFormModal({ mode: 'edit', bot: res.value })
+        }
+
         const handleChat = (bot) => {
-          const prompt =
-            'Use the `' +
-            bot.id +
-            '` bot (inspect its skills with `bot_inspect` or delegate with `bot_run` as needed). Tell me briefly what you can help me with right now and wait for my task.'
           ctx.uiWorkspace.startSession(undefined, {
-            agentPreset: bot.agentPreset || 'standard',
-            prompt,
-            whenDraftExists: 'append',
+            agentPreset: bot.presetId || ('bot-' + bot.id),
           })
           setInspector(null)
         }
 
-        const handleCreate = async (payload) => {
-          const res = await ctx.connection.rpc.call('/ecom-bots', 'create', payload)
+        const handleBuildWithGrillMe = () => {
+          const builder = bots.find((b) => b.id === 'harness-builder')
+          ctx.uiWorkspace.startSession(undefined, {
+            agentPreset: (builder && builder.presetId) || 'bot-harness-builder',
+            prompt:
+              'Let us build a new specialist bot together. Run the fast 5-question Grill Me interview (role & name, pull Composio skills once, how it works & toolkits, how it talks, and permission rules) and build the bot for me.',
+            whenDraftExists: 'append',
+          })
+        }
+
+        const handleSaveBot = async (payload, botId) => {
+          const endpoint = botId ? 'update' : 'create'
+          const body = botId ? { botId, patch: payload } : payload
+          const res = await ctx.connection.rpc.call('/ecom-bots', endpoint, body)
           if (!res || !res.ok) {
-            throw new Error((res && res.error && res.error.message) || 'Failed to create bot')
+            throw new Error((res && res.error && res.error.message) || 'Failed to save bot')
           }
           await loadBots()
         }
@@ -1047,6 +1244,8 @@ window.__ModuleLoader__.load({
                 b.id,
                 b.tagline,
                 b.description,
+                b.workflow,
+                b.communicationStyle,
                 ...(b.skills || []).map((s) => s.name),
                 ...(b.toolkits || []).map((t) => t.label),
               ]
@@ -1069,7 +1268,7 @@ window.__ModuleLoader__.load({
                 'div',
                 null,
                 h('h1', { className: 'eb-title' }, 'Bots'),
-                h('p', { className: 'eb-subtitle' }, 'Click any skill to read its playbook, or chat to launch.'),
+                h('p', { className: 'eb-subtitle' }, 'Dedicated bot chats with baked-in skills, tone, permissions, and 350k smart memory.'),
               ),
               h(
                 'div',
@@ -1080,8 +1279,8 @@ window.__ModuleLoader__.load({
                   value: query,
                   onChange: (e) => setQuery(e.target.value),
                 }),
-                h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: loadBots }, 'Refresh'),
-                h('button', { type: 'button', className: 'eb-btn eb-btn-primary', onClick: () => setShowCreate(true) }, '+ New Bot'),
+                h('button', { type: 'button', className: 'eb-btn eb-btn-sm', onClick: () => setFormModal({ mode: 'create', bot: null }) }, '+ Quick Create'),
+                h('button', { type: 'button', className: 'eb-btn eb-btn-primary', onClick: handleBuildWithGrillMe }, '+ Build with Grill Me'),
               ),
             ),
             error ? h('div', { className: 'eb-error' }, error) : null,
@@ -1092,7 +1291,7 @@ window.__ModuleLoader__.load({
                     'div',
                     { className: 'eb-empty' },
                     bots.length === 0
-                      ? 'No bots yet. Click "+ New Bot" to create your first specialist bot.'
+                      ? 'No bots yet. Click "+ Build with Grill Me" to build your first bot in 60 seconds.'
                       : 'No bots match your search.',
                   )
                 : h(
@@ -1101,10 +1300,7 @@ window.__ModuleLoader__.load({
                     filtered.map((bot) => {
                       const skills = Array.isArray(bot.skills) ? bot.skills : []
                       const toolkits = Array.isArray(bot.toolkits) ? bot.toolkits : []
-                      const modelLabel =
-                        bot.defaultModel && bot.defaultModel.model
-                          ? bot.defaultModel.model
-                          : null
+                      const perms = (bot.permissions && typeof bot.permissions === 'object' ? bot.permissions : {}) || {}
                       return h(
                         'div',
                         { key: bot.id, className: 'eb-card' },
@@ -1126,15 +1322,17 @@ window.__ModuleLoader__.load({
                             bot.tagline ? h('p', { className: 'eb-card-tagline' }, bot.tagline) : null,
                             h(
                               'div',
-                              { className: 'eb-sub-meta' },
-                              bot.id + (modelLabel ? ' · ' + modelLabel : ''),
+                              { className: 'eb-sub-meta', style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+                              h('span', { className: 'eb-dot', style: { background: permissionColor(perms.mode) } }),
+                              h('span', null, permissionLabel(perms.mode)),
+                              h('span', null, '· 350k'),
                             ),
                           ),
                         ),
                         h(
                           'div',
                           null,
-                          h('div', { className: 'eb-section-label' }, 'Skills'),
+                          h('div', { className: 'eb-section-label' }, 'Baked-In Skills'),
                           skills.length === 0
                             ? h('span', { className: 'eb-tk-tools' }, 'None attached')
                             : h(
@@ -1147,7 +1345,7 @@ window.__ModuleLoader__.load({
                                       key: sk.name,
                                       type: 'button',
                                       className: 'eb-skill-pill' + (sk.found ? '' : ' eb-skill-missing'),
-                                      title: sk.description || sk.name,
+                                      title: (sk.fromComposio ? '[Composio] ' : '') + (sk.description || sk.name),
                                       onClick: () => openInspector(bot.id, 'skill:' + sk.name),
                                     },
                                     h('span', {
@@ -1155,9 +1353,11 @@ window.__ModuleLoader__.load({
                                       style: {
                                         background: !sk.found
                                           ? 'var(--dsw-alias-state-error-primary, #dc2626)'
-                                          : sk.source === 'bot-owned'
-                                            ? 'var(--dsw-alias-brand-primary, #4d6bfe)'
-                                            : 'var(--dsw-alias-state-success-primary, #10b981)',
+                                          : sk.fromComposio
+                                            ? '#d97706'
+                                            : sk.source === 'bot-owned'
+                                              ? 'var(--dsw-alias-brand-primary, #4d6bfe)'
+                                              : 'var(--dsw-alias-state-success-primary, #10b981)',
                                       },
                                     }),
                                     sk.name,
@@ -1165,6 +1365,14 @@ window.__ModuleLoader__.load({
                                 ),
                               ),
                         ),
+                        bot.communicationStyle
+                          ? h(
+                              'div',
+                              null,
+                              h('div', { className: 'eb-section-label' }, 'Style'),
+                              h('div', { className: 'eb-tk-tools' }, bot.communicationStyle),
+                            )
+                          : null,
                         h(
                           'div',
                           null,
@@ -1192,6 +1400,7 @@ window.__ModuleLoader__.load({
                           'div',
                           { className: 'eb-card-foot' },
                           h('button', { type: 'button', className: 'eb-btn eb-btn-primary eb-btn-sm', onClick: () => handleChat(bot) }, 'Chat'),
+                          h('button', { type: 'button', className: 'eb-btn eb-btn-sm', onClick: () => openEditor(bot) }, 'Edit'),
                           h('button', { type: 'button', className: 'eb-btn eb-btn-sm', onClick: () => openInspector(bot.id, 'overview') }, 'Inspect'),
                           confirmDeleteId === bot.id
                             ? h(
@@ -1221,13 +1430,16 @@ window.__ModuleLoader__.load({
                 initialTab: inspector.initialTab,
                 onClose: () => setInspector(null),
                 onChat: handleChat,
+                onEdit: openEditor,
               })
             : null,
-          showCreate
-            ? h(CreateBotModal, {
+          formModal
+            ? h(BotFormModal, {
+                mode: formModal.mode,
+                initialBot: formModal.bot,
                 availableSkills,
-                onClose: () => setShowCreate(false),
-                onCreate: handleCreate,
+                onClose: () => setFormModal(null),
+                onSave: handleSaveBot,
               })
             : null,
         )

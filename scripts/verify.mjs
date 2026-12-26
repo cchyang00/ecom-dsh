@@ -48,6 +48,8 @@ const needles = [
   'ecom-browser-skills',
   'ecom-computer-use',
   'ecom-computer-use-skills',
+  'thresholdRatio: 0.334',
+  'thresholdRatio: 0.35',
 ]
 for (const needle of needles) {
   if (dumpOut.includes(needle)) {
@@ -217,12 +219,34 @@ const mockCtx = {
 }
 
 botsMod.apply(mockCtx)
-for (const toolName of ['bot_list', 'bot_inspect', 'bot_run', 'bot_create']) {
+for (const toolName of ['bot_list', 'bot_inspect', 'bot_run', 'bot_create', 'bot_update']) {
   assert.ok(botTools.has(toolName), `expected tool ${toolName} to register`)
 }
 assert.ok(promptSection && promptSection.name === 'ecom-bots', 'expected systemPrompt section')
 assert.ok(rpcHandler, 'expected /ecom-bots rpc handler')
 assert.ok(promptSection.text().includes('harness-builder'), 'expected roster to list harness-builder')
+
+const registeredPresets = []
+let disposedPresets = 0
+const mockAgentPresets = {
+  async register(def) {
+    registeredPresets.push(def)
+    return async () => {
+      disposedPresets += 1
+    }
+  },
+}
+const syncedIds = await botsMod.syncBotPresets(mockAgentPresets, ROOT_DIR)
+assert.ok(syncedIds.includes('bot-harness-builder'), 'expected bot-harness-builder preset synced')
+const builderPreset = registeredPresets.find((p) => p.id === 'bot-harness-builder')
+assert.ok(builderPreset && builderPreset.name === 'Harness & Bot Builder')
+const builderCompaction = builderPreset.plugins
+  .find((p) => p.id === 'compaction')
+  .config.find((p) => p.id === 'compaction-basic')
+assert.ok(builderCompaction.config.modelPolicies.some((mp) => mp.thresholdRatio === 0.334))
+await botsMod.syncBotPresets(mockAgentPresets, ROOT_DIR)
+assert.ok(disposedPresets >= 1, 'expected previous preset disposed on resync')
+await botsMod.disposeAllBotPresets()
 
 const botTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-bots-test-'))
 const prevCwd = process.cwd()
@@ -231,14 +255,48 @@ try {
   const created = await botTools.get('bot_create').execute({
     name: 'Test Copy Bot',
     tagline: 'Writes test headlines',
+    workflow: '1. Pull facts. 2. Draft 3 options.',
+    communicationStyle: 'Crisp bullet points only.',
+    permissions: {
+      mode: 'read-only',
+      requireConfirmFor: ['sending emails'],
+      rules: 'Never overwrite drafts.',
+    },
     skills: [],
+    bakedSkills: [
+      {
+        name: 'composio-baked-demo',
+        title: 'Demo Composio Skill',
+        description: 'Baked once from Composio',
+        content: '# Demo Baked\nUse direct proof lines.',
+        composioSlug: 'demo-composio-skill-1234',
+      },
+    ],
     starterSkillName: 'headline-test',
     starterSkillDescription: 'Test headline rules',
     starterSkillBody: '# Headline Test\nAlways lead with curiosity.',
     toolkits: [{ id: 'notes', label: 'Notes', kind: 'tool', tools: ['write'] }],
   })
   assert.equal(created.id, 'test-copy-bot')
+  assert.equal(created.presetId, 'bot-test-copy-bot')
+  assert.equal(created.permissions.mode, 'read-only')
+  assert.ok(created.composioSources.some((s) => s.slug === 'demo-composio-skill-1234'))
+  assert.ok(created.skills.some((s) => s.name === 'composio-baked-demo' && s.found && s.fromComposio))
   assert.ok(created.skills.some((s) => s.name === 'headline-test' && s.found))
+
+  const persona = botsStore.buildBotPersonaPrefix(created)
+  assert.ok(persona.includes('## How You Work'))
+  assert.ok(persona.includes('## How You Communicate'))
+  assert.ok(persona.includes('Crisp bullet points only.'))
+  assert.ok(persona.includes('## Permission Rules & Boundaries'))
+  assert.ok(persona.includes('read-only'))
+  assert.ok(persona.includes('Use direct proof lines.'))
+
+  const updated = await botTools.get('bot_update').execute({
+    botId: 'test-copy-bot',
+    communicationStyle: 'Super brief plain English.',
+  })
+  assert.equal(updated.communicationStyle, 'Super brief plain English.')
 
   assert.throws(
     () => botsStore.getBot(botTmp, '../escape'),
