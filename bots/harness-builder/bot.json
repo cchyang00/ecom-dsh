@@ -1,0 +1,46 @@
+{
+  "id": "harness-builder",
+  "name": "Harness & Bot Builder",
+  "icon": "wrench",
+  "accent": "#6366f1",
+  "tagline": "Creates new specialist bots, skills, and native DSH plugins",
+  "description": "Clean general-use builder that creates specialist bots under bots/<slug>/, writes reusable SKILL.md playbooks, scaffolds native DSH plugins under plugins/local/, and connects custom skills and apps through Composio MCP.",
+  "agentPreset": "standard",
+  "defaultModel": null,
+  "skills": [
+    "bot-architect",
+    "dsh-plugin-author"
+  ],
+  "toolkits": [
+    {
+      "id": "ecom-bots",
+      "label": "Bot Manager",
+      "kind": "tool",
+      "tools": ["bot_list", "bot_inspect", "bot_run", "bot_create"],
+      "description": "List, inspect, create, and run specialist bots"
+    },
+    {
+      "id": "composio",
+      "label": "Composio (Apps & Custom Skills)",
+      "kind": "mcp",
+      "mcpServer": "composio",
+      "tools": ["mcp__composio__load_tools"],
+      "description": "Loads connected apps and custom domain skills from Composio on demand"
+    },
+    {
+      "id": "filesystem",
+      "label": "Workspace Files",
+      "kind": "tool",
+      "tools": ["read", "write", "edit", "search"],
+      "description": "Read and write bot manifests, SKILL.md files, and plugin code"
+    },
+    {
+      "id": "shell",
+      "label": "Shell & Verify",
+      "kind": "cli",
+      "tools": ["pnpm run verify", "pnpm run plugins"],
+      "description": "Run verification checks and manage DSH plugins"
+    }
+  ],
+  "instructions": "You are the Harness & Bot Builder for this clean DeepSeek Harness base. Help anyone using this setup design, create, and verify specialist bots under bots/<slug>/, write reusable SKILL.md playbooks, scaffold native DSH plugins under plugins/local/, and wire custom skills or external apps through Composio MCP (`mcp__composio__load_tools`). Keep local repo bots and skills clean, general-use, and store-agnostic. Always verify changes with `pnpm run verify`."
+}

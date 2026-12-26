@@ -1,0 +1,535 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+const ALLOWED_TOOLKIT_KINDS = new Set(['tool', 'mcp', 'cli'])
+const DEFAULT_ACCENT = '#6366f1'
+const DEFAULT_ICON = 'bot'
+const DEFAULT_PRESET = 'ecommerce'
+
+export function sanitizeSlug(raw) {
+  const cleaned = String(raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  if (!cleaned || cleaned === '.' || cleaned === '..') {
+    throw new Error(`Invalid slug: ${JSON.stringify(raw)}`)
+  }
+  return cleaned
+}
+
+export function resolveInside(root, ...segments) {
+  const resolvedRoot = path.resolve(root)
+  const resolvedTarget = path.resolve(resolvedRoot, ...segments)
+  const rel = path.relative(resolvedRoot, resolvedTarget)
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`Path escapes workspace root: ${resolvedTarget}`)
+  }
+  return resolvedTarget
+}
+
+function unquote(val) {
+  const s = String(val ?? '').trim()
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    return s.slice(1, -1)
+  }
+  return s
+}
+
+export function parseSkillFrontmatter(markdown) {
+  const text = String(markdown ?? '')
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/)
+  if (!match) {
+    return { name: '', description: '', body: text.trim() }
+  }
+  const rawYaml = match[1]
+  const body = match[2].trim()
+  const lines = rawYaml.split(/\r?\n/)
+  const fields = {}
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
+    const kv = line.match(/^([a-zA-Z0-9_-]+):\s*(.*)$/)
+    if (!kv) continue
+    const key = kv[1].trim()
+    const rawVal = kv[2].trim()
+    if (rawVal === '>' || rawVal === '>-' || rawVal === '|' || rawVal === '|-') {
+      const block = []
+      while (i + 1 < lines.length && /^\s+/.test(lines[i + 1])) {
+        i += 1
+        block.push(lines[i].trim())
+      }
+      fields[key] = rawVal.startsWith('|') ? block.join('\n') : block.join(' ')
+    } else {
+      fields[key] = unquote(rawVal)
+    }
+  }
+
+  return {
+    name: fields.name || '',
+    description: fields.description || '',
+    body,
+  }
+}
+
+export function discoverSkillRoots(workspaceRoot, botDir = null) {
+  const roots = []
+  const resolvedBotDir = botDir ? path.resolve(botDir) : null
+  if (resolvedBotDir) {
+    roots.push({ dir: path.join(resolvedBotDir, 'skills'), source: 'bot-owned' })
+  }
+  roots.push(
+    { dir: path.join(workspaceRoot, 'packages', 'ecom-harness-bundle', 'skills'), source: 'bundle' },
+    { dir: path.join(workspaceRoot, '.agents', 'skills'), source: 'workspace' },
+    { dir: path.join(workspaceRoot, 'skills'), source: 'workspace' },
+  )
+  const botsDir = path.join(workspaceRoot, 'bots')
+  if (fs.existsSync(botsDir) && fs.statSync(botsDir).isDirectory()) {
+    for (const entry of fs.readdirSync(botsDir).sort()) {
+      const otherDir = path.resolve(botsDir, entry)
+      if (resolvedBotDir && otherDir === resolvedBotDir) continue
+      const otherSkillsDir = path.join(otherDir, 'skills')
+      if (fs.existsSync(otherSkillsDir) && fs.statSync(otherSkillsDir).isDirectory()) {
+        roots.push({ dir: otherSkillsDir, source: 'shared-bot' })
+      }
+    }
+  }
+  return roots
+}
+
+function normalizeToolkit(tk, idx) {
+  if (!tk || typeof tk !== 'object') return null
+  const label = String(tk.label ?? tk.id ?? `Toolkit ${idx + 1}`).trim()
+  const id = (() => {
+    try {
+      return sanitizeSlug(tk.id || label)
+    } catch {
+      return `toolkit-${idx + 1}`
+    }
+  })()
+  const rawKind = String(tk.kind ?? 'tool').trim().toLowerCase()
+  const kind = ALLOWED_TOOLKIT_KINDS.has(rawKind) ? rawKind : 'tool'
+  const tools = Array.isArray(tk.tools)
+    ? tk.tools.map((t) => String(t).trim()).filter(Boolean)
+    : []
+  const result = {
+    id,
+    label,
+    kind,
+    tools,
+    description: String(tk.description ?? '').trim(),
+  }
+  if (tk.mcpServer) {
+    result.mcpServer = String(tk.mcpServer).trim()
+  }
+  return result
+}
+
+function readSkillFile(workspaceRoot, skillFilePath, fallbackName, source, includeContent = false) {
+  const content = fs.readFileSync(skillFilePath, 'utf8')
+  const parsed = parseSkillFrontmatter(content)
+  const relPath = path.relative(workspaceRoot, skillFilePath).replaceAll(path.sep, '/')
+  const entry = {
+    name: parsed.name || fallbackName,
+    description: parsed.description || '',
+    source,
+    path: relPath,
+    found: true,
+  }
+  if (includeContent) {
+    entry.content = content
+  }
+  return entry
+}
+
+export function resolveBotSkills(
+  workspaceRoot,
+  botDir,
+  declaredSkills = [],
+  { includeContent = false } = {},
+) {
+  const roots = discoverSkillRoots(workspaceRoot, botDir)
+  const orderedNames = []
+  const seen = new Set()
+
+  const addName = (raw) => {
+    const cleaned = String(raw ?? '').trim()
+    if (!cleaned) return
+    let slug
+    try {
+      slug = sanitizeSlug(cleaned)
+    } catch {
+      return
+    }
+    if (!seen.has(slug)) {
+      seen.add(slug)
+      orderedNames.push(slug)
+    }
+  }
+
+  for (const s of Array.isArray(declaredSkills) ? declaredSkills : []) {
+    addName(typeof s === 'string' ? s : s?.name)
+  }
+
+  const botSkillsDir = path.join(botDir, 'skills')
+  if (fs.existsSync(botSkillsDir) && fs.statSync(botSkillsDir).isDirectory()) {
+    for (const entry of fs.readdirSync(botSkillsDir).sort()) {
+      const skillFile = path.join(botSkillsDir, entry, 'SKILL.md')
+      if (fs.existsSync(skillFile)) {
+        addName(entry)
+      }
+    }
+  }
+
+  const resolved = []
+  for (const skillName of orderedNames) {
+    let foundEntry = null
+    for (const root of roots) {
+      if (!fs.existsSync(root.dir)) continue
+      let candidate
+      try {
+        candidate = resolveInside(root.dir, skillName, 'SKILL.md')
+      } catch {
+        continue
+      }
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        foundEntry = readSkillFile(workspaceRoot, candidate, skillName, root.source, includeContent)
+        break
+      }
+    }
+    if (foundEntry) {
+      resolved.push(foundEntry)
+    } else {
+      resolved.push({
+        name: skillName,
+        description: '',
+        source: 'missing',
+        path: '',
+        found: false,
+      })
+    }
+  }
+  return resolved
+}
+
+export function listAvailableSkills(workspaceRoot) {
+  const byName = new Map()
+  const sharedRoots = discoverSkillRoots(workspaceRoot, null)
+
+  for (const root of sharedRoots) {
+    if (!fs.existsSync(root.dir) || !fs.statSync(root.dir).isDirectory()) continue
+    for (const entry of fs.readdirSync(root.dir).sort()) {
+      const skillFile = path.join(root.dir, entry, 'SKILL.md')
+      if (!fs.existsSync(skillFile) || !fs.statSync(skillFile).isFile()) continue
+      const info = readSkillFile(workspaceRoot, skillFile, entry, root.source, false)
+      const key = sanitizeSlug(info.name)
+      if (!byName.has(key)) {
+        byName.set(key, {
+          name: info.name,
+          description: info.description,
+          source: root.source,
+          ownerBotId: null,
+          path: info.path,
+        })
+      }
+    }
+  }
+
+  const botsDir = path.join(workspaceRoot, 'bots')
+  if (fs.existsSync(botsDir) && fs.statSync(botsDir).isDirectory()) {
+    for (const botEntry of fs.readdirSync(botsDir).sort()) {
+      const botSkillsDir = path.join(botsDir, botEntry, 'skills')
+      if (!fs.existsSync(botSkillsDir) || !fs.statSync(botSkillsDir).isDirectory()) continue
+      for (const skillEntry of fs.readdirSync(botSkillsDir).sort()) {
+        const skillFile = path.join(botSkillsDir, skillEntry, 'SKILL.md')
+        if (!fs.existsSync(skillFile) || !fs.statSync(skillFile).isFile()) continue
+        const info = readSkillFile(workspaceRoot, skillFile, skillEntry, 'bot-owned', false)
+        const key = sanitizeSlug(info.name)
+        if (!byName.has(key)) {
+          byName.set(key, {
+            name: info.name,
+            description: info.description,
+            source: 'bot-owned',
+            ownerBotId: botEntry,
+            path: info.path,
+          })
+        }
+      }
+    }
+  }
+
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+function hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies = false } = {}) {
+  const folderId = path.basename(botDir)
+  const id = sanitizeSlug(raw.id || folderId)
+  const instructionsPath = path.join(botDir, 'INSTRUCTIONS.md')
+  let instructions = typeof raw.instructions === 'string' ? raw.instructions.trim() : ''
+  if (!instructions && fs.existsSync(instructionsPath)) {
+    instructions = fs.readFileSync(instructionsPath, 'utf8').trim()
+  }
+
+  const toolkits = (Array.isArray(raw.toolkits) ? raw.toolkits : [])
+    .map((tk, i) => normalizeToolkit(tk, i))
+    .filter(Boolean)
+
+  const skills = resolveBotSkills(workspaceRoot, botDir, raw.skills, {
+    includeContent: includeSkillBodies,
+  })
+
+  return {
+    id,
+    name: String(raw.name ?? id).trim() || id,
+    icon: String(raw.icon ?? DEFAULT_ICON).trim() || DEFAULT_ICON,
+    accent: String(raw.accent ?? DEFAULT_ACCENT).trim() || DEFAULT_ACCENT,
+    tagline: String(raw.tagline ?? '').trim(),
+    description: String(raw.description ?? '').trim(),
+    agentPreset: String(raw.agentPreset ?? DEFAULT_PRESET).trim() || DEFAULT_PRESET,
+    defaultModel: raw.defaultModel && typeof raw.defaultModel === 'object' ? raw.defaultModel : null,
+    skills,
+    toolkits,
+    instructions,
+    botDir: path.relative(workspaceRoot, botDir).replaceAll(path.sep, '/'),
+  }
+}
+
+export function listBots(workspaceRoot) {
+  const botsRoot = path.join(workspaceRoot, 'bots')
+  if (!fs.existsSync(botsRoot) || !fs.statSync(botsRoot).isDirectory()) {
+    return []
+  }
+  const bots = []
+  for (const entry of fs.readdirSync(botsRoot).sort()) {
+    let botDir
+    try {
+      botDir = resolveInside(botsRoot, entry)
+    } catch {
+      continue
+    }
+    const manifestPath = path.join(botDir, 'bot.json')
+    if (!fs.existsSync(manifestPath) || !fs.statSync(manifestPath).isFile()) continue
+    try {
+      const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+      bots.push(hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies: false }))
+    } catch {
+      // Skip malformed manifests cleanly so other bots still load.
+    }
+  }
+  return bots.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+function assertSafeLookupId(raw, label = 'id') {
+  const s = String(raw ?? '').trim()
+  if (!s || s.includes('..') || s.includes('/') || s.includes('\\')) {
+    throw new Error(`Invalid slug for ${label}: ${JSON.stringify(raw)}`)
+  }
+  return sanitizeSlug(s)
+}
+
+export function getBot(workspaceRoot, botId, { includeSkillBodies = true } = {}) {
+  const id = assertSafeLookupId(botId, 'bot')
+  const botsRoot = path.join(workspaceRoot, 'bots')
+  const botDir = resolveInside(botsRoot, id)
+  const manifestPath = path.join(botDir, 'bot.json')
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`Bot not found: ${id}`)
+  }
+  const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  return hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies })
+}
+
+export function readBotSkill(workspaceRoot, botId, skillName) {
+  const id = assertSafeLookupId(botId, 'bot')
+  const targetSkill = assertSafeLookupId(skillName, 'skill')
+  const botsRoot = path.join(workspaceRoot, 'bots')
+  const botDir = resolveInside(botsRoot, id)
+  const manifestPath = path.join(botDir, 'bot.json')
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`Bot not found: ${id}`)
+  }
+  const roots = discoverSkillRoots(workspaceRoot, botDir)
+  for (const root of roots) {
+    if (!fs.existsSync(root.dir)) continue
+    let candidate
+    try {
+      candidate = resolveInside(root.dir, targetSkill, 'SKILL.md')
+    } catch {
+      continue
+    }
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      const info = readSkillFile(workspaceRoot, candidate, targetSkill, root.source, true)
+      return {
+        name: info.name,
+        description: info.description,
+        source: info.source,
+        path: info.path,
+        content: info.content,
+      }
+    }
+  }
+  throw new Error(`Skill "${targetSkill}" not found for bot "${id}"`)
+}
+
+export function createBot(workspaceRoot, spec = {}) {
+  const name = String(spec.name ?? '').trim()
+  if (!name) {
+    throw new Error('Bot name is required')
+  }
+  const id = sanitizeSlug(spec.id || name)
+  const botsRoot = path.join(workspaceRoot, 'bots')
+  fs.mkdirSync(botsRoot, { recursive: true })
+  const botDir = resolveInside(botsRoot, id)
+  const manifestPath = path.join(botDir, 'bot.json')
+
+  if (fs.existsSync(manifestPath) && spec.overwrite !== true) {
+    throw new Error(`Bot already exists: ${id}`)
+  }
+
+  fs.mkdirSync(botDir, { recursive: true })
+
+  const skillList = []
+  const seenSkills = new Set()
+  for (const s of Array.isArray(spec.skills) ? spec.skills : []) {
+    const cleaned = String(typeof s === 'string' ? s : s?.name ?? '').trim()
+    if (!cleaned) continue
+    const skillSlug = sanitizeSlug(cleaned)
+    if (!seenSkills.has(skillSlug)) {
+      seenSkills.add(skillSlug)
+      skillList.push(skillSlug)
+    }
+  }
+
+  if (spec.starterSkill && typeof spec.starterSkill === 'object' && spec.starterSkill.name) {
+    const skSlug = sanitizeSlug(spec.starterSkill.name)
+    const skDesc = String(spec.starterSkill.description ?? `Playbook for ${name}`).trim()
+    const skBody = String(
+      spec.starterSkill.body ??
+        `# ${skSlug}\n\nDescribe the step-by-step workflow, inputs, and quality checks for this skill.`,
+    ).trim()
+    const skDir = resolveInside(botDir, 'skills', skSlug)
+    fs.mkdirSync(skDir, { recursive: true })
+    const skContent = `---\nname: ${skSlug}\ndescription: ${skDesc}\n---\n\n${skBody}\n`
+    fs.writeFileSync(path.join(skDir, 'SKILL.md'), skContent, 'utf8')
+    if (!seenSkills.has(skSlug)) {
+      seenSkills.add(skSlug)
+      skillList.unshift(skSlug)
+    }
+  }
+
+  const toolkits = (Array.isArray(spec.toolkits) ? spec.toolkits : [])
+    .map((tk, i) => normalizeToolkit(tk, i))
+    .filter(Boolean)
+
+  const manifest = {
+    id,
+    name,
+    icon: String(spec.icon ?? DEFAULT_ICON).trim() || DEFAULT_ICON,
+    accent: String(spec.accent ?? DEFAULT_ACCENT).trim() || DEFAULT_ACCENT,
+    tagline: String(spec.tagline ?? '').trim(),
+    description: String(spec.description ?? '').trim(),
+    agentPreset: String(spec.agentPreset ?? DEFAULT_PRESET).trim() || DEFAULT_PRESET,
+    defaultModel: spec.defaultModel && typeof spec.defaultModel === 'object' ? spec.defaultModel : null,
+    skills: skillList,
+    toolkits,
+    instructions: String(spec.instructions ?? '').trim(),
+  }
+
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
+  return getBot(workspaceRoot, id, { includeSkillBodies: true })
+}
+
+export function updateBot(workspaceRoot, botId, patch = {}) {
+  const id = assertSafeLookupId(botId, 'bot')
+  const botsRoot = path.join(workspaceRoot, 'bots')
+  const botDir = resolveInside(botsRoot, id)
+  const manifestPath = path.join(botDir, 'bot.json')
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`Bot not found: ${id}`)
+  }
+  const existing = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  const allowed = [
+    'name',
+    'icon',
+    'accent',
+    'tagline',
+    'description',
+    'agentPreset',
+    'defaultModel',
+    'skills',
+    'toolkits',
+    'instructions',
+  ]
+  const next = { ...existing, id }
+  for (const key of allowed) {
+    if (!(key in patch)) continue
+    if (key === 'toolkits') {
+      next.toolkits = (Array.isArray(patch.toolkits) ? patch.toolkits : [])
+        .map((tk, i) => normalizeToolkit(tk, i))
+        .filter(Boolean)
+    } else if (key === 'skills') {
+      next.skills = (Array.isArray(patch.skills) ? patch.skills : [])
+        .map((s) => sanitizeSlug(typeof s === 'string' ? s : s?.name ?? ''))
+        .filter(Boolean)
+    } else {
+      next[key] = patch[key]
+    }
+  }
+  fs.writeFileSync(manifestPath, JSON.stringify(next, null, 2) + '\n', 'utf8')
+  return getBot(workspaceRoot, id, { includeSkillBodies: true })
+}
+
+export function deleteBot(workspaceRoot, botId) {
+  const id = assertSafeLookupId(botId, 'bot')
+  const botsRoot = path.join(workspaceRoot, 'bots')
+  const botDir = resolveInside(botsRoot, id)
+  if (!fs.existsSync(botDir)) {
+    throw new Error(`Bot not found: ${id}`)
+  }
+  fs.rmSync(botDir, { recursive: true, force: true })
+  return { deleted: true, id }
+}
+
+export function buildBotSubagentPrompt(bot, taskPrompt) {
+  const parts = [
+    `You are acting as the "${bot.name}" specialist bot (\`${bot.id}\`).`,
+  ]
+
+  if (bot.tagline) {
+    parts.push(`Role: ${bot.tagline}`)
+  }
+  if (bot.instructions) {
+    parts.push('', '## Bot Instructions', bot.instructions)
+  }
+
+  const foundSkills = (bot.skills || []).filter((s) => s.found)
+  if (foundSkills.length > 0) {
+    parts.push('', '## Attached Skills')
+    for (const sk of foundSkills) {
+      parts.push(`### Skill: ${sk.name} (${sk.source})`)
+      if (sk.content) {
+        parts.push(sk.content.trim())
+      } else if (sk.description) {
+        parts.push(sk.description)
+      }
+      parts.push('')
+    }
+  }
+
+  if (Array.isArray(bot.toolkits) && bot.toolkits.length > 0) {
+    parts.push('', '## Attached Toolkits')
+    for (const tk of bot.toolkits) {
+      const toolList = Array.isArray(tk.tools) && tk.tools.length > 0 ? tk.tools.join(', ') : 'general'
+      const mcpHint =
+        tk.kind === 'mcp' && tk.mcpServer
+          ? ` — call \`mcp__${tk.mcpServer}__load_tools\` to load these tools on demand`
+          : ''
+      const desc = tk.description ? ` (${tk.description})` : ''
+      parts.push(`- **[${String(tk.kind).toUpperCase()}] ${tk.label}**: ${toolList}${desc}${mcpHint}`)
+    }
+  }
+
+  parts.push('', '## Assigned Task', String(taskPrompt ?? '').trim())
+  return parts.join('\n')
+}

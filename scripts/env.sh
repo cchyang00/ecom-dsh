@@ -65,6 +65,9 @@ const projectEnv = parseDotEnv(envFile)
 const homeEnv = parseDotEnv(homeEnvFile)
 
 const expected = [
+  { key: 'KIMI_CODE_API_KEY', group: 'Model' },
+  { key: 'MOONSHOT_API_KEY', group: 'Model' },
+  { key: 'DASHSCOPE_API_KEY', group: 'Model' },
   { key: 'ALIBABA_CODING_API_KEY', group: 'Model' },
   { key: 'GLM_CODING_API_KEY', group: 'Model' },
   { key: 'DEEPSEEK_API_KEY', group: 'Model (optional)' },

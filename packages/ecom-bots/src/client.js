@@ -1,0 +1,1283 @@
+window.__ModuleLoader__.load({
+  id: 'ecom-dsh-bots',
+  factory: (require) => {
+    var module = { exports: {} }
+    var exports = module.exports
+    Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
+
+    const React = require('react')
+    const h = React.createElement
+    let primitives = {}
+    try {
+      primitives = require('@deepseek-ai/dsh-client-ui-primitives/client') || {}
+    } catch (_err) {
+      primitives = {}
+    }
+
+    const PANEL_ID = 'ecom-bots'
+    const STYLE_ID = 'ecom-dsh-bots-styles'
+
+    const PRESET_TOOLKITS = [
+      {
+        id: 'composio',
+        label: 'Composio (Apps & Custom Skills)',
+        kind: 'mcp',
+        mcpServer: 'composio',
+        tools: ['mcp__composio__load_tools'],
+        description: 'Connects apps and loads custom domain skills from Composio on demand',
+      },
+      {
+        id: 'agent-browser',
+        label: 'Agent Browser CLI',
+        kind: 'cli',
+        tools: ['agent-browser'],
+        description: 'Fast low-token browser snapshots and page navigation',
+      },
+      {
+        id: 'playwright',
+        label: 'Playwright MCP',
+        kind: 'mcp',
+        mcpServer: 'playwright',
+        tools: ['mcp__playwright__load_tools'],
+        description: 'Interactive multi-step browser automation fallback',
+      },
+      {
+        id: 'campaign-scaffold',
+        label: 'Campaign Scaffold',
+        kind: 'tool',
+        tools: ['ecom_campaign_scaffold'],
+        description: 'Creates structured brief, hooks, advertorial, creatives, and checklist files',
+      },
+      {
+        id: 'filesystem',
+        label: 'Workspace Files',
+        kind: 'tool',
+        tools: ['read', 'write', 'edit', 'search'],
+        description: 'Read and write files in the workspace',
+      },
+      {
+        id: 'shell',
+        label: 'Shell & Verify',
+        kind: 'cli',
+        tools: ['pnpm run verify', 'pnpm run plugins'],
+        description: 'Run verification scripts and manage plugins',
+      },
+      {
+        id: 'ecom-bots',
+        label: 'Bot Manager',
+        kind: 'tool',
+        tools: ['bot_list', 'bot_inspect', 'bot_run', 'bot_create'],
+        description: 'List, inspect, create, and run specialist bots',
+      },
+    ]
+
+    const CSS = `
+.eb-page {
+  height: 100%;
+  overflow-y: auto;
+  padding: 32px 28px 48px;
+  box-sizing: border-box;
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--dsw-alias-label-primary, #111827);
+  font-family: inherit;
+}
+.eb-wrap {
+  max-width: 960px;
+  margin: 0 auto;
+}
+.eb-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.eb-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.eb-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+.eb-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.eb-input, .eb-textarea, .eb-select {
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  color: var(--dsw-alias-label-primary, #111827);
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
+  border-radius: var(--dsw-radius-md, 10px);
+  padding: 8px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.eb-input::placeholder, .eb-textarea::placeholder {
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+.eb-input:focus, .eb-textarea:focus, .eb-select:focus {
+  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
+}
+.eb-search {
+  width: 220px;
+  border-radius: 999px;
+  padding: 7px 14px;
+}
+.eb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 550;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  color: var(--dsw-alias-label-primary, #111827);
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+.eb-btn:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
+}
+.eb-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.eb-btn-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+.eb-btn-quiet:hover:not(:disabled) {
+  color: var(--dsw-alias-label-primary, #111827);
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
+}
+.eb-btn-primary {
+  background: var(--dsw-alias-brand-primary, #4d6bfe);
+  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
+  color: #ffffff;
+}
+.eb-btn-primary:hover:not(:disabled) {
+  background: var(--dsw-alias-brand-primary, #4d6bfe);
+  opacity: 0.9;
+}
+.eb-btn-danger {
+  color: var(--dsw-alias-state-error-primary, #dc2626);
+  border-color: var(--dsw-alias-state-error-primary, #dc2626);
+  background: transparent;
+}
+.eb-btn-danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.08);
+}
+.eb-btn-sm {
+  padding: 5px 12px;
+  font-size: 12.5px;
+}
+.eb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.eb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: var(--dsw-radius-xl, 16px);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.eb-card:hover {
+  border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3));
+}
+.eb-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.eb-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-weight: 650;
+  font-size: 14px;
+  flex-shrink: 0;
+  letter-spacing: -0.01em;
+}
+.eb-card-meta {
+  min-width: 0;
+  flex: 1;
+}
+.eb-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.eb-card-tagline {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+.eb-sub-meta {
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  margin-top: 2px;
+}
+.eb-section-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  margin-bottom: 6px;
+}
+.eb-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.eb-skill-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  background: var(--dsw-alias-bg-layer-2, #f1f3f5);
+  color: var(--dsw-alias-label-primary, #111827);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.eb-skill-pill:hover {
+  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.12));
+}
+.eb-skill-missing {
+  border-color: var(--dsw-alias-state-error-primary, #dc2626);
+  color: var(--dsw-alias-state-error-primary, #dc2626);
+}
+.eb-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.eb-tk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  background: transparent;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+.eb-tk-kind {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.eb-kind-mcp { color: var(--dsw-alias-state-success-primary, #10b981); }
+.eb-kind-cli { color: var(--dsw-alias-state-warn-primary, #f59e0b); }
+.eb-kind-tool { color: var(--dsw-alias-brand-primary, #4d6bfe); }
+.eb-card-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.eb-error {
+  padding: 11px 14px;
+  border-radius: var(--dsw-radius-md, 10px);
+  margin-bottom: 16px;
+  border: 1px solid var(--dsw-alias-state-error-primary, #dc2626);
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--dsw-alias-state-error-primary, #dc2626);
+  font-size: 13px;
+}
+.eb-empty {
+  padding: 48px 24px;
+  text-align: center;
+  border-radius: var(--dsw-radius-xl, 16px);
+  border: 1px dashed var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  font-size: 13.5px;
+}
+.eb-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.eb-modal {
+  width: 100%;
+  max-width: 740px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--dsw-radius-xl, 16px);
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
+  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-base, #ffffff));
+  color: var(--dsw-alias-label-primary, #111827);
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+}
+.eb-modal-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.eb-modal-body {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+.eb-modal-foot {
+  padding: 12px 20px;
+  border-top: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.eb-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 20px 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+}
+.eb-tab {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 550;
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  border-bottom: 2px solid transparent;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+.eb-tab:hover {
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.eb-tab-active {
+  color: var(--dsw-alias-brand-primary, #4d6bfe);
+  border-bottom-color: var(--dsw-alias-brand-primary, #4d6bfe);
+}
+.eb-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 14px 16px;
+  border-radius: var(--dsw-radius-md, 10px);
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  color: var(--dsw-alias-label-primary, #111827);
+  margin: 0;
+}
+.eb-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+.eb-tk-card {
+  padding: 12px 14px;
+  border-radius: var(--dsw-radius-md, 10px);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.eb-tk-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.eb-field {
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.eb-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.eb-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.eb-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--dsw-radius-md, 10px);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.eb-check-item:hover {
+  border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3));
+}
+.eb-tk-tools {
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+.eb-pill-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--dsw-alias-bg-layer-2, #f1f3f5);
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+.eb-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .eb-page { padding: 20px 16px 36px; }
+  .eb-row-2 { grid-template-columns: 1fr; }
+  .eb-search { width: 100%; }
+}
+`
+
+    function ensureStyles() {
+      if (typeof document === 'undefined') return () => {}
+      let el = document.getElementById(STYLE_ID)
+      if (!el) {
+        el = document.createElement('style')
+        el.id = STYLE_ID
+        el.textContent = CSS
+        document.head.appendChild(el)
+      }
+      return () => {
+        const existing = document.getElementById(STYLE_ID)
+        if (existing && existing.parentNode) existing.parentNode.removeChild(existing)
+      }
+    }
+
+    function FallbackBotIcon({ size }) {
+      const s = size || 18
+      return h(
+        'svg',
+        {
+          width: s,
+          height: s,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.8,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        },
+        h('rect', { x: 4, y: 7, width: 16, height: 12, rx: 3 }),
+        h('circle', { cx: 9.5, cy: 13, r: 1.2 }),
+        h('circle', { cx: 14.5, cy: 13, r: 1.2 }),
+        h('path', { d: 'M12 7V4' }),
+        h('circle', { cx: 12, cy: 3, r: 1 }),
+      )
+    }
+
+    function BotsIcon(props) {
+      const size = props && props.size ? props.size : 18
+      if (typeof primitives.IconAgentsOutlineRegular === 'function') {
+        return h(primitives.IconAgentsOutlineRegular, { size })
+      }
+      return h(FallbackBotIcon, { size })
+    }
+
+    function initialsOf(name) {
+      const words = String(name || 'B')
+        .trim()
+        .split(/\s+/)
+        .filter((w) => /[a-z0-9]/i.test(w))
+      if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase()
+      return (words[0] || 'B').slice(0, 2).toUpperCase()
+    }
+
+    function kindLabel(kind) {
+      const k = String(kind || 'tool').toLowerCase()
+      if (k === 'mcp') return 'MCP'
+      if (k === 'cli') return 'CLI'
+      return 'Tool'
+    }
+
+    function InspectorModal({ bot, initialTab, onClose, onChat }) {
+      const [tab, setTab] = React.useState(initialTab || 'overview')
+      if (!bot) return null
+
+      const skills = Array.isArray(bot.skills) ? bot.skills : []
+      const toolkits = Array.isArray(bot.toolkits) ? bot.toolkits : []
+      const activeSkill = tab.startsWith('skill:')
+        ? skills.find((s) => s.name === tab.slice(6))
+        : null
+
+      return h(
+        'div',
+        {
+          className: 'eb-backdrop',
+          onClick: (e) => {
+            if (e.target === e.currentTarget) onClose()
+          },
+        },
+        h(
+          'div',
+          { className: 'eb-modal' },
+          h(
+            'div',
+            { className: 'eb-modal-head' },
+            h(
+              'div',
+              { style: { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 } },
+              h(
+                'div',
+                {
+                  className: 'eb-badge',
+                  style: {
+                    background: bot.accent || 'var(--dsw-alias-brand-primary, #4d6bfe)',
+                    width: 34,
+                    height: 34,
+                    fontSize: 13,
+                    borderRadius: 10,
+                  },
+                },
+                initialsOf(bot.name),
+              ),
+              h(
+                'div',
+                { style: { minWidth: 0 } },
+                h('div', { style: { fontWeight: 650, fontSize: 15 } }, bot.name),
+                h(
+                  'div',
+                  { className: 'eb-sub-meta' },
+                  bot.id + ' · ' + (bot.agentPreset || 'ecommerce'),
+                ),
+              ),
+            ),
+            h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: onClose }, 'Close'),
+          ),
+          h(
+            'div',
+            { className: 'eb-tabs' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'eb-tab' + (tab === 'overview' ? ' eb-tab-active' : ''),
+                onClick: () => setTab('overview'),
+              },
+              'Overview',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'eb-tab' + (tab === 'toolkits' ? ' eb-tab-active' : ''),
+                onClick: () => setTab('toolkits'),
+              },
+              'Toolkits (' + toolkits.length + ')',
+            ),
+            ...skills.map((s) =>
+              h(
+                'button',
+                {
+                  key: s.name,
+                  type: 'button',
+                  className: 'eb-tab' + (tab === 'skill:' + s.name ? ' eb-tab-active' : ''),
+                  onClick: () => setTab('skill:' + s.name),
+                },
+                s.name,
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'eb-modal-body' },
+            tab === 'overview'
+              ? h(
+                  'div',
+                  null,
+                  bot.tagline
+                    ? h('p', { style: { margin: '0 0 6px', fontSize: 14, fontWeight: 600 } }, bot.tagline)
+                    : null,
+                  bot.description
+                    ? h('p', { className: 'eb-desc', style: { marginBottom: 18 } }, bot.description)
+                    : null,
+                  h('div', { className: 'eb-section-label' }, 'System Instructions'),
+                  h('pre', { className: 'eb-pre' }, bot.instructions || '(No custom instructions set)'),
+                )
+              : null,
+            tab === 'toolkits'
+              ? h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+                  toolkits.length === 0
+                    ? h('div', { className: 'eb-desc' }, 'No toolkits declared.')
+                    : toolkits.map((tk) =>
+                        h(
+                          'div',
+                          { key: tk.id, className: 'eb-tk-card' },
+                          h(
+                            'div',
+                            { className: 'eb-tk-card-top' },
+                            h('span', { className: 'eb-tk-kind eb-kind-' + (tk.kind || 'tool') }, kindLabel(tk.kind)),
+                            h('span', null, tk.label),
+                            tk.mcpServer ? h('span', { className: 'eb-pill-meta' }, 'server: ' + tk.mcpServer) : null,
+                          ),
+                          tk.description ? h('div', { className: 'eb-desc' }, tk.description) : null,
+                          h(
+                            'div',
+                            { className: 'eb-tk-tools' },
+                            'Tools: ' + ((tk.tools || []).join(', ') || 'general'),
+                          ),
+                        ),
+                      ),
+                )
+              : null,
+            activeSkill
+              ? h(
+                  'div',
+                  null,
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 } },
+                    h('span', { className: 'eb-pill-meta' }, 'Source: ' + activeSkill.source),
+                    activeSkill.path ? h('span', { className: 'eb-pill-meta' }, activeSkill.path) : null,
+                  ),
+                  activeSkill.description
+                    ? h('p', { className: 'eb-desc', style: { marginBottom: 12 } }, activeSkill.description)
+                    : null,
+                  h(
+                    'pre',
+                    { className: 'eb-pre' },
+                    activeSkill.found
+                      ? activeSkill.content || '(Empty SKILL.md)'
+                      : 'SKILL.md was not found in bot-owned, bundle, or workspace skill folders.',
+                  ),
+                )
+              : null,
+          ),
+          h(
+            'div',
+            { className: 'eb-modal-foot' },
+            h('button', { type: 'button', className: 'eb-btn', onClick: onClose }, 'Close'),
+            h('button', { type: 'button', className: 'eb-btn eb-btn-primary', onClick: () => onChat(bot) }, 'Chat'),
+          ),
+        ),
+      )
+    }
+
+    function CreateBotModal({ availableSkills, onClose, onCreate }) {
+      const [name, setName] = React.useState('')
+      const [tagline, setTagline] = React.useState('')
+      const [description, setDescription] = React.useState('')
+      const [agentPreset, setAgentPreset] = React.useState('standard')
+      const [instructions, setInstructions] = React.useState('')
+      const [selectedSkills, setSelectedSkills] = React.useState([])
+      const [selectedToolkits, setSelectedToolkits] = React.useState(['filesystem'])
+      const [starterSkillName, setStarterSkillName] = React.useState('')
+      const [starterSkillDesc, setStarterSkillDesc] = React.useState('')
+      const [starterSkillBody, setStarterSkillBody] = React.useState('')
+      const [saving, setSaving] = React.useState(false)
+      const [err, setErr] = React.useState('')
+
+      const toggleItem = (list, setList, value) => {
+        if (list.includes(value)) setList(list.filter((x) => x !== value))
+        else setList([...list, value])
+      }
+
+      const handleSubmit = async (e) => {
+        e.preventDefault()
+        if (!name.trim()) {
+          setErr('Bot name is required.')
+          return
+        }
+        setSaving(true)
+        setErr('')
+        try {
+          const payload = {
+            name: name.trim(),
+            tagline: tagline.trim() || 'Specialist assistant bot',
+            description: description.trim(),
+            agentPreset,
+            instructions: instructions.trim(),
+            skills: selectedSkills,
+            toolkits: PRESET_TOOLKITS.filter((tk) => selectedToolkits.includes(tk.id)),
+          }
+          if (starterSkillName.trim()) {
+            payload.starterSkill = {
+              name: starterSkillName.trim(),
+              description: starterSkillDesc.trim() || ('Playbook for ' + name.trim()),
+              body: starterSkillBody.trim() || '# Playbook\n\nAdd steps and checks here.',
+            }
+          }
+          await onCreate(payload)
+          onClose()
+        } catch (error) {
+          setErr(error instanceof Error ? error.message : String(error))
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      return h(
+        'div',
+        {
+          className: 'eb-backdrop',
+          onClick: (e) => {
+            if (e.target === e.currentTarget) onClose()
+          },
+        },
+        h(
+          'form',
+          { className: 'eb-modal', onSubmit: handleSubmit },
+          h(
+            'div',
+            { className: 'eb-modal-head' },
+            h('div', { style: { fontWeight: 650, fontSize: 16 } }, 'Create New Bot'),
+            h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: onClose }, 'Close'),
+          ),
+          h(
+            'div',
+            { className: 'eb-modal-body' },
+            err ? h('div', { className: 'eb-error' }, err) : null,
+            h(
+              'div',
+              { className: 'eb-row-2' },
+              h(
+                'div',
+                { className: 'eb-field' },
+                h('label', null, 'Bot Name'),
+                h('input', {
+                  className: 'eb-input',
+                  placeholder: 'e.g. Research Assistant, Coding Helper',
+                  value: name,
+                  onChange: (e) => setName(e.target.value),
+                  required: true,
+                }),
+              ),
+              h(
+                'div',
+                { className: 'eb-field' },
+                h('label', null, 'Agent Preset'),
+                h(
+                  'select',
+                  {
+                    className: 'eb-select',
+                    value: agentPreset,
+                    onChange: (e) => setAgentPreset(e.target.value),
+                  },
+                  h('option', { value: 'standard' }, 'standard (General — Recommended)'),
+                  h('option', { value: 'ecommerce' }, 'ecommerce (Ecommerce & Natives)'),
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'eb-field' },
+              h('label', null, '1-Line Tagline'),
+              h('input', {
+                className: 'eb-input',
+                placeholder: 'What does this bot do best?',
+                value: tagline,
+                onChange: (e) => setTagline(e.target.value),
+              }),
+            ),
+            h(
+              'div',
+              { className: 'eb-field' },
+              h('label', null, 'Description (optional)'),
+              h('input', {
+                className: 'eb-input',
+                placeholder: 'Short overview shown inside Inspect',
+                value: description,
+                onChange: (e) => setDescription(e.target.value),
+              }),
+            ),
+            h(
+              'div',
+              { className: 'eb-field' },
+              h('label', null, 'Instructions'),
+              h('textarea', {
+                className: 'eb-textarea',
+                rows: 3,
+                placeholder: 'Core instructions loaded every time this bot runs...',
+                value: instructions,
+                onChange: (e) => setInstructions(e.target.value),
+              }),
+            ),
+            h(
+              'div',
+              { className: 'eb-field' },
+              h('label', null, 'Attach Existing Skills'),
+              availableSkills.length === 0
+                ? h('div', { className: 'eb-desc' }, 'No shared skills found yet.')
+                : h(
+                    'div',
+                    { className: 'eb-check-grid' },
+                    availableSkills.map((sk) =>
+                      h(
+                        'label',
+                        { key: sk.name, className: 'eb-check-item' },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: selectedSkills.includes(sk.name),
+                          onChange: () => toggleItem(selectedSkills, setSelectedSkills, sk.name),
+                        }),
+                        h(
+                          'div',
+                          null,
+                          h('div', { style: { fontWeight: 600 } }, sk.name),
+                          h('div', { className: 'eb-tk-tools' }, sk.source),
+                        ),
+                      ),
+                    ),
+                  ),
+            ),
+            h(
+              'div',
+              { className: 'eb-field' },
+              h('label', null, 'Create New Bot-Owned Skill (optional)'),
+              h(
+                'div',
+                { className: 'eb-row-2' },
+                h('input', {
+                  className: 'eb-input',
+                  placeholder: 'Skill slug (e.g. headline-lab)',
+                  value: starterSkillName,
+                  onChange: (e) => setStarterSkillName(e.target.value),
+                }),
+                h('input', {
+                  className: 'eb-input',
+                  placeholder: '1-line skill description',
+                  value: starterSkillDesc,
+                  onChange: (e) => setStarterSkillDesc(e.target.value),
+                }),
+              ),
+              starterSkillName.trim()
+                ? h('textarea', {
+                    className: 'eb-textarea',
+                    rows: 3,
+                    placeholder: 'Starter SKILL.md instructions...',
+                    value: starterSkillBody,
+                    onChange: (e) => setStarterSkillBody(e.target.value),
+                  })
+                : null,
+            ),
+            h(
+              'div',
+              { className: 'eb-field' },
+              h('label', null, 'Toolkits'),
+              h(
+                'div',
+                { className: 'eb-check-grid' },
+                PRESET_TOOLKITS.map((tk) =>
+                  h(
+                    'label',
+                    { key: tk.id, className: 'eb-check-item' },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: selectedToolkits.includes(tk.id),
+                      onChange: () => toggleItem(selectedToolkits, setSelectedToolkits, tk.id),
+                    }),
+                    h(
+                      'div',
+                      null,
+                      h(
+                        'div',
+                        { style: { display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 } },
+                        h('span', { className: 'eb-tk-kind eb-kind-' + tk.kind }, kindLabel(tk.kind)),
+                        tk.label,
+                      ),
+                      h('div', { className: 'eb-tk-tools' }, tk.tools.join(', ')),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'eb-modal-foot' },
+            h('button', { type: 'button', className: 'eb-btn', onClick: onClose }, 'Cancel'),
+            h('button', { type: 'submit', className: 'eb-btn eb-btn-primary', disabled: saving }, saving ? 'Creating...' : 'Create Bot'),
+          ),
+        ),
+      )
+    }
+
+    function createBotsPage(ctx) {
+      return function BotsPage() {
+        const [bots, setBots] = React.useState([])
+        const [availableSkills, setAvailableSkills] = React.useState([])
+        const [loading, setLoading] = React.useState(true)
+        const [error, setError] = React.useState('')
+        const [query, setQuery] = React.useState('')
+        const [inspector, setInspector] = React.useState(null)
+        const [showCreate, setShowCreate] = React.useState(false)
+        const [confirmDeleteId, setConfirmDeleteId] = React.useState(null)
+
+        const loadBots = React.useCallback(async () => {
+          setLoading(true)
+          setError('')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-bots', 'list', {})
+            if (!res || !res.ok) {
+              throw new Error((res && res.error && res.error.message) || 'Failed to load bots')
+            }
+            setBots(Array.isArray(res.value.bots) ? res.value.bots : [])
+            setAvailableSkills(Array.isArray(res.value.availableSkills) ? res.value.availableSkills : [])
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err))
+          } finally {
+            setLoading(false)
+          }
+        }, [])
+
+        React.useEffect(() => {
+          loadBots()
+          const off =
+            typeof ctx.on === 'function' ? ctx.on('connection/reset', () => loadBots()) : null
+          return () => {
+            if (typeof off === 'function') off()
+          }
+        }, [loadBots])
+
+        const openInspector = async (botId, initialTab) => {
+          setError('')
+          const res = await ctx.connection.rpc.call('/ecom-bots', 'get', { botId })
+          if (!res || !res.ok) {
+            setError((res && res.error && res.error.message) || 'Failed to inspect bot')
+            return
+          }
+          setInspector({ bot: res.value, initialTab: initialTab || 'overview' })
+        }
+
+        const handleChat = (bot) => {
+          const prompt =
+            'Use the `' +
+            bot.id +
+            '` bot (inspect its skills with `bot_inspect` or delegate with `bot_run` as needed). Tell me briefly what you can help me with right now and wait for my task.'
+          ctx.uiWorkspace.startSession(undefined, {
+            agentPreset: bot.agentPreset || 'ecommerce',
+            prompt,
+            whenDraftExists: 'append',
+          })
+          setInspector(null)
+        }
+
+        const handleCreate = async (payload) => {
+          const res = await ctx.connection.rpc.call('/ecom-bots', 'create', payload)
+          if (!res || !res.ok) {
+            throw new Error((res && res.error && res.error.message) || 'Failed to create bot')
+          }
+          await loadBots()
+        }
+
+        const handleDelete = async (botId) => {
+          const res = await ctx.connection.rpc.call('/ecom-bots', 'delete', { botId })
+          if (!res || !res.ok) {
+            setError((res && res.error && res.error.message) || 'Failed to delete bot')
+            return
+          }
+          setConfirmDeleteId(null)
+          await loadBots()
+        }
+
+        const q = query.trim().toLowerCase()
+        const filtered = q
+          ? bots.filter((b) => {
+              const hay = [
+                b.name,
+                b.id,
+                b.tagline,
+                b.description,
+                ...(b.skills || []).map((s) => s.name),
+                ...(b.toolkits || []).map((t) => t.label),
+              ]
+                .join(' ')
+                .toLowerCase()
+              return hay.includes(q)
+            })
+          : bots
+
+        return h(
+          'div',
+          { className: 'eb-page' },
+          h(
+            'div',
+            { className: 'eb-wrap' },
+            h(
+              'div',
+              { className: 'eb-header' },
+              h(
+                'div',
+                null,
+                h('h1', { className: 'eb-title' }, 'Bots'),
+                h('p', { className: 'eb-subtitle' }, 'Click any skill to read its playbook, or chat to launch.'),
+              ),
+              h(
+                'div',
+                { className: 'eb-controls' },
+                h('input', {
+                  className: 'eb-input eb-search',
+                  placeholder: 'Search bots or skills...',
+                  value: query,
+                  onChange: (e) => setQuery(e.target.value),
+                }),
+                h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: loadBots }, 'Refresh'),
+                h('button', { type: 'button', className: 'eb-btn eb-btn-primary', onClick: () => setShowCreate(true) }, '+ New Bot'),
+              ),
+            ),
+            error ? h('div', { className: 'eb-error' }, error) : null,
+            loading
+              ? h('div', { className: 'eb-empty' }, 'Loading bots...')
+              : filtered.length === 0
+                ? h(
+                    'div',
+                    { className: 'eb-empty' },
+                    bots.length === 0
+                      ? 'No bots yet. Click "+ New Bot" to create your first specialist bot.'
+                      : 'No bots match your search.',
+                  )
+                : h(
+                    'div',
+                    { className: 'eb-grid' },
+                    filtered.map((bot) => {
+                      const skills = Array.isArray(bot.skills) ? bot.skills : []
+                      const toolkits = Array.isArray(bot.toolkits) ? bot.toolkits : []
+                      const modelLabel =
+                        bot.defaultModel && bot.defaultModel.model
+                          ? bot.defaultModel.model
+                          : null
+                      return h(
+                        'div',
+                        { key: bot.id, className: 'eb-card' },
+                        h(
+                          'div',
+                          { className: 'eb-card-head' },
+                          h(
+                            'div',
+                            {
+                              className: 'eb-badge',
+                              style: { background: bot.accent || 'var(--dsw-alias-brand-primary, #4d6bfe)' },
+                            },
+                            initialsOf(bot.name),
+                          ),
+                          h(
+                            'div',
+                            { className: 'eb-card-meta' },
+                            h('h2', { className: 'eb-card-title' }, bot.name),
+                            bot.tagline ? h('p', { className: 'eb-card-tagline' }, bot.tagline) : null,
+                            h(
+                              'div',
+                              { className: 'eb-sub-meta' },
+                              bot.id + (modelLabel ? ' · ' + modelLabel : ''),
+                            ),
+                          ),
+                        ),
+                        h(
+                          'div',
+                          null,
+                          h('div', { className: 'eb-section-label' }, 'Skills'),
+                          skills.length === 0
+                            ? h('span', { className: 'eb-tk-tools' }, 'None attached')
+                            : h(
+                                'div',
+                                { className: 'eb-chip-row' },
+                                skills.map((sk) =>
+                                  h(
+                                    'button',
+                                    {
+                                      key: sk.name,
+                                      type: 'button',
+                                      className: 'eb-skill-pill' + (sk.found ? '' : ' eb-skill-missing'),
+                                      title: sk.description || sk.name,
+                                      onClick: () => openInspector(bot.id, 'skill:' + sk.name),
+                                    },
+                                    h('span', {
+                                      className: 'eb-dot',
+                                      style: {
+                                        background: !sk.found
+                                          ? 'var(--dsw-alias-state-error-primary, #dc2626)'
+                                          : sk.source === 'bot-owned'
+                                            ? 'var(--dsw-alias-brand-primary, #4d6bfe)'
+                                            : 'var(--dsw-alias-state-success-primary, #10b981)',
+                                      },
+                                    }),
+                                    sk.name,
+                                  ),
+                                ),
+                              ),
+                        ),
+                        h(
+                          'div',
+                          null,
+                          h('div', { className: 'eb-section-label' }, 'Toolkits'),
+                          toolkits.length === 0
+                            ? h('span', { className: 'eb-tk-tools' }, 'None declared')
+                            : h(
+                                'div',
+                                { className: 'eb-chip-row' },
+                                toolkits.map((tk) =>
+                                  h(
+                                    'span',
+                                    {
+                                      key: tk.id,
+                                      className: 'eb-tk-tag',
+                                      title: (tk.tools || []).join(', ') || tk.description || tk.label,
+                                    },
+                                    h('span', { className: 'eb-tk-kind eb-kind-' + (tk.kind || 'tool') }, kindLabel(tk.kind)),
+                                    '· ' + tk.label,
+                                  ),
+                                ),
+                              ),
+                        ),
+                        h(
+                          'div',
+                          { className: 'eb-card-foot' },
+                          h('button', { type: 'button', className: 'eb-btn eb-btn-primary eb-btn-sm', onClick: () => handleChat(bot) }, 'Chat'),
+                          h('button', { type: 'button', className: 'eb-btn eb-btn-sm', onClick: () => openInspector(bot.id, 'overview') }, 'Inspect'),
+                          confirmDeleteId === bot.id
+                            ? h(
+                                'div',
+                                { style: { marginLeft: 'auto', display: 'flex', gap: 6 } },
+                                h('button', { type: 'button', className: 'eb-btn eb-btn-danger eb-btn-sm', onClick: () => handleDelete(bot.id) }, 'Confirm'),
+                                h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: () => setConfirmDeleteId(null) }, 'Cancel'),
+                              )
+                            : h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'eb-btn eb-btn-quiet eb-btn-sm',
+                                  style: { marginLeft: 'auto' },
+                                  onClick: () => setConfirmDeleteId(bot.id),
+                                },
+                                'Delete',
+                              ),
+                        ),
+                      )
+                    }),
+                  ),
+          ),
+          inspector
+            ? h(InspectorModal, {
+                bot: inspector.bot,
+                initialTab: inspector.initialTab,
+                onClose: () => setInspector(null),
+                onChat: handleChat,
+              })
+            : null,
+          showCreate
+            ? h(CreateBotModal, {
+                availableSkills,
+                onClose: () => setShowCreate(false),
+                onCreate: handleCreate,
+              })
+            : null,
+        )
+      }
+    }
+
+    const inject = ['slots', 'connection', 'uiWorkspace']
+
+    function apply(ctx) {
+      if (typeof ctx.effect === 'function') {
+        ctx.effect(() => ensureStyles(), 'ecom-bots: styles')
+      } else {
+        ensureStyles()
+      }
+
+      const BotsPage = createBotsPage(ctx)
+
+      ctx.effect(
+        () =>
+          ctx.slots.inject('main', () =>
+            ctx.slots.register(
+              {
+                name: 'main',
+                key: PANEL_ID,
+              },
+              BotsPage,
+            ),
+          ),
+        'ecom-bots: main page',
+      )
+
+      ctx.effect(
+        () =>
+          ctx.slots.inject('sidebar.panellist', () =>
+            ctx.slots.register(
+              {
+                name: 'sidebar.panellist',
+                id: PANEL_ID,
+                order: 5,
+                label: () => 'Bots',
+              },
+              BotsIcon,
+            ),
+          ),
+        'ecom-bots: sidebar entry',
+      )
+    }
+
+    exports.apply = apply
+    exports.inject = inject
+    return module.exports
+  },
+})

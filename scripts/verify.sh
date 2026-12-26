@@ -15,6 +15,9 @@ echo ""
 echo "=== 3. dump-config assertions ==="
 DUMP_OUT="$(bash ./scripts/dsh.sh --profile web --dump-config)"
 for needle in \
+  "llm-pi-ai-kimi-code" \
+  "llm-pi-ai-kimi" \
+  "llm-pi-ai-alibaba-studio" \
   "llm-pi-ai-alibaba-coding" \
   "llm-pi-ai-glm-coding" \
   "mcp-server-composio" \

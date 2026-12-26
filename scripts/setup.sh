@@ -63,8 +63,8 @@ fs.writeFileSync(profilePkgPath, JSON.stringify(pkg, null, 2) + '\n')
 EOF
 
 echo ""
-echo "=== 5. Link custom ecommerce harness bundle ==="
-pnpm exec dsh plugin --profile "$PROFILE" add ./packages/ecom-harness-bundle
+echo "=== 5. Link custom ecommerce harness bundles ==="
+pnpm exec dsh plugin --profile "$PROFILE" add ./packages/ecom-harness-bundle ./packages/ecom-bots
 
 echo ""
 echo "=== 6. Initialize .env ==="

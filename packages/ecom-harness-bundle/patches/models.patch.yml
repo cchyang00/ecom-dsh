@@ -1,4 +1,4 @@
-# Subscription model providers registered as standalone pi-ai provider rows.
+# Subscription and direct model providers registered as standalone pi-ai provider rows.
 # Using `@deepseek-ai/dsh-llm-pi-ai/provider` preserves any providers configured
 # later through Settings -> Models.
 #
@@ -6,6 +6,91 @@
 # or `$DSH_HOME/.env`. Never hardcode API keys here.
 
 - insert:
+    # Kimi Code Plan membership endpoint (OpenAI-compatible).
+    - id: llm-pi-ai-kimi-code
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: kimi-code
+        displayName: Kimi Code Plan
+        apiKeyEnv: KIMI_CODE_API_KEY
+        api: openai-completions
+        baseURL: https://api.kimi.com/coding/v1
+        models:
+          - id: kimi-k3.2-flash
+            name: Kimi K3.2 Flash (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1048576
+            maxTokens: 65536
+          - id: kimi-k3.1-pro
+            name: Kimi K3.1 Pro (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1048576
+            maxTokens: 65536
+          - id: kimi-for-coding
+            name: Kimi for Coding
+            input: [text, image]
+            contextWindow: 262144
+            maxTokens: 32768
+
+    # Moonshot AI / Kimi (Global endpoint).
+    # For Mainland China accounts, change baseURL to:
+    #   https://api.moonshot.cn/v1
+    # Note: some gateways expose Kimi K3.2 Flash under the short alias `k3.2-flash`.
+    - id: llm-pi-ai-kimi
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: moonshot-kimi
+        displayName: Kimi (Moonshot AI)
+        apiKeyEnv: MOONSHOT_API_KEY
+        api: openai-completions
+        baseURL: https://api.moonshot.ai/v1
+        models:
+          - id: kimi-k3.2-flash
+            name: Kimi K3.2 Flash (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1048576
+            maxTokens: 65536
+          - id: kimi-k3.1-pro
+            name: Kimi K3.1 Pro (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1048576
+            maxTokens: 65536
+          - id: kimi-k3.1-pro-highspeed
+            name: Kimi K3.1 Pro Highspeed (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1048576
+            maxTokens: 65536
+
+    # Alibaba Cloud Model Studio (International OpenAI-compatible endpoint).
+    # For Mainland China accounts, change baseURL to:
+    #   https://dashscope.aliyuncs.com/compatible-mode/v1
+    - id: llm-pi-ai-alibaba-studio
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: alibaba-model-studio
+        displayName: Alibaba Model Studio (Qwen4)
+        apiKeyEnv: DASHSCOPE_API_KEY
+        api: openai-completions
+        baseURL: https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+        compat:
+          thinkingFormat: qwen
+        models:
+          - id: qwen4-max
+            name: Qwen 4 Max (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1000000
+            maxTokens: 65536
+          - id: qwen3.8-max
+            name: Qwen 3.8 Max (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1000000
+            maxTokens: 65536
+          - id: qwen3.8-flash
+            name: Qwen 3.8 Flash (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1000000
+            maxTokens: 65536
+
     # Alibaba Cloud Model Studio Coding Plan (International endpoint).
     # For Mainland China accounts, change baseURL to:
     #   https://coding.dashscope.aliyuncs.com/v1
@@ -21,6 +106,16 @@
         compat:
           thinkingFormat: qwen
         models:
+          - id: qwen4-max
+            name: Qwen 4 Max (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1000000
+            maxTokens: 65536
+          - id: qwen3.8-max
+            name: Qwen 3.8 Max (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1000000
+            maxTokens: 65536
           - id: qwen3.7-plus
             name: Qwen 3.7 Plus (Vision)
             input: [text, image]
@@ -68,14 +163,19 @@
           thinkingFormat: zai
         models:
           - id: glm-5.4
-            name: GLM-5.4
-            input: [text]
-            contextWindow: 200000
+            name: GLM-5.4 (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1000000
             maxTokens: 65536
           - id: glm-5.3
-            name: GLM-5.3
-            input: [text]
-            contextWindow: 200000
+            name: GLM-5.3 (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1000000
+            maxTokens: 65536
+          - id: glm-5.3-flash
+            name: GLM-5.3 Flash (Vision, 1M)
+            input: [text, image]
+            contextWindow: 1000000
             maxTokens: 65536
           - id: glm-5.2
             name: GLM-5.2

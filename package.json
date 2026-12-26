@@ -9,12 +9,19 @@
     "agent-browser": "latest"
   },
   "scripts": {
-    "setup": "bash ./scripts/setup.sh",
-    "dsh": "bash ./scripts/dsh.sh",
-    "web": "bash ./scripts/dsh.sh web",
-    "web:no-open": "bash ./scripts/dsh.sh web --no-open",
-    "plugins": "bash ./scripts/plugins.sh",
-    "env:check": "bash ./scripts/env.sh check",
-    "verify": "bash ./scripts/verify.sh"
+    "setup": "node ./scripts/setup.mjs",
+    "app": "node ./scripts/app.mjs",
+    "install-app": "node ./scripts/install-shortcuts.mjs",
+    "update": "node ./scripts/update.mjs",
+    "dsh": "node ./scripts/dsh.mjs",
+    "web": "node ./scripts/dsh.mjs web",
+    "web:no-open": "node ./scripts/dsh.mjs web --no-open",
+    "plugins": "node ./scripts/plugins.mjs",
+    "env:check": "node ./scripts/env.mjs check",
+    "verify": "node ./scripts/verify.mjs",
+    "remote": "node ./scripts/remote.mjs",
+    "remote:cf": "node ./scripts/remote.mjs --mode cloudflare",
+    "remote:ts": "node ./scripts/remote.mjs --mode tailscale",
+    "remote:lan": "node ./scripts/remote.mjs --mode lan"
   }
 }
