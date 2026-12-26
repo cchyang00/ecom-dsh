@@ -1,0 +1,20 @@
+{
+  "name": "ecom-dsh",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Clean ecommerce and native-ads DeepSeek Harness workspace with Alibaba/GLM Coding Plan routes, Composio MCP, and browser-use tooling.",
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.3.0-rc.5",
+    "agent-browser": "latest"
+  },
+  "scripts": {
+    "setup": "bash ./scripts/setup.sh",
+    "dsh": "bash ./scripts/dsh.sh",
+    "web": "bash ./scripts/dsh.sh web",
+    "web:no-open": "bash ./scripts/dsh.sh web --no-open",
+    "plugins": "bash ./scripts/plugins.sh",
+    "env:check": "bash ./scripts/env.sh check",
+    "verify": "bash ./scripts/verify.sh"
+  }
+}

@@ -1,0 +1,12 @@
+# Native ecommerce tools and portable bundled skills.
+- insert:
+    - id: ecom-native-tools
+      name: ecom-dsh-bundle
+
+    - id: ecom-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: ecom-harness
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-bundle/package.json')), 'skills')

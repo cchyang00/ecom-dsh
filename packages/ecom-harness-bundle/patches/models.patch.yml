@@ -1,0 +1,99 @@
+# Subscription model providers registered as standalone pi-ai provider rows.
+# Using `@deepseek-ai/dsh-llm-pi-ai/provider` preserves any providers configured
+# later through Settings -> Models.
+#
+# Keys are resolved from `$DSH_HOME/.credentials.yaml`, launch env, project `.env`,
+# or `$DSH_HOME/.env`. Never hardcode API keys here.
+
+- insert:
+    # Alibaba Cloud Model Studio Coding Plan (International endpoint).
+    # For Mainland China accounts, change baseURL to:
+    #   https://coding.dashscope.aliyuncs.com/v1
+    # API key format: sk-sp-xxxxx (Coding Plan key, not pay-as-you-go sk-xxxxx).
+    - id: llm-pi-ai-alibaba-coding
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: alibaba-coding-plan
+        displayName: Alibaba Coding Plan
+        apiKeyEnv: ALIBABA_CODING_API_KEY
+        api: openai-completions
+        baseURL: https://coding-intl.dashscope.aliyuncs.com/v1
+        compat:
+          thinkingFormat: qwen
+        models:
+          - id: qwen3.7-plus
+            name: Qwen 3.7 Plus (Vision)
+            input: [text, image]
+            contextWindow: 1000000
+            maxTokens: 65536
+          - id: qwen3.6-plus
+            name: Qwen 3.6 Plus (Vision)
+            input: [text, image]
+            contextWindow: 1000000
+            maxTokens: 65536
+          - id: qwen3.5-plus
+            name: Qwen 3.5 Plus (Vision)
+            input: [text, image]
+            contextWindow: 1000000
+            maxTokens: 65536
+          - id: kimi-k2.5
+            name: Kimi K2.5 (Vision)
+            input: [text, image]
+            contextWindow: 262144
+            maxTokens: 32768
+          - id: glm-5
+            name: GLM-5 (Alibaba Plan)
+            input: [text]
+            contextWindow: 200000
+            maxTokens: 32768
+          - id: MiniMax-M2.5
+            name: MiniMax M2.5 (Alibaba Plan)
+            input: [text]
+            contextWindow: 200000
+            maxTokens: 32768
+
+    # Z.AI GLM Coding Plan (OpenAI-compatible endpoint).
+    # Alternatives:
+    #   Anthropic-compatible: https://api.z.ai/api/anthropic (set api: anthropic-messages)
+    #   BigModel Mainland CN: https://open.bigmodel.cn/api/coding/paas/v4
+    - id: llm-pi-ai-glm-coding
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: glm-coding-plan
+        displayName: GLM Coding Plan (Z.AI)
+        apiKeyEnv: GLM_CODING_API_KEY
+        api: openai-completions
+        baseURL: https://api.z.ai/api/coding/paas/v4
+        compat:
+          thinkingFormat: zai
+        models:
+          - id: glm-5.4
+            name: GLM-5.4
+            input: [text]
+            contextWindow: 200000
+            maxTokens: 65536
+          - id: glm-5.3
+            name: GLM-5.3
+            input: [text]
+            contextWindow: 200000
+            maxTokens: 65536
+          - id: glm-5.2
+            name: GLM-5.2
+            input: [text]
+            contextWindow: 200000
+            maxTokens: 65536
+          - id: glm-5.1
+            name: GLM-5.1
+            input: [text]
+            contextWindow: 200000
+            maxTokens: 65536
+          - id: glm-5-turbo
+            name: GLM-5 Turbo
+            input: [text]
+            contextWindow: 262144
+            maxTokens: 65536
+          - id: glm-5
+            name: GLM-5
+            input: [text]
+            contextWindow: 200000
+            maxTokens: 65536

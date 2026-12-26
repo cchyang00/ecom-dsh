@@ -1,0 +1,9 @@
+.env
+.env.local
+.env.*.local
+.credentials.yaml
+node_modules/
+.dsh-home/
+campaigns/
+*.log
+.DS_Store

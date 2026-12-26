@@ -1,0 +1,42 @@
+{
+  "dshVersion": "0.3.0-rc.5",
+  "groups": {
+    "market": {
+      "description": "In-app plugin market, skills manager, and MCP console",
+      "packages": [
+        { "name": "dshmarket", "repo": "dsh-market/dsh-market", "note": "Visual community plugin market in Settings" },
+        { "name": "dsh-tool-explorer", "repo": "6pofx/dsh-tool-explorer", "note": "Skills & MCP management console + cross-agent importer" }
+      ]
+    },
+    "vision": {
+      "description": "Image analysis, OCR, and ad creative generation/editing",
+      "packages": [
+        { "name": "dsh-vision-router", "repo": "ysr666/dsh-vision-router", "note": "Vision routing + pixel/OCR/crop tools" },
+        { "name": "@lr611/visionforge", "repo": "LR611415/visionforge", "note": "Vision understanding + image generation/editing (^0.3.0-rc.5)" },
+        { "name": "@dickpy/dsh-imagegen", "repo": "dickpy/dsh-imagegen", "note": "OpenAI-compatible image generation studio" },
+        { "name": "@liustack/modlens", "repo": "liustack/modlens", "note": "Structured JSON image/OCR/layout bridge" }
+      ]
+    },
+    "memory": {
+      "description": "Persistent cross-session brand voice, angles, and campaign memory",
+      "packages": [
+        { "name": "dsh-mnemon", "repo": "omdsh-dev/dsh-mnemon", "note": "Local-first persistent memory plugin" }
+      ]
+    },
+    "research": {
+      "description": "Ad libraries, SEO/SERP endpoints, scraping, and structured web search",
+      "packages": [
+        { "name": "treg-dsh", "repo": "superdesigndev/treg", "note": "2,600+ external endpoints incl. ad libraries & SEO (uses TREG_TOKEN)" },
+        { "name": "@liustack/modsearch", "repo": "liustack/modsearch", "note": "Structured web + X search bridge with citations" }
+      ]
+    },
+    "teams": {
+      "description": "Context insight and multi-agent ecommerce/creative subagent teams",
+      "packages": [
+        { "name": "dsh-context", "repo": "bowenliang123/dsh-context", "note": "DeepSeek-recommended context & multi-agent insight plugin" },
+        { "name": "@nanmicoder/dsh-agent-teams", "repo": "NanmiCoder/dsh-agent-teams", "note": "Multi-agent teams workbench" },
+        { "name": "@michengai/dsh-agency-agents", "repo": "MichengAI/dsh-agency-agents", "note": "Summonable domain-expert subagent roster" }
+      ]
+    }
+  }
+}

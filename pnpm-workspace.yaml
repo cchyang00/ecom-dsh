@@ -1,0 +1,6 @@
+allowBuilds:
+  '@deepseek-ai/dsh-subprocess-local': true
+  agent-browser: true
+  koffi: true
+  node-pty: true
+  protobufjs: true
