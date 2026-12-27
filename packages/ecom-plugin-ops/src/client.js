@@ -314,26 +314,6 @@ window.__ModuleLoader__.load({
       [data-sidebar-scrollport] button[aria-label='Add workspace']:hover {
         opacity: 1;
       }
-      /* Single-row bottom footer combining Manage and More cleanly side by side. */
-      [class*='_footArea']:has([data-slot='sidebar.footer.action']) {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        gap: 4px !important;
-        padding: 6px 8px 8px !important;
-      }
-      [class*='_footArea']:has([data-slot='sidebar.footer.action']) > [class*='_footerActions'],
-      [class*='_footArea']:has([data-slot='sidebar.footer.action']) > [class*='_settingsArea'] {
-        flex: 0 0 auto !important;
-        width: auto !important;
-        min-width: 0 !important;
-      }
-      [class*='_collapsed'] [class*='_footArea']:has([data-slot='sidebar.footer.action']) {
-        flex-direction: column !important;
-        justify-content: center !important;
-        padding: 6px 4px 8px !important;
-      }
       /* Clean chat UI: hide developer chrome and elevate the composer bar. */
       [class*='wSkVaW_tabs'],
       [class*='_viewTabs'],
@@ -352,76 +332,6 @@ window.__ModuleLoader__.load({
         background: var(--dsw-alias-bg-base, #ffffff) !important;
         box-shadow: 0 8px 28px rgba(17, 24, 39, 0.06), 0 1px 3px rgba(17, 24, 39, 0.04) !important;
         transition: box-shadow 0.18s ease, border-color 0.18s ease !important;
-      }
-      .eo-more-wrap {
-        position: relative;
-        width: auto;
-      }
-      .eo-more-btn {
-        width: auto;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 9px;
-        border-radius: 9px;
-        border: none;
-        background: transparent;
-        color: var(--dsw-alias-label-secondary, #6b7280);
-        font-size: 12.5px;
-        font-weight: 550;
-        font-family: inherit;
-        cursor: pointer;
-        box-sizing: border-box;
-        white-space: nowrap;
-      }
-      .eo-more-btn:hover {
-        background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
-        color: var(--dsw-alias-label-primary, #111827);
-      }
-      .eo-more-btn-rail {
-        width: 34px;
-        height: 34px;
-        justify-content: center;
-        padding: 0;
-      }
-      .eo-more-menu {
-        position: fixed;
-        z-index: 12000;
-        min-width: 220px;
-        padding: 6px;
-        border-radius: 14px;
-        border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
-        background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-base, #ffffff));
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.2);
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-      .eo-more-item {
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 1px;
-        padding: 8px 10px;
-        border-radius: 9px;
-        border: none;
-        background: transparent;
-        color: var(--dsw-alias-label-primary, #111827);
-        text-align: left;
-        font-family: inherit;
-        cursor: pointer;
-      }
-      .eo-more-item:hover {
-        background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.09));
-      }
-      .eo-more-item-title {
-        font-size: 13px;
-        font-weight: 600;
-      }
-      .eo-more-item-desc {
-        font-size: 11px;
-        color: var(--dsw-alias-label-tertiary, #9ca3af);
       }
       .eo-tool-card {
         display: flex;
@@ -1502,27 +1412,6 @@ window.__ModuleLoader__.load({
       'cua_run_code', 'computer_use_status',
     ]
 
-    function GridIcon(props) {
-      const sz = (props && props.size) || 15
-      return h(
-        'svg',
-        {
-          width: sz,
-          height: sz,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 1.9,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-        },
-        h('rect', { x: 3, y: 3, width: 7, height: 7, rx: 1.5 }),
-        h('rect', { x: 14, y: 3, width: 7, height: 7, rx: 1.5 }),
-        h('rect', { x: 3, y: 14, width: 7, height: 7, rx: 1.5 }),
-        h('rect', { x: 14, y: 14, width: 7, height: 7, rx: 1.5 }),
-      )
-    }
-
     function friendlyBaseName(p) {
       const raw = String(p || '').replace(/\\/g, '/').trim()
       if (!raw) return 'file'
@@ -1620,138 +1509,17 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function createSidebarBottomManage(ctx) {
-      return function SidebarBottomManage({ wide }) {
-        const [open, setOpen] = React.useState(false)
-        const [pendingApprovals, setPendingApprovals] = React.useState(0)
-        const [pos, setPos] = React.useState({ left: 12, bottom: 56 })
-        const btnRef = React.useRef(null)
-        const menuRef = React.useRef(null)
-
-        React.useEffect(() => {
-          const onPending = (ev) => {
-            const count = ev && ev.detail ? Number(ev.detail.count) || 0 : 0
-            setPendingApprovals(count)
-          }
-          if (typeof window !== 'undefined') {
-            window.addEventListener('ecom-ops-pending', onPending)
-            return () => window.removeEventListener('ecom-ops-pending', onPending)
-          }
-          return undefined
+    function createStoresSettings(ctx) {
+      return function StoresSettings() {
+        const [ws, setWs] = React.useState(null)
+        const refresh = React.useCallback(async () => {
+          const res = await ctx.connection.rpc.call('/ecom-ops', 'workspace.list', {})
+          if (res && res.ok) setWs(res.value)
         }, [])
-
         React.useEffect(() => {
-          if (!open) return undefined
-          const onDocClick = (e) => {
-            if (btnRef.current && btnRef.current.contains(e.target)) return
-            if (menuRef.current && menuRef.current.contains(e.target)) return
-            setOpen(false)
-          }
-          const onKey = (e) => {
-            if (e.key === 'Escape') setOpen(false)
-          }
-          window.addEventListener('pointerdown', onDocClick)
-          window.addEventListener('keydown', onKey)
-          return () => {
-            window.removeEventListener('pointerdown', onDocClick)
-            window.removeEventListener('keydown', onKey)
-          }
-        }, [open])
-
-        const toggle = () => {
-          if (!open && btnRef.current) {
-            const r = btnRef.current.getBoundingClientRect()
-            setPos({
-              left: Math.max(8, Math.round(r.left)),
-              bottom: Math.max(12, Math.round(window.innerHeight - r.top + 6)),
-            })
-          }
-          setOpen(!open)
-        }
-
-        const goPanel = (panelId) => {
-          setOpen(false)
-          const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
-          if (layout && typeof layout.selectPanel === 'function') {
-            layout.selectPanel(panelId)
-          }
-        }
-
-        const items = [
-          {
-            label: 'Setup, Install & Updates',
-            desc: 'Models, Composio, Browser, 1-line install & updates',
-            onClick: () => goPanel(PANEL_ONBOARDING),
-          },
-          {
-            label: 'Store Workspaces (SSOT)',
-            desc: 'Switch stores, products & edit SSOT.md',
-            onClick: () => goPanel('ecom-stores'),
-          },
-          {
-            label: 'Creative Studio',
-            desc: 'Media review gallery & studio pipeline',
-            onClick: () => goPanel('ecom-creative-studio'),
-          },
-          {
-            label: pendingApprovals > 0 ? 'Approvals & Undo (' + pendingApprovals + ')' : 'Approvals & Undo',
-            desc: 'Spend caps, approvals & 1-click rewind',
-            onClick: () => goPanel(PANEL_SAFETY),
-          },
-          {
-            label: 'Plugins',
-            desc: 'Composio, Persistent Browser & connected tools',
-            onClick: () => goPanel('plugins'),
-          },
-        ]
-
-        return h(
-          'div',
-          { className: 'eo-more-wrap' },
-          h(
-            'button',
-            {
-              ref: btnRef,
-              type: 'button',
-              title: 'Setup, Store Workspaces, Creative Studio, Approvals, and Plugins',
-              className: 'eo-more-btn' + (wide ? '' : ' eo-more-btn-rail'),
-              onClick: toggle,
-            },
-            h(GridIcon, { size: 15 }),
-            wide ? h('span', null, 'Manage') : null,
-            pendingApprovals > 0
-              ? h('span', {
-                  style: {
-                    width: 7,
-                    height: 7,
-                    borderRadius: 999,
-                    background: '#dc2626',
-                    display: 'inline-block',
-                    marginLeft: wide ? 2 : 0,
-                  },
-                  title: pendingApprovals + ' pending approval(s)',
-                })
-              : null,
-          ),
-          open
-            ? h(
-                'div',
-                {
-                  ref: menuRef,
-                  className: 'eo-more-menu',
-                  style: { left: pos.left + 'px', bottom: pos.bottom + 'px' },
-                },
-                items.map((it) =>
-                  h(
-                    'button',
-                    { key: it.label, type: 'button', className: 'eo-more-item', onClick: it.onClick },
-                    h('span', { className: 'eo-more-item-title' }, it.label),
-                    h('span', { className: 'eo-more-item-desc' }, it.desc),
-                  ),
-                ),
-              )
-            : null,
-        )
+          void refresh()
+        }, [refresh])
+        return h(StoreSwitcherModal, { ctx, ws, inline: true, onClose: () => {}, onRefresh: refresh })
       }
     }
 
@@ -1771,24 +1539,12 @@ window.__ModuleLoader__.load({
         ensureStyles()
       }
 
-      const SidebarBottomManage = createSidebarBottomManage(ctx)
       const RoutinesPage = createRoutinesPage(ctx)
       const SafetyPage = createSafetyPage(ctx)
       const OnboardingPage = createOnboardingPage(ctx)
+      const StoresSettings = createStoresSettings(ctx)
       const SafetySettings = createSafetyContent(ctx)
       const RemoteSettings = createOnboardingContent(ctx)
-
-      try {
-        ctx.effect(
-          () =>
-            ctx.slots.inject('sidebar.footer.action', () =>
-              ctx.slots.register({ name: 'sidebar.footer.action', id: 'ecom-sidebar-manage', order: 10 }, SidebarBottomManage),
-            ),
-          'ecom-ops: bottom-left manage menu',
-        )
-      } catch {
-        // non-fatal
-      }
 
       try {
         ctx.effect(
@@ -1868,6 +1624,16 @@ window.__ModuleLoader__.load({
       )
 
       try {
+        ctx.effect(
+          () =>
+            ctx.slots.inject('settings.section', () =>
+              ctx.slots.register(
+                { name: 'settings.section', id: 'ecom-stores-settings', label: 'Store Workspaces', order: 37 },
+                StoresSettings,
+              ),
+            ),
+          'ecom-ops: stores settings',
+        )
         ctx.effect(
           () =>
             ctx.slots.inject('settings.section', () =>

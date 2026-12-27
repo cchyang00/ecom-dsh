@@ -419,7 +419,7 @@ window.__ModuleLoader__.load({
     }
 
     function createCreativeSection(ctx) {
-      return function CreativeSection() {
+      return function CreativeSection(props) {
         const [status, setStatus] = React.useState(null)
         const [msg, setMsg] = React.useState('')
         const [skillText, setSkillText] = React.useState('')
@@ -498,6 +498,9 @@ window.__ModuleLoader__.load({
           const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
           if (layout && typeof layout.selectPanel === 'function') {
             layout.selectPanel(PANEL_STUDIO)
+          }
+          if (props && typeof props.close === 'function') {
+            props.close()
           }
         }
 
