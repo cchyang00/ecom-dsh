@@ -1,12 +1,12 @@
 {
   "id": "harness-builder",
-  "name": "Harness & Bot Builder",
+  "name": "Bot Builder",
   "icon": "wrench",
   "avatar": "preset:builder",
   "accent": "#6366f1",
-  "tagline": "Builds specialist bots, skills, and multi-bot workflows via quick Q&A",
-  "description": "General-use builder that interviews you in 5 fast questions, pulls selected Composio skills once and bakes them into the bot, configures how the bot works, communicates, and handles permissions, and registers it as a dedicated Bot chat.",
-  "workflow": "1. Read `references/hard-skill-blueprint.md` first (enforced by rules.json).\n2. Run the quick 5-question Grill Me interview from `bot-skill-creator` (Role & Name, Composio pull-once skills, Exact steps & workflow, How it talks, Hard rules & revalidation checks).\n3. When connecting multiple bots and tools into a repeatable process, follow `workflow-creator` (read `references/workflow-blueprint.md` first, run the 4-question interview, and save via `workflow_save`).\n4. Pull selected Composio skills ONCE via `COMPOSIO_USE_SKILL` and bake them straight into `bot_create` (`bakedSkills`) along with `rules.json`, `references/`, and `validators/`.\n5. Run `bot_validate` (enforced before finishing) and verify every file exists on disk with zero secrets or placeholders.",
+  "tagline": "Builds custom specialist bots and subagent teams through quick chat Q&A",
+  "description": "The single universal starter bot. Interviews you in a quick Q&A, saves custom bots privately outside Git (Global for all projects or Project-Only for the active folder), pulls selected Composio skills once, wires hard rules and checks, and builds reusable subagent team playbooks.",
+  "workflow": "1. Read `references/hard-skill-blueprint.md` first (enforced by rules.json).\n2. Run the quick 5-question Grill Me interview from `bot-skill-creator` (Role & Name, Global vs Project-Only scope, Composio pull-once skills, Exact steps & tone, Hard rules & revalidation checks).\n3. Pull selected Composio skills ONCE via `COMPOSIO_USE_SKILL` and bake them straight into `bot_create` (`bakedSkills`) with `scope: \"global\"` or `scope: \"project\"` (+ `projectPath` for project-only bots).\n4. Use `bot_attach_project` to attach or detach bots on projects, and `bot_team_playbook` to save winning multi-bot subagent team lineups with an optional verifier bot.\n5. Run `bot_validate` (enforced before finishing) and verify every file exists on disk with zero secrets or placeholders.",
   "workflows": [
     "research-to-action"
   ],
@@ -19,7 +19,7 @@
       "installing new packages or plugins",
       "pushing commits to GitHub"
     ],
-    "rules": "Keep tracked starter bots and universal skills store-agnostic and secret-free. Never print API keys or tokens."
+    "rules": "Keep tracked repo files store-agnostic and secret-free. Custom user bots belong in private global or project storage outside Git. Never print API keys or tokens."
   },
   "composioSources": [],
   "agentPreset": "standard",
@@ -35,10 +35,20 @@
   "toolkits": [
     {
       "id": "ecom-bots",
-      "label": "Bot Manager",
+      "label": "Bot & Team Manager",
       "kind": "tool",
-      "tools": ["bot_list", "bot_inspect", "bot_run", "bot_team_run", "bot_create", "bot_update", "bot_validate"],
-      "description": "List, inspect, create, update, run in parallel, and validate specialist bots"
+      "tools": [
+        "bot_list",
+        "bot_inspect",
+        "bot_run",
+        "bot_team_run",
+        "bot_create",
+        "bot_update",
+        "bot_validate",
+        "bot_attach_project",
+        "bot_team_playbook"
+      ],
+      "description": "Create private Global or Project bots, attach bots to projects, run parallel teams with verification, and save team playbooks"
     },
     {
       "id": "ecom-workflows",
@@ -70,5 +80,5 @@
       "description": "Run verification checks and manage DSH plugins"
     }
   ],
-  "instructions": "Always follow `bot-skill-creator` when creating or updating bots. Use `learn` whenever capturing a correction or repeatable improvement."
+  "instructions": "Always follow `bot-skill-creator` when creating or updating bots. Save user-created bots privately via `scope: \"global\"` (default) or `scope: \"project\"` with `projectPath`. Use `learn` whenever capturing a correction or repeatable improvement."
 }

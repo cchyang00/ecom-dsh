@@ -18,10 +18,15 @@ import {
   createBot,
   deleteBot,
   getBot,
+  listAllProjectAttachments,
   listAvailableSkills,
   listBots,
+  listBotsForProject,
   listPresetAvatars,
+  listTeamPlaybooks,
   readBotSkill,
+  saveTeamPlaybook,
+  setProjectBotAttachment,
   updateBot,
 } from './store.js'
 
@@ -170,7 +175,8 @@ export async function syncBotPresets(agentPresets, rootDir, { includePluginManag
     const registered = []
     for (let i = 0; i < fullBots.length; i += 1) {
       const bot = fullBots[i]
-      const botSkillsDir = path.resolve(root, bot.botDir, 'skills')
+      const botBaseDir = bot.storageDir ? path.resolve(bot.storageDir) : path.resolve(root, bot.botDir)
+      const botSkillsDir = path.join(botBaseDir, 'skills')
       const skillDirs = fs.existsSync(botSkillsDir) ? [botSkillsDir] : []
       const presetId = bot.presetId || `bot-${bot.id}`
       const compiledWorkflows = await loadCompiledWorkflowsForBot(root, bot)
@@ -209,9 +215,42 @@ export async function handleBotsRpc(endpoint, payload, rootOverride, { ctx = nul
         ok: true,
         value: {
           bots: listBots(root),
+          projects: listAllProjectAttachments(),
+          playbooks: listTeamPlaybooks({ projectPath: body.projectPath || '' }).playbooks,
           availableSkills: listAvailableSkills(root),
           presetAvatars: listPresetAvatars(),
         },
+      }
+    }
+    if (endpoint === 'project.list') {
+      return {
+        ok: true,
+        value: {
+          projects: listAllProjectAttachments(),
+          bots: body.projectPath ? listBotsForProject({ workspaceRoot: root, projectPath: body.projectPath }) : listBots(root),
+        },
+      }
+    }
+    if (endpoint === 'project.attach') {
+      return {
+        ok: true,
+        value: setProjectBotAttachment({
+          projectPath: body.projectPath,
+          botId: body.botId,
+          attached: body.attached !== false,
+        }),
+      }
+    }
+    if (endpoint === 'playbook.list') {
+      return {
+        ok: true,
+        value: listTeamPlaybooks({ projectPath: body.projectPath || '' }),
+      }
+    }
+    if (endpoint === 'playbook.save') {
+      return {
+        ok: true,
+        value: saveTeamPlaybook(body),
       }
     }
     if (endpoint === 'readiness') {
@@ -326,7 +365,7 @@ const PERMISSIONS_SCHEMA = {
     'Permission rules ({ mode: read-only|workspace-write|full-with-confirm, requireConfirmFor: string[], rules: string }).',
 }
 
-async function startBotActivation({ root, botId, task, name, provider, model, parent, signal, subagents }) {
+async function startBotActivation({ root, botId, task, outputPath, sharedSsot, name, provider, model, parent, signal, subagents }) {
   const bot = getBot(root, botId, { includeSkillBodies: true })
   if (!subagents) {
     throw new Error('subagents service is unavailable in this runtime')
@@ -335,8 +374,20 @@ async function startBotActivation({ root, botId, task, name, provider, model, pa
     throw new Error('bot activation requires a calling agent context (exec.agent was undefined)')
   }
 
+  const extra = []
+  if (sharedSsot) {
+    extra.push('## Shared Project Ground Truth (SSOT.md)', sharedSsot)
+  }
+  if (outputPath) {
+    extra.push(
+      '## Disjoint File Lane (Do Not Collide)',
+      `Write your deliverable strictly to \`${outputPath}\` and do not modify other teammates' files.`,
+    )
+  }
+  const fullTask = extra.length > 0 ? `${String(task).trim()}\n\n${extra.join('\n')}` : task
+
   const compiledWorkflows = await loadCompiledWorkflowsForBot(root, bot)
-  const prompt = buildBotSubagentPrompt(bot, task, { compiledWorkflows })
+  const prompt = buildBotSubagentPrompt(bot, fullTask, { compiledWorkflows })
   const overrideProvider = provider || bot.defaultModel?.provider
   const overrideModel = model || bot.defaultModel?.model
   const agentOptions =
@@ -368,9 +419,32 @@ async function startBotActivation({ root, botId, task, name, provider, model, pa
     botId: bot.id,
     botName: bot.name,
     avatar: bot.avatar || '',
+    outputPath: outputPath ? String(outputPath).trim() : '',
     taskSummary: String(task).slice(0, 120),
     skillsLoaded: bot.skills.filter((s) => s.found).map((s) => s.name),
   }
+}
+
+function readSharedSsotSnippet(projectPath, fallbackCwd) {
+  const base = projectPath || fallbackCwd || ''
+  if (!base) return ''
+  const candidate = path.resolve(String(base), 'SSOT.md')
+  try {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return fs.readFileSync(candidate, 'utf8').trim().slice(0, 1400)
+    }
+  } catch {
+    return ''
+  }
+  return ''
+}
+
+function normalizeLanePath(raw) {
+  return String(raw || '')
+    .trim()
+    .replaceAll('\\', '/')
+    .replace(/^\.\//, '')
+    .toLowerCase()
 }
 
 function registerBotTools(tCtx, rootCtx) {
@@ -640,8 +714,11 @@ function registerBotTools(tCtx, rootCtx) {
     defineTool({
       name: 'bot_team_run',
       description:
-        'Call multiple specialist bots to work simultaneously in parallel on separate parts of a task. Each bot runs independently with its skills and reports back automatically when finished.',
+        'Call multiple specialist bots to work simultaneously in parallel on separate parts of a task. Automatically shares project SSOT.md, enforces disjoint outputPath lanes, and supports an optional Stage 2 verifier bot (reviewBy).',
       parameters: {
+        goal: { type: 'string', description: 'Optional plain-English overall team goal.' },
+        projectPath: { type: 'string', description: 'Optional project folder path containing SSOT.md.' },
+        reviewBy: { type: 'string', description: 'Optional verifier bot slug id for Stage 2 independent QA review.' },
         assignments: {
           type: 'array',
           required: true,
@@ -651,6 +728,7 @@ function registerBotTools(tCtx, rootCtx) {
             properties: {
               botId: { type: 'string', required: true, description: 'Bot slug id to summon.' },
               task: { type: 'string', required: true, description: 'Clear task prompt for this bot.' },
+              outputPath: { type: 'string', description: 'Optional disjoint output file path owned by this bot.' },
               name: { type: 'string', description: 'Optional child agent name.' },
               provider: { type: 'string', description: 'Optional model provider override.' },
               model: { type: 'string', description: 'Optional model id override.' },
@@ -673,10 +751,13 @@ function registerBotTools(tCtx, rootCtx) {
           const summary = (value.teammates || [])
             .map((t) => `${t.botName}: ${t.taskSummary || 'working on assigned part'}`)
             .join('; ')
+          const verLine = value.verifier
+            ? ` Next Stage 2 verifier: ${value.verifier.botName}.`
+            : ''
           return [
             {
               type: 'text',
-              text: `Started ${value.count} teammate bot${value.count === 1 ? '' : 's'} working in parallel (${summary}).`,
+              text: `Started ${value.count} teammate bot${value.count === 1 ? '' : 's'} working in parallel (${summary}).${verLine}`,
             },
           ]
         },
@@ -686,7 +767,28 @@ function registerBotTools(tCtx, rootCtx) {
         if (list.length < 1 || list.length > 8) {
           throw new Error('Provide between 1 and 8 bot assignments for parallel teamwork.')
         }
+        // Disjoint Ownership Guard: prevent two teammates from writing the same outputPath.
+        const usedPaths = new Set()
+        for (const a of list) {
+          if (a && a.outputPath) {
+            const norm = normalizeLanePath(a.outputPath)
+            if (usedPaths.has(norm)) {
+              throw new Error(`Duplicate outputPath lane detected: "${a.outputPath}". Assign each teammate a separate file.`)
+            }
+            usedPaths.add(norm)
+          }
+        }
         const root = findBotsRoot(exec?.cwd)
+        let verifier = null
+        if (args.reviewBy) {
+          const vb = getBot(root, args.reviewBy, { includeSkillBodies: false })
+          verifier = {
+            botId: vb.id,
+            botName: vb.name,
+            instruction: `After all ${list.length} teammates finish, call bot_run with botId "${vb.id}" to independently audit every output against SSOT.md and hard rules before reporting done.`,
+          }
+        }
+        const sharedSsot = readSharedSsotSnippet(args.projectPath, exec?.cwd)
         const subagents = rootCtx.get?.('subagents') ?? tCtx.get?.('subagents')
         const teammates = await Promise.all(
           list.map((a) =>
@@ -694,6 +796,8 @@ function registerBotTools(tCtx, rootCtx) {
               root,
               botId: a.botId,
               task: a.task,
+              outputPath: a.outputPath || '',
+              sharedSsot,
               name: a.name,
               provider: a.provider,
               model: a.model,
@@ -705,9 +809,76 @@ function registerBotTools(tCtx, rootCtx) {
         )
         return {
           kind: 'team-activation',
+          goal: String(args.goal || '').trim(),
+          sharedSsotIncluded: Boolean(sharedSsot),
           count: teammates.length,
           teammates,
+          verifier,
         }
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'bot_attach_project',
+      description: 'Attach or detach a bot on a specific project/workspace folder so each project only shows its own team.',
+      parameters: {
+        botId: { type: 'string', required: true },
+        projectPath: { type: 'string', required: true },
+        attached: { type: 'boolean', description: 'true to attach (default), false to detach.' },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, v) => [
+          {
+            type: 'text',
+            text: `${v.attached ? 'Attached' : 'Detached'} bot "${v.botId}" on project ${path.basename(v.projectPath)}.`,
+          },
+        ],
+      },
+      async execute(args) {
+        return setProjectBotAttachment({
+          projectPath: args.projectPath,
+          botId: args.botId,
+          attached: args.attached !== false,
+        })
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'bot_team_playbook',
+      description: 'List or save reusable multi-bot team playbooks (assignments + optional Stage 2 verifier bot).',
+      parameters: {
+        action: { type: 'string', description: '"list" or "save" (default: "list").' },
+        projectPath: { type: 'string', description: 'Optional project folder path (omit for global playbook).' },
+        id: { type: 'string' },
+        name: { type: 'string' },
+        description: { type: 'string' },
+        reviewBy: { type: 'string' },
+        assignments: {
+          type: 'array',
+          items: { type: 'object', additionalProperties: true },
+        },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, v) => [
+          {
+            type: 'text',
+            text: v.playbook
+              ? `Saved team playbook "${v.playbook.name}" (${v.playbook.assignments.length} bots).`
+              : `${(v.playbooks || []).length} team playbook(s) available.`,
+          },
+        ],
+      },
+      async execute(args) {
+        if (String(args.action || 'list').toLowerCase() === 'save') {
+          return saveTeamPlaybook(args)
+        }
+        return listTeamPlaybooks({ projectPath: args.projectPath || '' })
       },
     }),
   )
@@ -740,6 +911,9 @@ function registerBotTools(tCtx, rootCtx) {
           description: 'List of toolkit objects ({ id, label, kind: tool|mcp|cli, tools, mcpServer?, description? }).',
         },
         agentPreset: { type: 'string', description: 'Base preset for subagent runs (default: standard).' },
+        scope: { type: 'string', description: 'Storage scope: "global" (private ~/.dsh/ecom-bots/, default) or "project" (lives inside projectPath/.ecom-bots/).' },
+        projectPath: { type: 'string', description: 'Required when scope is "project". Auto-attaches the new bot to that project.' },
+        attachProjectPath: { type: 'string', description: 'Optional project path to also attach a global bot to.' },
         starterSkillName: { type: 'string', description: 'Optional slug for a new bot-owned SKILL.md.' },
         starterSkillDescription: { type: 'string', description: '1-line description for the starter SKILL.md.' },
         starterSkillBody: { type: 'string', description: 'Markdown body for the starter SKILL.md.' },
@@ -783,6 +957,9 @@ function registerBotTools(tCtx, rootCtx) {
           bakedSkills: args.bakedSkills,
           toolkits: args.toolkits,
           agentPreset: args.agentPreset,
+          scope: args.scope,
+          projectPath: args.projectPath,
+          attachProjectPath: args.attachProjectPath,
           starterSkill,
         })
         if (livePresetSync) {

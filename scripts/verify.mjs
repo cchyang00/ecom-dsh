@@ -171,14 +171,12 @@ console.log('\n=== 6. Bot Hub & RPC smoke test ===')
 const botsStore = await import(pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-bots', 'src', 'store.js')).href)
 const starterBots = botsStore.listBots(ROOT_DIR)
 const builder = starterBots.find((b) => b.id === 'harness-builder')
-const scout = starterBots.find((b) => b.id === 'research-scout')
-assert.ok(builder, 'expected harness-builder starter bot under bots/')
-assert.ok(scout, 'expected research-scout starter bot under bots/')
+assert.ok(builder, 'expected Bot Builder (harness-builder) under bots/')
+assert.equal(builder.name, 'Bot Builder', 'expected starter bot renamed to Bot Builder')
 assert.ok(builder.skills.some((s) => s.name === 'bot-skill-creator' && s.found), 'expected bot-skill-creator skill resolved')
 assert.ok(builder.skills.some((s) => s.name === 'workflow-creator' && s.found && s.hardEnforced), 'expected workflow-creator skill resolved and hard-enforced')
 assert.ok(builder.skills.some((s) => s.name === 'subagent-teamwork' && s.found && s.hardEnforced), 'expected subagent-teamwork skill resolved and hard-enforced')
-assert.ok(builder.skills.some((s) => s.name === 'bot-self-improve' && s.found), 'expected bot-self-improve on harness-builder')
-assert.ok(scout.skills.some((s) => s.name === 'bot-self-improve' && s.found), 'expected bot-self-improve on research-scout')
+assert.ok(builder.skills.some((s) => s.name === 'bot-self-improve' && s.found), 'expected bot-self-improve on Bot Builder')
 assert.ok(builder.skills.some((s) => s.name === 'learn' && s.found), 'expected learn skill resolved')
 assert.ok(builder.skills.some((s) => s.name === 'dsh-plugin-author' && s.found), 'expected dsh-plugin-author skill resolved')
 assert.ok(builder.toolkits.length >= 2, 'expected harness-builder toolkits')
@@ -260,7 +258,7 @@ const mockCtx = {
 }
 
 botsMod.apply(mockCtx)
-for (const toolName of ['bot_list', 'bot_inspect', 'bot_run', 'bot_team_run', 'bot_create', 'bot_update', 'bot_validate', 'bot_set_avatar']) {
+for (const toolName of ['bot_list', 'bot_inspect', 'bot_run', 'bot_team_run', 'bot_create', 'bot_update', 'bot_validate', 'bot_set_avatar', 'bot_attach_project', 'bot_team_playbook']) {
   assert.ok(botTools.has(toolName), `expected tool ${toolName} to register`)
 }
 assert.ok(promptSection && promptSection.name === 'ecom-bots', 'expected systemPrompt section')
@@ -280,7 +278,7 @@ const mockAgentPresets = {
 const syncedIds = await botsMod.syncBotPresets(mockAgentPresets, ROOT_DIR)
 assert.ok(syncedIds.includes('bot-harness-builder'), 'expected bot-harness-builder preset synced')
 const builderPreset = registeredPresets.find((p) => p.id === 'bot-harness-builder')
-assert.ok(builderPreset && builderPreset.name === 'Harness & Bot Builder')
+assert.ok(builderPreset && builderPreset.name === 'Bot Builder')
 const builderCompaction = builderPreset.plugins
   .find((p) => p.id === 'compaction')
   .config.find((p) => p.id === 'compaction-basic')
@@ -290,6 +288,12 @@ assert.ok(disposedPresets >= 1, 'expected previous preset disposed on resync')
 await botsMod.disposeAllBotPresets()
 
 const botTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-bots-test-'))
+const botUserTmp = path.join(botTmp, 'user-bots')
+const botLinksTmp = path.join(botUserTmp, 'projects.json')
+const prevUserBotsEnv = process.env.ECOM_USER_BOTS_DIR
+const prevLinksEnv = process.env.ECOM_PROJECT_BOTS_FILE
+process.env.ECOM_USER_BOTS_DIR = botUserTmp
+process.env.ECOM_PROJECT_BOTS_FILE = botLinksTmp
 const prevCwd = process.cwd()
 try {
   process.chdir(botTmp)
@@ -417,10 +421,14 @@ try {
   assert.ok(switchedAvatar.avatarDataUrl.startsWith('data:image/png;base64,'))
 
   console.log(
-    '  OK: harness-builder resolved, 7 bot tools + preset portrait picker + systemPrompt + /ecom-bots RPC passed',
+    '  OK: Bot Builder resolved, 10 bot tools + preset portrait picker + systemPrompt + /ecom-bots RPC passed',
   )
 } finally {
   process.chdir(prevCwd)
+  if (prevUserBotsEnv === undefined) delete process.env.ECOM_USER_BOTS_DIR
+  else process.env.ECOM_USER_BOTS_DIR = prevUserBotsEnv
+  if (prevLinksEnv === undefined) delete process.env.ECOM_PROJECT_BOTS_FILE
+  else process.env.ECOM_PROJECT_BOTS_FILE = prevLinksEnv
   await fsp.rm(botTmp, { recursive: true, force: true })
 }
 
@@ -1354,23 +1362,12 @@ try {
     assert.equal(mastered.height, 1920)
   }
 
-  // Verify all 5 starter bots pass validation cleanly
-  const expectedBots = [
-    'harness-builder',
-    'research-scout',
-    'creative-director',
-    'media-buyer-auditor',
-    'store-support-ops',
-  ]
-  for (const bid of expectedBots) {
-    const bv = guardMod.runBotValidation(ROOT_DIR, { botId: bid })
-    assert.equal(
-      bv.ok,
-      true,
-      `expected starter bot ${bid} to validate, got: ${JSON.stringify(bv.checks.filter((c) => !c.ok))}`,
-    )
-  }
-  console.log(`  OK: Creative Studio Gallery, HTTP Range 206, API provider, FFmpeg 9:16 (${ffInfo.available ? 'verified' : 'skipped'}), and 5/5 starter bots passed`)
+  // Verify the single lean built-in bot (Bot Builder) passes validation cleanly
+  const repoBotDirs = fs.readdirSync(path.join(ROOT_DIR, 'bots'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
+  assert.deepEqual(repoBotDirs, ['harness-builder'], 'main branch must ship only Bot Builder in bots/')
+  const bv = guardMod.runBotValidation(ROOT_DIR, { botId: 'harness-builder' })
+  assert.equal(bv.ok, true, `expected Bot Builder to validate, got: ${JSON.stringify(bv.checks.filter((c) => !c.ok))}`)
+  console.log(`  OK: Creative Studio Gallery, HTTP Range 206, API provider, FFmpeg 9:16 (${ffInfo.available ? 'verified' : 'skipped'}), and Bot Builder passed`)
 
   console.log('\n=== 20. Hands-free Routine Execution tests ===')
   const opsIndex = await import(
@@ -1493,9 +1490,7 @@ try {
   } finally {
     delete process.env.OPENAI_API_KEY
   }
-  const cdVal = guardMod.runBotValidation(ROOT_DIR, { botId: 'creative-director' })
-  assert.equal(cdVal.ok, true, 'creative-director bot must validate cleanly with creative_tts')
-  console.log('  OK: Built-in local TTS, mocked OpenAI TTS, approval gating, and creative-director check passed')
+  console.log('  OK: Built-in local TTS, mocked OpenAI TTS, and approval gating passed')
 
   console.log('\n=== 22. In-App GitHub Updater & Double-Click Installers ===')
   const opsUp = await import(
@@ -1507,6 +1502,114 @@ try {
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'install.bat')))
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'install.command')))
   console.log(`  OK: Updater (${upCheck.branch}@${upCheck.localCommit}) and double-click installers passed`)
+
+  console.log('\n=== 23. Private Multi-Layer Bots, Project Attachment & bot_team_run v2 ===')
+  const layerTmp = path.join(opsTmp, 'layers')
+  const userBotsDir = path.join(layerTmp, 'user-bots')
+  const linksFile = path.join(userBotsDir, 'projects.json')
+  const projA = path.join(layerTmp, 'proj-a')
+  const projB = path.join(layerTmp, 'proj-b')
+  fs.mkdirSync(projA, { recursive: true })
+  fs.mkdirSync(projB, { recursive: true })
+  fs.writeFileSync(path.join(projA, 'SSOT.md'), '# Project A SSOT\nRetail Price: $39.99\n', 'utf8')
+
+  const prevUb = process.env.ECOM_USER_BOTS_DIR
+  const prevLf = process.env.ECOM_PROJECT_BOTS_FILE
+  process.env.ECOM_USER_BOTS_DIR = userBotsDir
+  process.env.ECOM_PROJECT_BOTS_FILE = linksFile
+  try {
+    // 1. Private Global bot lives outside repo bots/
+    const gBot = botsStore.createBot(
+      ROOT_DIR,
+      { name: 'My Global Scout', tagline: 'Private global researcher', scope: 'global' },
+      { userBotsDir, linksFile },
+    )
+    assert.equal(gBot.scope, 'global')
+    assert.ok(gBot.storageDir.startsWith(userBotsDir))
+    assert.ok(!fs.existsSync(path.join(ROOT_DIR, 'bots', 'my-global-scout')), 'must NOT write global user bot into repo bots/')
+
+    // 2. Project-only bot lives strictly in projA/.ecom-bots/ and auto-attaches to projA only
+    const pBot = botsStore.createBot(
+      ROOT_DIR,
+      { name: 'Store A Writer', tagline: 'Only for Project A', scope: 'project', projectPath: projA },
+      { userBotsDir, linksFile },
+    )
+    assert.equal(pBot.scope, 'project')
+    assert.ok(fs.existsSync(path.join(projA, '.ecom-bots', 'store-a-writer', 'bot.json')))
+    const projATeam1 = botsStore.listBotsForProject({ workspaceRoot: ROOT_DIR, projectPath: projA, userBotsDir, linksFile })
+    const projBTeam = botsStore.listBotsForProject({ workspaceRoot: ROOT_DIR, projectPath: projB, userBotsDir, linksFile })
+    assert.ok(projATeam1.some((b) => b.id === 'store-a-writer'))
+    assert.ok(!projBTeam.some((b) => b.id === 'store-a-writer'), 'project A bot must not leak into project B')
+
+    // 3. Attach / detach global bot onto Project A
+    botsStore.setProjectBotAttachment({ projectPath: projA, botId: 'my-global-scout', attached: true, linksFile })
+    const projATeam2 = botsStore.listBotsForProject({ workspaceRoot: ROOT_DIR, projectPath: projA, userBotsDir, linksFile })
+    assert.ok(projATeam2.some((b) => b.id === 'my-global-scout'))
+    botsStore.setProjectBotAttachment({ projectPath: projA, botId: 'my-global-scout', attached: false, linksFile })
+    const projATeam3 = botsStore.listBotsForProject({ workspaceRoot: ROOT_DIR, projectPath: projA, userBotsDir, linksFile })
+    assert.ok(!projATeam3.some((b) => b.id === 'my-global-scout'))
+
+    // 4. Bot Builder cannot be deleted; custom bots delete cleanly
+    assert.throws(() => botsStore.deleteBot(ROOT_DIR, 'harness-builder', { userBotsDir, linksFile }), /cannot be deleted/i)
+
+    // 5. Team playbooks round-trip
+    const savedPb = botsStore.saveTeamPlaybook({
+      projectPath: projA,
+      name: 'Launch Squad',
+      description: 'Research + Copy + QA',
+      assignments: [
+        { botId: 'my-global-scout', task: 'Find proof', outputPath: 'research/proof.md' },
+        { botId: 'store-a-writer', task: 'Write hooks', outputPath: 'drafts/hooks.md' },
+      ],
+      reviewBy: 'harness-builder',
+      linksFile,
+    })
+    assert.equal(savedPb.ok, true)
+    const pbList = botsStore.listTeamPlaybooks({ projectPath: projA, linksFile })
+    assert.ok(pbList.playbooks.some((p) => p.id === 'launch-squad' && p.reviewBy === 'harness-builder'))
+
+    // 6. bot_team_run v2: disjoint outputPath guard + shared SSOT injection + Stage 2 verifier
+    activationCalls.length = 0
+    await assert.rejects(
+      () =>
+        botTools.get('bot_team_run').execute(
+          {
+            assignments: [
+              { botId: 'my-global-scout', task: 'Task 1', outputPath: 'shared/out.md' },
+              { botId: 'store-a-writer', task: 'Task 2', outputPath: 'shared/out.md' },
+            ],
+          },
+          { cwd: projA, agent: { id: 'p-1' }, signal: new AbortController().signal },
+        ),
+      /Duplicate outputPath lane/i,
+    )
+    const teamV2 = await botTools.get('bot_team_run').execute(
+      {
+        goal: 'Ship Project A launch angle',
+        projectPath: projA,
+        reviewBy: 'harness-builder',
+        assignments: [
+          { botId: 'my-global-scout', task: 'Check proof', outputPath: 'research/proof.md' },
+          { botId: 'store-a-writer', task: 'Write hooks', outputPath: 'drafts/hooks.md' },
+        ],
+      },
+      { cwd: projA, agent: { id: 'p-1' }, signal: new AbortController().signal },
+    )
+    assert.equal(teamV2.sharedSsotIncluded, true)
+    assert.equal(teamV2.verifier.botId, 'harness-builder')
+    assert.ok(activationCalls[0].prompt.includes('$39.99'), 'teammate prompt must include shared SSOT.md')
+    assert.ok(activationCalls[0].prompt.includes('research/proof.md'), 'teammate prompt must include disjoint output lane')
+
+    // Cleanup custom bots
+    botsStore.deleteBot(ROOT_DIR, 'store-a-writer', { userBotsDir, linksFile })
+    botsStore.deleteBot(ROOT_DIR, 'my-global-scout', { userBotsDir, linksFile })
+  } finally {
+    if (prevUb === undefined) delete process.env.ECOM_USER_BOTS_DIR
+    else process.env.ECOM_USER_BOTS_DIR = prevUb
+    if (prevLf === undefined) delete process.env.ECOM_PROJECT_BOTS_FILE
+    else process.env.ECOM_PROJECT_BOTS_FILE = prevLf
+  }
+  console.log('  OK: Private global/project bots, attachment, delete guard, playbooks, and bot_team_run v2 passed')
 } finally {
   await fsp.rm(opsTmp, { recursive: true, force: true })
 }

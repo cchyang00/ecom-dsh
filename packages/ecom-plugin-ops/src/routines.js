@@ -11,7 +11,7 @@ export const DEFAULT_ROUTINES = Object.freeze([
   {
     id: 'morning-ads-check',
     name: 'Morning Meta Ads & Bleeder Check',
-    botId: 'media-buyer-auditor',
+    botId: 'harness-builder',
     enabled: false,
     scheduleType: 'daily',
     time: '08:00',
@@ -28,7 +28,7 @@ export const DEFAULT_ROUTINES = Object.freeze([
   {
     id: 'daily-store-digest',
     name: 'Daily Store & Support Digest',
-    botId: 'store-support-ops',
+    botId: 'harness-builder',
     enabled: false,
     scheduleType: 'daily',
     time: '18:00',
@@ -45,7 +45,7 @@ export const DEFAULT_ROUTINES = Object.freeze([
   {
     id: 'weekly-competitor-sweep',
     name: 'Weekly Competitor & Creative Spy',
-    botId: 'research-scout',
+    botId: 'harness-builder',
     enabled: false,
     scheduleType: 'weekly',
     time: '09:00',

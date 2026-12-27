@@ -1,10 +1,162 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PRESET_AVATARS_DIR = path.join(PACKAGE_ROOT, 'assets', 'avatars')
 const MAX_CUSTOM_AVATAR_BYTES = 512 * 1024
+
+export function getUserBotsDir(override = null) {
+  if (override) return path.resolve(String(override))
+  if (process.env.ECOM_USER_BOTS_DIR) return path.resolve(process.env.ECOM_USER_BOTS_DIR)
+  return path.join(os.homedir(), '.dsh', 'ecom-bots')
+}
+
+export function getProjectLinksFile(override = null) {
+  if (override) return path.resolve(String(override))
+  if (process.env.ECOM_PROJECT_BOTS_FILE) return path.resolve(process.env.ECOM_PROJECT_BOTS_FILE)
+  return path.join(getUserBotsDir(), 'projects.json')
+}
+
+export function normalizeProjectKey(projectPath) {
+  const abs = path.resolve(String(projectPath || '').trim())
+  return process.platform === 'win32' ? abs.toLowerCase() : abs
+}
+
+function readLinksStore(linksFile = null) {
+  const file = getProjectLinksFile(linksFile)
+  try {
+    if (!fs.existsSync(file)) return { projects: {}, globalPlaybooks: [] }
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return {
+      projects: parsed?.projects && typeof parsed.projects === 'object' ? parsed.projects : {},
+      globalPlaybooks: Array.isArray(parsed?.globalPlaybooks) ? parsed.globalPlaybooks : [],
+    }
+  } catch {
+    return { projects: {}, globalPlaybooks: [] }
+  }
+}
+
+function writeLinksStore(data, linksFile = null) {
+  const file = getProjectLinksFile(linksFile)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8')
+  fs.renameSync(tmp, file)
+}
+
+export function listAllProjectAttachments({ linksFile = null } = {}) {
+  return readLinksStore(linksFile).projects
+}
+
+export function getProjectRecord({ projectPath, linksFile = null } = {}) {
+  if (!projectPath) return { projectPath: '', attachedBotIds: [], playbooks: [] }
+  const abs = path.resolve(String(projectPath))
+  const key = normalizeProjectKey(abs)
+  const store = readLinksStore(linksFile)
+  const rec = store.projects[key] || {}
+  return {
+    projectPath: rec.projectPath || abs,
+    attachedBotIds: Array.isArray(rec.attachedBotIds) ? rec.attachedBotIds : [],
+    playbooks: Array.isArray(rec.playbooks) ? rec.playbooks : [],
+  }
+}
+
+export function setProjectBotAttachment({ projectPath, botId, attached = true, linksFile = null } = {}) {
+  if (!projectPath) throw new Error('projectPath is required.')
+  const id = sanitizeSlug(botId)
+  const abs = path.resolve(String(projectPath))
+  const key = normalizeProjectKey(abs)
+  const store = readLinksStore(linksFile)
+  const prev = store.projects[key] || { projectPath: abs, attachedBotIds: [], playbooks: [] }
+  const list = new Set(Array.isArray(prev.attachedBotIds) ? prev.attachedBotIds : [])
+  if (attached) list.add(id)
+  else list.delete(id)
+  store.projects[key] = {
+    projectPath: abs,
+    attachedBotIds: [...list].sort(),
+    playbooks: Array.isArray(prev.playbooks) ? prev.playbooks : [],
+  }
+  writeLinksStore(store, linksFile)
+  return {
+    ok: true,
+    projectPath: abs,
+    botId: id,
+    attached: Boolean(attached),
+    attachedBotIds: store.projects[key].attachedBotIds,
+  }
+}
+
+export function listTeamPlaybooks({ projectPath = '', linksFile = null } = {}) {
+  const store = readLinksStore(linksFile)
+  if (!projectPath) {
+    return {
+      ok: true,
+      scope: 'global',
+      playbooks: store.globalPlaybooks,
+    }
+  }
+  const key = normalizeProjectKey(projectPath)
+  const rec = store.projects[key]
+  const projPlaybooks = Array.isArray(rec?.playbooks) ? rec.playbooks : []
+  return {
+    ok: true,
+    scope: 'project',
+    projectPath: path.resolve(String(projectPath)),
+    playbooks: [
+      ...projPlaybooks.map((p) => ({ ...p, scope: 'project' })),
+      ...store.globalPlaybooks.map((p) => ({ ...p, scope: 'global' })),
+    ],
+  }
+}
+
+export function saveTeamPlaybook({
+  projectPath = '',
+  id,
+  name,
+  description = '',
+  assignments = [],
+  reviewBy = '',
+  linksFile = null,
+} = {}) {
+  const cleanName = String(name || '').trim()
+  if (!cleanName) throw new Error('Playbook name is required.')
+  const slug = sanitizeSlug(id || cleanName)
+  const cleanAssignments = (Array.isArray(assignments) ? assignments : [])
+    .filter((a) => a && a.botId && a.task)
+    .map((a) => ({
+      botId: sanitizeSlug(a.botId),
+      task: String(a.task).trim(),
+      ...(a.outputPath ? { outputPath: String(a.outputPath).trim() } : {}),
+    }))
+  if (cleanAssignments.length === 0) {
+    throw new Error('Playbook must include at least one bot assignment.')
+  }
+  const entry = {
+    id: slug,
+    name: cleanName.slice(0, 80),
+    description: String(description || '').trim().slice(0, 240),
+    assignments: cleanAssignments,
+    reviewBy: reviewBy ? sanitizeSlug(reviewBy) : '',
+    updatedAt: new Date().toISOString(),
+  }
+
+  const store = readLinksStore(linksFile)
+  if (projectPath) {
+    const abs = path.resolve(String(projectPath))
+    const key = normalizeProjectKey(abs)
+    const prev = store.projects[key] || { projectPath: abs, attachedBotIds: [], playbooks: [] }
+    const list = Array.isArray(prev.playbooks) ? prev.playbooks.filter((p) => p.id !== slug) : []
+    list.unshift(entry)
+    store.projects[key] = { ...prev, projectPath: abs, playbooks: list }
+  } else {
+    store.globalPlaybooks = store.globalPlaybooks.filter((p) => p.id !== slug)
+    store.globalPlaybooks.unshift(entry)
+  }
+  writeLinksStore(store, linksFile)
+  return { ok: true, scope: projectPath ? 'project' : 'global', playbook: entry }
+}
 const AVATAR_LABELS = {
   builder: 'Spark',
   researcher: 'Pip',
@@ -262,9 +414,11 @@ export function discoverSkillRoots(workspaceRoot, botDir = null) {
     { dir: path.join(workspaceRoot, '.agents', 'skills'), source: 'workspace' },
     { dir: path.join(workspaceRoot, 'skills'), source: 'workspace' },
   )
-  const botsDir = path.join(workspaceRoot, 'bots')
-  if (fs.existsSync(botsDir) && fs.statSync(botsDir).isDirectory()) {
+  const botRootsToScan = [path.join(workspaceRoot, 'bots'), getUserBotsDir()]
+  for (const botsDir of botRootsToScan) {
+    if (!fs.existsSync(botsDir) || !fs.statSync(botsDir).isDirectory()) continue
     for (const entry of fs.readdirSync(botsDir).sort()) {
+      if (entry.startsWith('.')) continue
       const otherDir = path.resolve(botsDir, entry)
       if (resolvedBotDir && otherDir === resolvedBotDir) continue
       const otherSkillsDir = path.join(otherDir, 'skills')
@@ -360,12 +514,20 @@ function listRelativeFiles(baseDir, subDir, filterFn) {
   return results
 }
 
+function displayPath(workspaceRoot, absPath) {
+  const rel = path.relative(workspaceRoot, absPath)
+  if (!rel.startsWith('..') && !path.isAbsolute(rel)) {
+    return rel.replaceAll(path.sep, '/')
+  }
+  return path.resolve(absPath).replaceAll(path.sep, '/')
+}
+
 function readSkillFile(workspaceRoot, skillFilePath, fallbackName, source, includeContent = false) {
   const content = fs.readFileSync(skillFilePath, 'utf8')
   const parsed = parseSkillFrontmatter(content)
-  const relPath = path.relative(workspaceRoot, skillFilePath).replaceAll(path.sep, '/')
+  const relPath = displayPath(workspaceRoot, skillFilePath)
   const skillDirAbs = path.dirname(skillFilePath)
-  const skillDir = path.relative(workspaceRoot, skillDirAbs).replaceAll(path.sep, '/')
+  const skillDir = displayPath(workspaceRoot, skillDirAbs)
   const rulesPath = path.join(skillDirAbs, 'rules.json')
   let rules = null
   let hasRules = false
@@ -520,7 +682,12 @@ export function listAvailableSkills(workspaceRoot) {
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-function hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies = false } = {}) {
+function hydrateBot(
+  workspaceRoot,
+  botDir,
+  raw,
+  { includeSkillBodies = false, scope = 'builtin', projectPath = null } = {},
+) {
   const folderId = path.basename(botDir)
   const id = sanitizeSlug(raw.id || folderId)
   const instructionsPath = path.join(botDir, 'INSTRUCTIONS.md')
@@ -555,6 +722,14 @@ function hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies = false } =
 
   const avatar = String(raw.avatar ?? '').trim()
   const avatarDataUrl = resolveBotAvatarDataUrl(botDir, avatar)
+  const resolvedScope =
+    scope === 'project' || scope === 'global' || scope === 'builtin'
+      ? scope
+      : raw.scope === 'project'
+        ? 'project'
+        : raw.scope === 'global'
+          ? 'global'
+          : 'builtin'
 
   return {
     id,
@@ -576,7 +751,10 @@ function hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies = false } =
     skills,
     toolkits,
     instructions,
-    botDir: path.relative(workspaceRoot, botDir).replaceAll(path.sep, '/'),
+    scope: resolvedScope,
+    projectPath: resolvedScope === 'project' ? (projectPath || raw.projectPath || null) : null,
+    storageDir: path.resolve(botDir),
+    botDir: displayPath(workspaceRoot, botDir),
   }
 }
 
@@ -646,13 +824,10 @@ function writeBakedSkills(botDir, bakedSkills, skillList, seenSkills, composioSo
   }
 }
 
-export function listBots(workspaceRoot) {
-  const botsRoot = path.join(workspaceRoot, 'bots')
-  if (!fs.existsSync(botsRoot) || !fs.statSync(botsRoot).isDirectory()) {
-    return []
-  }
-  const bots = []
+function scanBotsRoot(workspaceRoot, botsRoot, scope, projectPath, byId, includeSkillBodies = false) {
+  if (!botsRoot || !fs.existsSync(botsRoot) || !fs.statSync(botsRoot).isDirectory()) return
   for (const entry of fs.readdirSync(botsRoot).sort()) {
+    if (entry.startsWith('.')) continue
     let botDir
     try {
       botDir = resolveInside(botsRoot, entry)
@@ -663,12 +838,51 @@ export function listBots(workspaceRoot) {
     if (!fs.existsSync(manifestPath) || !fs.statSync(manifestPath).isFile()) continue
     try {
       const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
-      bots.push(hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies: false }))
+      const hydrated = hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies, scope, projectPath })
+      byId.set(hydrated.id, hydrated)
     } catch {
       // Skip malformed manifests cleanly so other bots still load.
     }
   }
-  return bots.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export function listBots(workspaceRoot, opts = {}) {
+  const byId = new Map()
+  // Layer 1: Built-in bots in <repo>/bots/ (kept minimal: Bot Builder only).
+  scanBotsRoot(workspaceRoot, path.join(workspaceRoot, 'bots'), 'builtin', null, byId, false)
+
+  // Layer 2: Private personal global bots in ~/.dsh/ecom-bots/ (outside Git).
+  const userDir = getUserBotsDir(opts.userBotsDir)
+  scanBotsRoot(workspaceRoot, userDir, 'global', null, byId, false)
+
+  // Layer 3: Project-only bots in <project>/.ecom-bots/.
+  const knownProjects = new Set()
+  const links = readLinksStore(opts.linksFile)
+  for (const rec of Object.values(links.projects)) {
+    if (rec && rec.projectPath) knownProjects.add(path.resolve(String(rec.projectPath)))
+  }
+  if (opts.projectPath) knownProjects.add(path.resolve(String(opts.projectPath)))
+  for (const projPath of knownProjects) {
+    scanBotsRoot(workspaceRoot, path.join(projPath, '.ecom-bots'), 'project', projPath, byId, false)
+  }
+
+  return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export function listBotsForProject({ workspaceRoot, projectPath, userBotsDir = null, linksFile = null } = {}) {
+  const all = listBots(workspaceRoot, { projectPath, userBotsDir, linksFile })
+  if (!projectPath) return all
+  const projKey = normalizeProjectKey(projectPath)
+  const rec = getProjectRecord({ projectPath, linksFile })
+  const attached = new Set(rec.attachedBotIds)
+  const filtered = all.filter((b) => {
+    if (b.scope === 'project' && b.projectPath && normalizeProjectKey(b.projectPath) === projKey) return true
+    if (attached.has(b.id)) return true
+    return false
+  })
+  if (filtered.length > 0) return filtered
+  const builder = all.find((b) => b.id === 'harness-builder')
+  return builder ? [builder] : []
 }
 
 function assertSafeLookupId(raw, label = 'id') {
@@ -679,27 +893,68 @@ function assertSafeLookupId(raw, label = 'id') {
   return sanitizeSlug(s)
 }
 
-export function getBot(workspaceRoot, botId, { includeSkillBodies = true } = {}) {
-  const id = assertSafeLookupId(botId, 'bot')
-  const botsRoot = path.join(workspaceRoot, 'bots')
-  const botDir = resolveInside(botsRoot, id)
-  const manifestPath = path.join(botDir, 'bot.json')
-  if (!fs.existsSync(manifestPath)) {
-    throw new Error(`Bot not found: ${id}`)
+function findBotLocation(workspaceRoot, id, opts = {}) {
+  const candidates = []
+  if (opts.projectPath) {
+    candidates.push({
+      dir: path.join(path.resolve(String(opts.projectPath)), '.ecom-bots', id),
+      scope: 'project',
+      projectPath: path.resolve(String(opts.projectPath)),
+    })
   }
-  const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
-  return hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies })
+  const links = readLinksStore(opts.linksFile)
+  for (const rec of Object.values(links.projects)) {
+    if (rec && rec.projectPath) {
+      const absProj = path.resolve(String(rec.projectPath))
+      candidates.push({
+        dir: path.join(absProj, '.ecom-bots', id),
+        scope: 'project',
+        projectPath: absProj,
+      })
+    }
+  }
+  candidates.push({
+    dir: path.join(getUserBotsDir(opts.userBotsDir), id),
+    scope: 'global',
+    projectPath: null,
+  })
+  candidates.push({
+    dir: path.join(workspaceRoot, 'bots', id),
+    scope: 'builtin',
+    projectPath: null,
+  })
+  for (const c of candidates) {
+    const manifestPath = path.join(c.dir, 'bot.json')
+    if (fs.existsSync(manifestPath) && fs.statSync(manifestPath).isFile()) {
+      return { ...c, manifestPath }
+    }
+  }
+  return null
 }
 
-export function readBotSkill(workspaceRoot, botId, skillName) {
+export function getBot(workspaceRoot, botId, opts = {}) {
   const id = assertSafeLookupId(botId, 'bot')
-  const targetSkill = assertSafeLookupId(skillName, 'skill')
-  const botsRoot = path.join(workspaceRoot, 'bots')
-  const botDir = resolveInside(botsRoot, id)
-  const manifestPath = path.join(botDir, 'bot.json')
-  if (!fs.existsSync(manifestPath)) {
+  const includeSkillBodies = opts.includeSkillBodies !== false
+  const loc = findBotLocation(workspaceRoot, id, opts)
+  if (!loc) {
     throw new Error(`Bot not found: ${id}`)
   }
+  const raw = JSON.parse(fs.readFileSync(loc.manifestPath, 'utf8'))
+  return hydrateBot(workspaceRoot, loc.dir, raw, {
+    includeSkillBodies,
+    scope: loc.scope,
+    projectPath: loc.projectPath,
+  })
+}
+
+export function readBotSkill(workspaceRoot, botId, skillName, opts = {}) {
+  const id = assertSafeLookupId(botId, 'bot')
+  const targetSkill = assertSafeLookupId(skillName, 'skill')
+  const loc = findBotLocation(workspaceRoot, id, opts)
+  if (!loc) {
+    throw new Error(`Bot not found: ${id}`)
+  }
+  const botDir = loc.dir
   const roots = discoverSkillRoots(workspaceRoot, botDir)
   for (const root of roots) {
     if (!fs.existsSync(root.dir)) continue
@@ -723,13 +978,24 @@ export function readBotSkill(workspaceRoot, botId, skillName) {
   throw new Error(`Skill "${targetSkill}" not found for bot "${id}"`)
 }
 
-export function createBot(workspaceRoot, spec = {}) {
+export function createBot(workspaceRoot, spec = {}, opts = {}) {
   const name = String(spec.name ?? '').trim()
   if (!name) {
     throw new Error('Bot name is required')
   }
   const id = sanitizeSlug(spec.id || name)
-  const botsRoot = path.join(workspaceRoot, 'bots')
+  const requestedScope = String(spec.scope || 'global').trim().toLowerCase()
+  const scope = requestedScope === 'project' && spec.projectPath ? 'project' : 'global'
+  const projectPath = scope === 'project' ? path.resolve(String(spec.projectPath)) : null
+
+  let botsRoot
+  if (opts.storageRoot) {
+    botsRoot = path.resolve(String(opts.storageRoot))
+  } else if (scope === 'project' && projectPath) {
+    botsRoot = path.join(projectPath, '.ecom-bots')
+  } else {
+    botsRoot = getUserBotsDir(opts.userBotsDir)
+  }
   fs.mkdirSync(botsRoot, { recursive: true })
   const botDir = resolveInside(botsRoot, id)
   const manifestPath = path.join(botDir, 'bot.json')
@@ -793,7 +1059,7 @@ export function createBot(workspaceRoot, spec = {}) {
   if (spec.avatarDataUrl && String(spec.avatarDataUrl).startsWith('data:image/')) {
     avatar = saveCustomBotAvatar(botDir, spec.avatarDataUrl)
   } else if (!avatar) {
-    const existingAvatars = listBots(workspaceRoot)
+    const existingAvatars = listBots(workspaceRoot, opts)
       .filter((b) => b.id !== id)
       .map((b) => b.avatar)
       .filter(Boolean)
@@ -823,20 +1089,36 @@ export function createBot(workspaceRoot, spec = {}) {
     skills: skillList,
     toolkits,
     instructions: String(spec.instructions ?? '').trim(),
+    scope,
+    ...(projectPath ? { projectPath } : {}),
   }
 
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
-  return getBot(workspaceRoot, id, { includeSkillBodies: true })
+  if (scope === 'project' && projectPath) {
+    setProjectBotAttachment({ projectPath, botId: id, attached: true, linksFile: opts.linksFile })
+  } else if (spec.attachProjectPath) {
+    setProjectBotAttachment({
+      projectPath: String(spec.attachProjectPath),
+      botId: id,
+      attached: true,
+      linksFile: opts.linksFile,
+    })
+  }
+  return hydrateBot(workspaceRoot, botDir, manifest, {
+    includeSkillBodies: true,
+    scope,
+    projectPath,
+  })
 }
 
-export function updateBot(workspaceRoot, botId, patch = {}) {
+export function updateBot(workspaceRoot, botId, patch = {}, opts = {}) {
   const id = assertSafeLookupId(botId, 'bot')
-  const botsRoot = path.join(workspaceRoot, 'bots')
-  const botDir = resolveInside(botsRoot, id)
-  const manifestPath = path.join(botDir, 'bot.json')
-  if (!fs.existsSync(manifestPath)) {
+  const loc = findBotLocation(workspaceRoot, id, opts)
+  if (!loc) {
     throw new Error(`Bot not found: ${id}`)
   }
+  const botDir = loc.dir
+  const manifestPath = loc.manifestPath
   const existing = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
   const allowed = [
     'name',
@@ -902,17 +1184,32 @@ export function updateBot(workspaceRoot, botId, patch = {}) {
   }
 
   fs.writeFileSync(manifestPath, JSON.stringify(next, null, 2) + '\n', 'utf8')
-  return getBot(workspaceRoot, id, { includeSkillBodies: true })
+  return hydrateBot(workspaceRoot, botDir, next, {
+    includeSkillBodies: true,
+    scope: loc.scope,
+    projectPath: loc.projectPath,
+  })
 }
 
-export function deleteBot(workspaceRoot, botId) {
+export function deleteBot(workspaceRoot, botId, opts = {}) {
   const id = assertSafeLookupId(botId, 'bot')
-  const botsRoot = path.join(workspaceRoot, 'bots')
-  const botDir = resolveInside(botsRoot, id)
-  if (!fs.existsSync(botDir)) {
+  if (id === 'harness-builder') {
+    throw new Error('Bot Builder cannot be deleted.')
+  }
+  const loc = findBotLocation(workspaceRoot, id, opts)
+  if (!loc) {
     throw new Error(`Bot not found: ${id}`)
   }
-  fs.rmSync(botDir, { recursive: true, force: true })
+  fs.rmSync(loc.dir, { recursive: true, force: true })
+  const links = readLinksStore(opts.linksFile)
+  let changed = false
+  for (const rec of Object.values(links.projects)) {
+    if (Array.isArray(rec?.attachedBotIds) && rec.attachedBotIds.includes(id)) {
+      rec.attachedBotIds = rec.attachedBotIds.filter((b) => b !== id)
+      changed = true
+    }
+  }
+  if (changed) writeLinksStore(links, opts.linksFile)
   return { deleted: true, id }
 }
 

@@ -325,7 +325,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function StoreSwitcherModal({ ctx, ws, onClose, onRefresh }) {
+    function StoreSwitcherModal({ ctx, ws, onClose, onRefresh, inline }) {
       const [tab, setTab] = React.useState('switch')
       const [storeName, setStoreName] = React.useState('')
       const [prodName, setProdName] = React.useState('')
@@ -416,23 +416,20 @@ window.__ModuleLoader__.load({
       const stores = (ws && ws.stores) || []
       const active = ws && ws.active
 
-      return h(
+      const modalCard = h(
         'div',
-        { className: 'eo-backdrop', onClick: (e) => { if (e.target === e.currentTarget) onClose() } },
+        { className: 'eo-modal', style: inline ? { maxWidth: '100%', maxHeight: 'none', boxShadow: 'none' } : undefined },
         h(
           'div',
-          { className: 'eo-modal' },
+          { className: 'eo-modal-head' },
           h(
             'div',
-            { className: 'eo-modal-head' },
-            h(
-              'div',
-              null,
-              h('strong', { style: { fontSize: 16 } }, 'Store & Product Workspace'),
-              h('div', { className: 'eo-note' }, 'Switch once so every bot shares the same SSOT.md and creative folders.'),
-            ),
-            h('button', { type: 'button', className: 'eo-btn eo-btn-sm', onClick: onClose }, 'Close'),
+            null,
+            h('strong', { style: { fontSize: 16 } }, 'Store & Product Workspace'),
+            h('div', { className: 'eo-note' }, 'Switch once so every bot shares the same SSOT.md and creative folders.'),
           ),
+          inline ? null : h('button', { type: 'button', className: 'eo-btn eo-btn-sm', onClick: onClose }, 'Close'),
+        ),
           h(
             'div',
             { className: 'eo-modal-body' },
@@ -510,8 +507,14 @@ window.__ModuleLoader__.load({
                   h('div', { style: { display: 'flex', justifyContent: 'flex-end', marginTop: 8 } }, h('button', { type: 'button', className: 'eo-btn eo-btn-primary', disabled: busy, onClick: saveSsot }, busy ? 'Saving...' : 'Save SSOT.md')),
                 )
               : null,
-          ),
         ),
+      )
+
+      if (inline) return modalCard
+      return h(
+        'div',
+        { className: 'eo-backdrop', onClick: (e) => { if (e.target === e.currentTarget) onClose() } },
+        modalCard,
       )
     }
 
@@ -1137,29 +1140,58 @@ window.__ModuleLoader__.load({
         ensureStyles()
       }
 
-      const SidebarStorePill = createSidebarStorePill(ctx)
       const RoutinesPage = createRoutinesPage(ctx)
       const SafetyPage = createSafetyPage(ctx)
       const OnboardingPage = createOnboardingPage(ctx)
       const SafetySettings = createSafetyContent(ctx)
       const RemoteSettings = createOnboardingContent(ctx)
 
-      // Expose compact Store/Product switcher pill to SidebarBotsPanel so both share sidebar.session.action cleanly.
-      if (typeof window !== 'undefined') {
-        window.__ECOM_OPS_STORE_PILL__ = SidebarStorePill
-        try {
-          window.dispatchEvent(new Event('ecom-ops-pill-ready'))
-        } catch {
-          // ignore
-        }
-        if (typeof ctx.effect === 'function') {
-          ctx.effect(() => () => {
-            if (window.__ECOM_OPS_STORE_PILL__ === SidebarStorePill) {
-              delete window.__ECOM_OPS_STORE_PILL__
-            }
-          }, 'ecom-ops: cleanup store pill')
-        }
+      function StoresPage() {
+        const [ws, setWs] = React.useState(null)
+        const refresh = React.useCallback(async () => {
+          const res = await ctx.connection.rpc.call('/ecom-ops', 'workspace.list', {})
+          if (res && res.ok) setWs(res.value)
+        }, [])
+        React.useEffect(() => {
+          void refresh()
+        }, [refresh])
+        return h(
+          'div',
+          { className: 'eo-page' },
+          h(
+            'div',
+            { className: 'eo-wrap' },
+            h(
+              'div',
+              { className: 'eo-head' },
+              h('div', null, h('h1', { className: 'eo-title' }, 'Store Workspaces & SSOT'), h('p', { className: 'eo-sub' }, 'Organize stores, products, SSOT.md ground truth, and creative folders in one place.')),
+            ),
+            h(StoreSwitcherModal, { ctx, ws, inline: true, onClose: () => {}, onRefresh: refresh }),
+          ),
+        )
       }
+
+      // Periodically publish pending approval count so Manage badge stays accurate without cluttering sidebar.
+      if (typeof ctx.effect === 'function') {
+        ctx.effect(() => {
+          const poll = () => {
+            ctx.connection.rpc
+              .call('/ecom-ops', 'approvals.status', {})
+              .then((res) => {
+                if (res && res.ok && res.value) publishPendingCount(res.value.pendingCount || 0)
+              })
+              .catch(() => {})
+          }
+          poll()
+          const id = setInterval(poll, 20000)
+          return () => clearInterval(id)
+        }, 'ecom-ops: approval badge poller')
+      }
+
+      ctx.effect(
+        () => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'ecom-stores' }, StoresPage)),
+        'ecom-ops: stores page',
+      )
 
       ctx.effect(
         () => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ROUTINES }, RoutinesPage)),

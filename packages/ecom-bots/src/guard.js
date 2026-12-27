@@ -361,7 +361,7 @@ export function runBotValidation(rootDir, { botId, targetPath = '' } = {}) {
   }
 
   // 3. Scan bot directory files for secrets and banned patterns.
-  const botAbsDir = resolveInside(path.join(rootDir, 'bots'), bot.id)
+  const botAbsDir = bot.storageDir ? path.resolve(bot.storageDir) : resolveInside(path.join(rootDir, 'bots'), bot.id)
   const files = collectTextFiles(botAbsDir)
   const bannedList = []
   for (const sk of bot.skills || []) {
