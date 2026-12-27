@@ -1082,4 +1082,297 @@ try {
   await fsp.rm(crTmp, { recursive: true, force: true })
 }
 
+console.log('\n=== 15. Store & Product Workspace + SSOT tests ===')
+const opsWs = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-ops', 'src', 'workspace-store.js')).href
+)
+const opsTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-ops-test-'))
+const opsWsRoot = path.join(opsTmp, 'ws')
+const opsStateFile = path.join(opsTmp, 'state.json')
+const opsCpDir = path.join(opsTmp, 'checkpoints')
+const opsSafetyFile = path.join(opsTmp, 'safety.json')
+const opsRoutinesFile = path.join(opsTmp, 'routines.json')
+fs.mkdirSync(opsWsRoot, { recursive: true })
+
+try {
+  const created1 = opsWs.createStoreProduct({
+    workspaceRoot: opsWsRoot,
+    store: 'Glow Co',
+    product: 'Mini Lamp',
+    price: '$49.99',
+    cogs: '$11.50',
+    targetRoas: '2.5x',
+    targetCpa: '$18',
+    offer: 'Single unit + free shipping',
+    stateFile: opsStateFile,
+  })
+  assert.equal(created1.ok, true)
+  assert.equal(created1.store, 'glow-co')
+  assert.equal(created1.product, 'mini-lamp')
+  assert.ok(fs.existsSync(path.join(opsWsRoot, created1.ssotPath)))
+  assert.ok(fs.existsSync(path.join(opsWsRoot, created1.creativesDir, 'drafts')))
+  assert.ok(fs.existsSync(path.join(opsWsRoot, created1.creativesDir, 'ready')))
+  assert.ok(fs.existsSync(path.join(opsWsRoot, created1.creativesDir, 'launched')))
+
+  const listedWs = opsWs.listStoresAndProducts({ workspaceRoot: opsWsRoot, stateFile: opsStateFile })
+  assert.equal(listedWs.active.store, 'glow-co')
+  assert.equal(listedWs.active.product, 'mini-lamp')
+  const promptBlock = opsWs.buildActiveWorkspacePrompt({ workspaceRoot: opsWsRoot, stateFile: opsStateFile })
+  assert.ok(promptBlock.includes('glow-co/mini-lamp'))
+  assert.ok(promptBlock.includes('$49.99'))
+
+  opsWs.updateProductSsot({
+    workspaceRoot: opsWsRoot,
+    ssotContent: '# Updated SSOT\nRetail Price: $54.99\n',
+    stateFile: opsStateFile,
+  })
+  const ssotRead = opsWs.readProductSsot({ workspaceRoot: opsWsRoot, stateFile: opsStateFile })
+  assert.ok(ssotRead.ssotContent.includes('$54.99'))
+  console.log('  OK: Store/Product workspace scaffold, switch, SSOT read/update, and prompt injection passed')
+
+  console.log('\n=== 16. Automatic Checkpoints & 1-Click Undo tests ===')
+  const opsCp = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-ops', 'src', 'checkpoints.js')).href
+  )
+  const existingFile = path.join(opsWsRoot, 'note.txt')
+  const newFile = path.join(opsWsRoot, 'created-later.txt')
+  fs.writeFileSync(existingFile, 'original text', 'utf8')
+  const cp = opsCp.createCheckpoint({
+    workspaceRoot: opsWsRoot,
+    files: ['note.txt', 'created-later.txt'],
+    label: 'Edit note and add file',
+    checkpointDir: opsCpDir,
+  })
+  assert.equal(cp.ok, true)
+  fs.writeFileSync(existingFile, 'changed text', 'utf8')
+  fs.writeFileSync(newFile, 'should be removed on undo', 'utf8')
+  const undoRes = opsCp.undoCheckpoint({
+    workspaceRoot: opsWsRoot,
+    checkpointId: cp.checkpoint.id,
+    checkpointDir: opsCpDir,
+  })
+  assert.equal(undoRes.ok, true)
+  assert.equal(fs.readFileSync(existingFile, 'utf8'), 'original text')
+  assert.ok(!fs.existsSync(newFile), 'expected newly created file to be deleted on undo')
+  console.log('  OK: Checkpoints and 1-click Undo restored edited file and removed newly created file')
+
+  console.log('\n=== 17. Approval Queue & Hard Spend Guard tests ===')
+  const opsAp = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-ops', 'src', 'approvals.js')).href
+  )
+  const safeRead = opsAp.evaluateSafetyGuard({
+    toolName: 'read_file',
+    args: { path: 'SSOT.md' },
+    safetyFile: opsSafetyFile,
+  })
+  assert.equal(safeRead.kind, 'allow')
+
+  const blockedSpend = opsAp.evaluateSafetyGuard({
+    toolName: 'meta_set_budget',
+    args: { campaign_id: '123', daily_budget: 75 },
+    botId: 'media-buyer-auditor',
+    safetyFile: opsSafetyFile,
+  })
+  assert.equal(blockedSpend.kind, 'require_approval')
+  assert.equal(blockedSpend.overCap, false)
+
+  // Allow once -> single-use grant consumes and tallies daily spend ($75 / $100)
+  opsAp.decideApproval({
+    approvalId: blockedSpend.entry.id,
+    decision: 'allow-once',
+    safetyFile: opsSafetyFile,
+  })
+  const retryAllowed = opsAp.evaluateSafetyGuard({
+    toolName: 'meta_set_budget',
+    args: { campaign_id: '123', daily_budget: 75 },
+    safetyFile: opsSafetyFile,
+  })
+  assert.equal(retryAllowed.kind, 'allow')
+  assert.equal(retryAllowed.via, 'one-time-grant')
+
+  // Next $50 budget change pushes total to $125 > $100 cap -> overCap!
+  const overCapReq = opsAp.evaluateSafetyGuard({
+    toolName: 'meta_set_budget',
+    args: { campaign_id: '456', daily_budget: 50 },
+    safetyFile: opsSafetyFile,
+  })
+  assert.equal(overCapReq.kind, 'require_approval')
+  assert.equal(overCapReq.overCap, true)
+
+  // Deny works cleanly
+  opsAp.decideApproval({ approvalId: overCapReq.entry.id, decision: 'deny', safetyFile: opsSafetyFile })
+  const apStatus = opsAp.getSafetyStatus({ safetyFile: opsSafetyFile })
+  assert.equal(apStatus.dailySpendChangedUsd, 75)
+  assert.equal(apStatus.pendingCount, 0)
+  console.log('  OK: Approval Queue, daily spend cap ($75/$100), over-cap alert, allow-once, and deny passed')
+
+  console.log('\n=== 18. Bot Routines, Local SVG QR & Onboarding tests ===')
+  const opsRt = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-ops', 'src', 'routines.js')).href
+  )
+  const opsQr = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-ops', 'src', 'qr.js')).href
+  )
+  const opsOb = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-ops', 'src', 'onboarding.js')).href
+  )
+  const rList = opsRt.listRoutines({ routinesFile: opsRoutinesFile })
+  assert.equal(rList.routines.length, 3, 'expected 3 default routine templates')
+  const tOn = opsRt.toggleRoutine('morning-ads-check', true, { routinesFile: opsRoutinesFile })
+  assert.equal(tOn.routine.enabled, true)
+  const dueAt8 = new Date(2026, 11, 27, 8, 0, 0)
+  assert.equal(opsRt.isRoutineDue(tOn.routine, dueAt8), true)
+  const ran = opsRt.recordRoutineRun({
+    id: 'morning-ads-check',
+    status: 'ok',
+    summary: 'Checked 4 active campaigns.',
+    routinesFile: opsRoutinesFile,
+    now: dueAt8,
+  })
+  assert.equal(opsRt.isRoutineDue(ran.routine, dueAt8), false, 'must not re-run in same minute')
+
+  // Local SVG QR code encoder (zero network calls)
+  const svg = opsQr.renderQrSvg('http://192.168.1.42:3080', { size: 180 })
+  assert.ok(svg.startsWith('<svg') && svg.includes('<path d='))
+
+  // Onboarding status + safe .env key writer (strictly in temp dir)
+  const fakeKey = 'test_placeholder_1234567890'
+  const savedKey = opsOb.saveModelApiKey({
+    workspaceRoot: opsWsRoot,
+    provider: 'kimi-code',
+    apiKey: fakeKey,
+  })
+  assert.equal(savedKey.envVar, 'KIMI_CODE_API_KEY')
+  assert.ok(!('apiKey' in savedKey), 'saveModelApiKey must never return raw key')
+  delete process.env.KIMI_CODE_API_KEY
+  const obStatus = opsOb.getOnboardingStatus({ workspaceRoot: opsWsRoot, stateFile: opsStateFile })
+  assert.equal(obStatus.configuredProvider, 'kimi-code')
+  assert.equal(obStatus.readyCount >= 2, true)
+  console.log('  OK: Routines (3 templates, due check, history), offline SVG QR, and safe onboarding passed')
+
+  console.log('\n=== 19. Creative Studio Gallery, HTTP Range, FFmpeg 9:16, API Provider & 5 Starter Bots ===')
+  const crFinisher = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-creative', 'src', 'finisher.js')).href
+  )
+  const crApi = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-creative', 'src', 'api-provider.js')).href
+  )
+
+  // Gallery list + Approve + Reroll + Traversal block
+  const validPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52])
+  const draftImgRel = 'stores/glow-co/products/mini-lamp/creatives/drafts/hero-01.png'
+  fs.writeFileSync(path.join(opsWsRoot, draftImgRel), validPng)
+  const gal1 = creativeStore.listCreativeGallery({
+    workspaceRoot: opsWsRoot,
+    store: 'glow-co',
+    product: 'mini-lamp',
+  })
+  assert.equal(gal1.counts.drafts, 1)
+
+  const approved = creativeStore.reviewCreativeAsset({
+    workspaceRoot: opsWsRoot,
+    relPath: draftImgRel,
+    decision: 'approve',
+    note: 'Clean hero framing',
+  })
+  assert.equal(approved.stage, 'ready')
+
+  // HTTP Range 206 streaming + path traversal block
+  const okRes = await creativeMod.handleMediaHttpRequest(
+    new Request(`http://127.0.0.1/ecom-media?path=${encodeURIComponent(approved.relPath)}`, {
+      headers: { range: 'bytes=0-7' },
+    }),
+    opsWsRoot,
+  )
+  assert.equal(okRes.status, 206)
+  assert.equal(okRes.headers.get('content-range'), `bytes 0-7/${validPng.length}`)
+
+  const travRes = await creativeMod.handleMediaHttpRequest(
+    new Request('http://127.0.0.1/ecom-media?path=../../.env'),
+    opsWsRoot,
+  )
+  assert.equal(travRes.status, 403)
+
+  // Mocked API-credit creative generation test
+  process.env.OPENAI_API_KEY = 'test_mock_openai_key_123456'
+  try {
+    const apiGen = await crApi.generateWithApiCredits({
+      prompt: 'Minimal studio product photo',
+      aspectRatio: '4:5',
+      folder: 'stores/glow-co/products/mini-lamp/creatives/drafts',
+      prefix: 'api-test',
+      provider: 'openai',
+      workspaceRoot: opsWsRoot,
+      stateFile: path.join(opsTmp, 'cr-state.json'),
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({ data: [{ b64_json: validPng.toString('base64') }] }),
+      }),
+    })
+    assert.equal(apiGen.ok, true)
+    assert.equal(apiGen.kind, 'image')
+  } finally {
+    delete process.env.OPENAI_API_KEY
+  }
+
+  // Real FFmpeg 9:16 mastering test (only when ffmpeg is installed)
+  const ffInfo = crFinisher.checkFfmpegAvailable()
+  if (ffInfo.available && ffInfo.ffmpegPath) {
+    const { execFileSync } = await import('node:child_process')
+    const rawClip = path.join(opsWsRoot, 'stores/glow-co/products/mini-lamp/creatives/drafts/raw-test.mp4')
+    execFileSync(
+      ffInfo.ffmpegPath,
+      [
+        '-y',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=blue:s=320x240:d=1',
+        '-f',
+        'lavfi',
+        '-i',
+        'anullsrc=r=44100:cl=stereo',
+        '-t',
+        '1',
+        '-c:v',
+        'libx264',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'aac',
+        rawClip,
+      ],
+      { stdio: 'ignore' },
+    )
+    const mastered = crFinisher.finishVideoForMeta({
+      workspaceRoot: opsWsRoot,
+      inputPaths: [rawClip],
+      aspect: '9:16',
+    })
+    assert.equal(mastered.ok, true)
+    assert.equal(mastered.width, 1080)
+    assert.equal(mastered.height, 1920)
+  }
+
+  // Verify all 5 starter bots pass validation cleanly
+  const expectedBots = [
+    'harness-builder',
+    'research-scout',
+    'creative-director',
+    'media-buyer-auditor',
+    'store-support-ops',
+  ]
+  for (const bid of expectedBots) {
+    const bv = guardMod.runBotValidation(ROOT_DIR, { botId: bid })
+    assert.equal(
+      bv.ok,
+      true,
+      `expected starter bot ${bid} to validate, got: ${JSON.stringify(bv.checks.filter((c) => !c.ok))}`,
+    )
+  }
+  console.log(`  OK: Creative Studio Gallery, HTTP Range 206, API provider, FFmpeg 9:16 (${ffInfo.available ? 'verified' : 'skipped'}), and 5/5 starter bots passed`)
+} finally {
+  await fsp.rm(opsTmp, { recursive: true, force: true })
+}
+
 console.log('\nAll verification checks passed.')

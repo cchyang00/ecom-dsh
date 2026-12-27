@@ -1,0 +1,46 @@
+{
+  "name": "ecom-dsh-ops",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Ecom harness operations plugin: Store/Product SSOT workspace switcher, automatic checkpoints with 1-click undo, approval queue and hard spend guard, scheduled bot routines with alerts, local SVG QR remote pairing, and family-ready first-run setup wizard.",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./workspace-store": "./src/workspace-store.js",
+    "./checkpoints": "./src/checkpoints.js",
+    "./approvals": "./src/approvals.js",
+    "./routines": "./src/routines.js",
+    "./qr": "./src/qr.js",
+    "./onboarding": "./src/onboarding.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml"
+  ],
+  "engines": {
+    "dsh": ">=0.3.0-rc.1 <0.5.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
+    }
+  }
+}

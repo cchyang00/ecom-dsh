@@ -12,12 +12,17 @@ import {
   getDownloadsDir,
   getTempUploadDir,
   ingestDownloads,
+  listCreativeGallery,
   listStagedTempUploads,
   logCooldownEvent,
+  resolveSafeMediaFile,
+  reviewCreativeAsset,
   scanDownloads,
   stageUploadToTemp,
   summarizeCooldowns,
 } from './store.js'
+import { checkFfmpegAvailable, finishVideoForMeta } from './finisher.js'
+import { configureCreativeEngine, generateWithApiCredits, getApiEngineStatus } from './api-provider.js'
 
 export const name = 'ecom-creative'
 
@@ -196,7 +201,12 @@ async function openSurfaceInPersistentBrowser({ surface = 'flow', accountIndex =
   }
 }
 
-export async function getCreativeStatus({ stateFile = null, tempDir = null, downloadsDir = null } = {}) {
+export async function getCreativeStatus({
+  stateFile = null,
+  tempDir = null,
+  downloadsDir = null,
+  workspaceRoot = process.cwd(),
+} = {}) {
   const port = getBrowserPort()
   const browser = await inspectBrowserTabs(port)
   const flowOpen = browser.tabs.some((t) => /labs\.google\/.*tools\/flow|flow\.google\.com/i.test(t.url))
@@ -206,11 +216,16 @@ export async function getCreativeStatus({ stateFile = null, tempDir = null, down
   const dl = scanDownloads({ downloadsDir, sinceMs: Date.now() - 30 * 60_000, kind: 'any', limit: 15 })
   const temp = listStagedTempUploads({ tempDir })
   const cooldowns = summarizeCooldowns({ stateFile })
+  const ffmpeg = checkFfmpegAvailable()
+  const apiEngine = getApiEngineStatus({ stateFile, workspaceRoot })
 
   return {
     ok: true,
     checkpointIso: new Date().toISOString(),
     engines: CREATIVE_ENGINES,
+    activeEngine: apiEngine.activeEngine,
+    apiEngine,
+    ffmpeg,
     browser: {
       running: browser.running,
       port,
@@ -232,6 +247,64 @@ export async function getCreativeStatus({ stateFile = null, tempDir = null, down
     },
     cooldownPolicy: COOLDOWN_POLICY,
     cooldowns,
+  }
+}
+
+export async function handleMediaHttpRequest(request, workspaceRoot = process.cwd()) {
+  try {
+    const reqUrl = new URL(request.url, 'http://127.0.0.1')
+    const relPath = reqUrl.searchParams.get('path') || ''
+    if (!relPath) {
+      return new Response('Missing path query parameter', { status: 400 })
+    }
+    const info = resolveSafeMediaFile({ workspaceRoot, relPath })
+    const rangeHeader = request.headers.get('range') || ''
+    if (rangeHeader) {
+      const m = rangeHeader.match(/bytes=(\d+)-(\d*)/i)
+      if (!m) {
+        return new Response('Invalid Range header', { status: 416 })
+      }
+      const start = Number(m[1])
+      const end = m[2] ? Math.min(info.size - 1, Number(m[2])) : info.size - 1
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start > end || start >= info.size) {
+        return new Response(null, {
+          status: 416,
+          headers: { 'content-range': `bytes */${info.size}` },
+        })
+      }
+      const chunkLen = end - start + 1
+      const fd = fs.openSync(info.absPath, 'r')
+      const buf = Buffer.alloc(chunkLen)
+      try {
+        fs.readSync(fd, buf, 0, chunkLen, start)
+      } finally {
+        fs.closeSync(fd)
+      }
+      return new Response(buf, {
+        status: 206,
+        headers: {
+          'content-type': info.mime,
+          'content-length': String(chunkLen),
+          'content-range': `bytes ${start}-${end}/${info.size}`,
+          'accept-ranges': 'bytes',
+          'cache-control': 'no-store',
+        },
+      })
+    }
+    const data = fs.readFileSync(info.absPath)
+    return new Response(data, {
+      status: 200,
+      headers: {
+        'content-type': info.mime,
+        'content-length': String(info.size),
+        'accept-ranges': 'bytes',
+        'cache-control': 'no-store',
+      },
+    })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    const status = /traversal|denied|invalid/i.test(msg) ? 403 : /not found/i.test(msg) ? 404 : 400
+    return new Response(msg, { status })
   }
 }
 
@@ -297,6 +370,59 @@ export async function handleCreativeRpc(endpoint, payload, opts = {}) {
     }
     if (endpoint === 'skill') {
       return { ok: true, value: readCreativeSkill() }
+    }
+    if (endpoint === 'gallery.list') {
+      return {
+        ok: true,
+        value: listCreativeGallery({
+          workspaceRoot: opts.workspaceRoot || process.cwd(),
+          store: body.store || '',
+          product: body.product || '',
+          stage: body.stage || 'all',
+        }),
+      }
+    }
+    if (endpoint === 'gallery.review') {
+      return {
+        ok: true,
+        value: reviewCreativeAsset({
+          workspaceRoot: opts.workspaceRoot || process.cwd(),
+          relPath: body.relPath,
+          decision: body.decision,
+          note: body.note || '',
+        }),
+      }
+    }
+    if (endpoint === 'engine.configure') {
+      return {
+        ok: true,
+        value: configureCreativeEngine({
+          activeEngine: body.activeEngine,
+          apiProvider: body.apiProvider,
+          apiModel: body.apiModel,
+          stateFile: opts.stateFile || null,
+        }),
+      }
+    }
+    if (endpoint === 'finish.status') {
+      return { ok: true, value: checkFfmpegAvailable() }
+    }
+    if (endpoint === 'finish.video') {
+      return {
+        ok: true,
+        value: finishVideoForMeta({
+          workspaceRoot: opts.workspaceRoot || process.cwd(),
+          inputPaths: body.inputPaths || body.inputPath,
+          outputPath: body.outputPath || '',
+          audioPath: body.audioPath || '',
+          musicPath: body.musicPath || '',
+          musicVolume: body.musicVolume ?? 0.18,
+          aspect: body.aspect || '9:16',
+          captionsText: body.captionsText || '',
+          srtPath: body.srtPath || '',
+          maxDurationSec: body.maxDurationSec || 0,
+        }),
+      }
     }
     return {
       ok: false,
@@ -562,6 +688,117 @@ function registerCreativeTools(tCtx) {
       },
     }),
   )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'creative_gallery_list',
+      description: 'List generated images and videos inside the active product (or workspace) creatives folders by stage (drafts, reroll, ready, launched).',
+      parameters: {
+        store: { type: 'string' },
+        product: { type: 'string' },
+        stage: { type: 'string', description: 'all, drafts, reroll, ready, or launched.' },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, v) => [
+          {
+            type: 'text',
+            text: `Creative Gallery (${v.scope}): ${v.counts.drafts} draft(s), ${v.counts.reroll} reroll, ${v.counts.ready} ready, ${v.counts.launched} launched.`,
+          },
+        ],
+      },
+      async execute(args, exec) {
+        return listCreativeGallery({
+          workspaceRoot: exec?.cwd || process.cwd(),
+          store: args.store || '',
+          product: args.product || '',
+          stage: args.stage || 'all',
+        })
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'creative_review_decision',
+      description: 'Move a creative asset between drafts, ready, reroll (with feedback note), and launched folders.',
+      parameters: {
+        relPath: { type: 'string', required: true },
+        decision: { type: 'string', required: true, description: 'approve, reroll, launched, or draft.' },
+        note: { type: 'string' },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, v) => [{ type: 'text', text: `Marked ${v.relPath} as ${v.stage}${v.note ? ' (' + v.note + ')' : ''}.` }],
+      },
+      async execute(args, exec) {
+        return reviewCreativeAsset({
+          workspaceRoot: exec?.cwd || process.cwd(),
+          relPath: args.relPath,
+          decision: args.decision,
+          note: args.note || '',
+        })
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'creative_finish_video',
+      description: 'Master one or more raw video clips into an upload-ready Meta MP4 (9:16, 4:5, or 1:1) using FFmpeg with optional voiceover, background music, and captions.',
+      parameters: {
+        inputPaths: { type: 'array', items: { type: 'string' }, required: true },
+        outputPath: { type: 'string' },
+        audioPath: { type: 'string' },
+        musicPath: { type: 'string' },
+        musicVolume: { type: 'number' },
+        aspect: { type: 'string', description: '9:16, 4:5, or 1:1 (default: 9:16).' },
+        captionsText: { type: 'string' },
+        srtPath: { type: 'string' },
+        maxDurationSec: { type: 'number' },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, v) => [
+          {
+            type: 'text',
+            text: `Finished ${v.aspect} video at ${v.relPath} (${v.width}x${v.height}, ${v.bytes} bytes${v.captionsBurned ? ', captions burned' : ''}).`,
+          },
+        ],
+      },
+      async execute(args, exec) {
+        return finishVideoForMeta({
+          ...args,
+          workspaceRoot: exec?.cwd || process.cwd(),
+        })
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'creative_generate_api',
+      description: 'Generate an image using the configured secondary API-credit provider (Gemini Imagen, OpenAI Images, or custom endpoint). Pauses for owner approval before spending credits.',
+      parameters: {
+        prompt: { type: 'string', required: true },
+        aspectRatio: { type: 'string' },
+        folder: { type: 'string' },
+        prefix: { type: 'string' },
+        provider: { type: 'string' },
+        model: { type: 'string' },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, v) => [{ type: 'text', text: `Generated image via ${v.provider} at ${v.relPath} (${v.bytes} bytes).` }],
+      },
+      async execute(args, exec) {
+        return generateWithApiCredits({
+          ...args,
+          workspaceRoot: exec?.cwd || process.cwd(),
+        })
+      },
+    }),
+  )
 }
 
 export function apply(ctx) {
@@ -594,6 +831,22 @@ export function apply(ctx) {
       scope.connection.rpc.handle('/ecom-creative', (endpoint, payload) =>
         handleCreativeRpc(endpoint, payload),
       )
+      if (scope.webServer && typeof scope.webServer.register === 'function') {
+        try {
+          scope.effect(
+            () =>
+              scope.webServer.register({
+                kind: 'prefix',
+                path: '/ecom-media',
+                auth: 'anonymous',
+                resource: (request) => handleMediaHttpRequest(request, process.cwd()),
+              }),
+            'ecom-creative: media streaming route',
+          )
+        } catch {
+          // ignore if route already registered
+        }
+      }
     })
   } else if (ctx.tools) {
     registerCreativeTools(ctx)

@@ -757,3 +757,204 @@ export function summarizeCooldowns({ stateFile = null, now = Date.now() } = {}) 
   }
   return out
 }
+
+// Creative Studio Gallery, Review Workflow (Draft -> Ready / Reroll / Launched), and Safe Media Resolution
+
+function readMetaMap(creativesDir) {
+  const metaPath = path.join(creativesDir, '.creative-meta.json')
+  try {
+    if (!fs.existsSync(metaPath)) return {}
+    const parsed = JSON.parse(fs.readFileSync(metaPath, 'utf8'))
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeMetaMap(creativesDir, map) {
+  fs.mkdirSync(creativesDir, { recursive: true })
+  const metaPath = path.join(creativesDir, '.creative-meta.json')
+  fs.writeFileSync(metaPath, JSON.stringify(map, null, 2) + '\n', 'utf8')
+}
+
+function findActiveProductFromOps() {
+  try {
+    const opsFile = process.env.ECOM_OPS_STATE_FILE || path.join(os.homedir(), '.dsh', 'ecom-ops', 'state.json')
+    if (!fs.existsSync(opsFile)) return null
+    const parsed = JSON.parse(fs.readFileSync(opsFile, 'utf8'))
+    if (parsed?.active?.store && parsed?.active?.product) {
+      return { store: String(parsed.active.store), product: String(parsed.active.product) }
+    }
+  } catch {
+    // ignore
+  }
+  return null
+}
+
+function resolveCreativesRoot({ workspaceRoot = process.cwd(), store = '', product = '' } = {}) {
+  const root = path.resolve(workspaceRoot)
+  let st = String(store || '').trim()
+  let pr = String(product || '').trim()
+  if (!st || !pr) {
+    const act = findActiveProductFromOps()
+    if (act) {
+      const candidate = path.join(root, 'stores', act.store, 'products', act.product, 'creatives')
+      if (fs.existsSync(candidate)) {
+        return { root, creativesDir: candidate, scope: `${act.store}/${act.product}` }
+      }
+    }
+  } else {
+    const candidate = path.join(root, 'stores', st, 'products', pr, 'creatives')
+    return { root, creativesDir: candidate, scope: `${st}/${pr}` }
+  }
+  return { root, creativesDir: path.join(root, 'creatives'), scope: 'workspace' }
+}
+
+export function resolveSafeMediaFile({ workspaceRoot = process.cwd(), relPath } = {}) {
+  const raw = String(relPath || '').trim().replaceAll('\\', '/')
+  if (!raw || raw.includes('\0') || path.isAbsolute(raw)) {
+    throw new Error('Invalid media path.')
+  }
+  const segments = raw.split('/')
+  if (segments.some((s) => s === '..' || s === '.')) {
+    throw new Error('Path traversal is not allowed.')
+  }
+  const root = path.resolve(workspaceRoot)
+  const storesRoot = path.join(root, 'stores')
+  const creativesRoot = path.join(root, 'creatives')
+  const absPath = path.resolve(root, raw)
+  if (!isInsideDir(storesRoot, absPath) && !isInsideDir(creativesRoot, absPath)) {
+    throw new Error('Access denied: media path must reside inside stores/ or creatives/.')
+  }
+  const st = statOrNull(absPath)
+  if (!st || !st.isFile()) {
+    throw new Error('Media file not found.')
+  }
+  const type = sniffMedia(readHead(absPath))
+  if (!type) {
+    throw new Error('File is not a supported media asset.')
+  }
+  return { absPath, mime: type.mime, kind: type.kind, size: st.size }
+}
+
+function collectMediaFromDir(dir, stage, root, metaMap, out) {
+  if (!fs.existsSync(dir)) return
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isFile() || e.name.startsWith('.')) continue
+    const ext = path.extname(e.name).toLowerCase()
+    if (!MEDIA_EXTS.has(ext)) continue
+    const full = path.join(dir, e.name)
+    const st = statOrNull(full)
+    if (!st) continue
+    const type = sniffMedia(readHead(full))
+    if (!type) continue
+    const relPath = path.relative(root, full).replaceAll('\\', '/')
+    const meta = metaMap[relPath] || metaMap[e.name] || {}
+    out.push({
+      relPath,
+      fileName: e.name,
+      kind: type.kind,
+      mime: type.mime,
+      stage,
+      bytes: st.size,
+      mtimeIso: new Date(st.mtimeMs).toISOString(),
+      mediaUrl: `/ecom-media?path=${encodeURIComponent(relPath)}`,
+      note: meta.note || '',
+      reviewedAt: meta.reviewedAt || null,
+    })
+  }
+}
+
+export function listCreativeGallery({
+  workspaceRoot = process.cwd(),
+  store = '',
+  product = '',
+  stage = 'all',
+} = {}) {
+  const { root, creativesDir, scope } = resolveCreativesRoot({ workspaceRoot, store, product })
+  const metaMap = readMetaMap(creativesDir)
+  const items = []
+  collectMediaFromDir(path.join(creativesDir, 'drafts'), 'drafts', root, metaMap, items)
+  collectMediaFromDir(path.join(creativesDir, 'drafts', '_reroll'), 'reroll', root, metaMap, items)
+  collectMediaFromDir(path.join(creativesDir, 'ready'), 'ready', root, metaMap, items)
+  collectMediaFromDir(path.join(creativesDir, 'launched'), 'launched', root, metaMap, items)
+  // Also surface legacy flat creatives/images and creatives/videos as drafts
+  collectMediaFromDir(path.join(creativesDir, 'images'), 'drafts', root, metaMap, items)
+  collectMediaFromDir(path.join(creativesDir, 'videos'), 'drafts', root, metaMap, items)
+
+  items.sort((a, b) => b.mtimeIso.localeCompare(a.mtimeIso))
+  const counts = {
+    all: items.length,
+    drafts: items.filter((i) => i.stage === 'drafts').length,
+    reroll: items.filter((i) => i.stage === 'reroll').length,
+    ready: items.filter((i) => i.stage === 'ready').length,
+    launched: items.filter((i) => i.stage === 'launched').length,
+  }
+  const filtered = stage && stage !== 'all' ? items.filter((i) => i.stage === stage) : items
+  return {
+    ok: true,
+    scope,
+    creativesDir: path.relative(root, creativesDir).replaceAll('\\', '/'),
+    counts,
+    items: filtered,
+  }
+}
+
+export function reviewCreativeAsset({
+  workspaceRoot = process.cwd(),
+  relPath,
+  decision,
+  note = '',
+} = {}) {
+  const act = String(decision || '').trim().toLowerCase()
+  const stageMap = {
+    approve: 'ready',
+    ready: 'ready',
+    reroll: path.join('drafts', '_reroll'),
+    launched: 'launched',
+    draft: 'drafts',
+    drafts: 'drafts',
+  }
+  if (!stageMap[act]) {
+    throw new Error('decision must be approve, reroll, launched, or draft.')
+  }
+  const root = path.resolve(workspaceRoot)
+  const resolved = resolveSafeMediaFile({ workspaceRoot: root, relPath })
+  const srcRel = path.relative(root, resolved.absPath).replaceAll('\\', '/')
+
+  // Locate owning creatives/ root from the file path
+  const marker = '/creatives/'
+  const idx = srcRel.toLowerCase().indexOf(marker)
+  const creativesDir =
+    idx >= 0 ? path.join(root, srcRel.slice(0, idx), 'creatives') : path.join(root, 'creatives')
+  const destDir = path.join(creativesDir, stageMap[act])
+  fs.mkdirSync(destDir, { recursive: true })
+
+  const targetPath =
+    pathKey(path.dirname(resolved.absPath)) === pathKey(destDir)
+      ? resolved.absPath
+      : pickUniquePath(destDir, path.basename(resolved.absPath), false)
+  if (targetPath !== resolved.absPath) {
+    placeFile(resolved.absPath, targetPath)
+  }
+
+  const destRel = path.relative(root, targetPath).replaceAll('\\', '/')
+  const metaMap = readMetaMap(creativesDir)
+  delete metaMap[srcRel]
+  metaMap[destRel] = {
+    note: String(note || '').trim().slice(0, 300),
+    decision: act,
+    reviewedAt: new Date().toISOString(),
+  }
+  writeMetaMap(creativesDir, metaMap)
+
+  return {
+    ok: true,
+    decision: act,
+    fromRelPath: srcRel,
+    relPath: destRel,
+    stage: act === 'approve' ? 'ready' : act === 'draft' ? 'drafts' : act,
+    note: metaMap[destRel].note,
+    mediaUrl: `/ecom-media?path=${encodeURIComponent(destRel)}`,
+  }
+}

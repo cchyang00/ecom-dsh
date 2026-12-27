@@ -271,6 +271,23 @@ window.__ModuleLoader__.load({
       'creative_cleanup_temp',
       'creative_ingest_downloads',
       'creative_flow_cooldown',
+      'creative_gallery_list',
+      'creative_review_decision',
+      'creative_finish_video',
+      'creative_generate_api',
+      'ecom_workspace_list',
+      'ecom_workspace_create',
+      'ecom_workspace_switch',
+      'ecom_ssot_read',
+      'ecom_ssot_update',
+      'checkpoint_list',
+      'checkpoint_create',
+      'checkpoint_undo',
+      'safety_guard_status',
+      'routine_list',
+      'routine_save',
+      'routine_toggle',
+      'routine_run_now',
       'cua_run_code',
       'computer_use_status',
     ]
@@ -1552,6 +1569,27 @@ button[aria-label^='Context injection'] {
           { label: 'Run /teamwork', text: TEAMWORK_PROMPT },
         ]
       }
+      if (bot.id === 'creative-director') {
+        return [
+          { label: 'Check Flow status', text: 'Check Google Flow status and show me my current creatives in Creative Studio.' },
+          { label: 'Draft 3 ad hooks', text: 'Read our active product SSOT.md and draft 3 crisp video ad hooks with visual directions.' },
+          { label: 'Master a 9:16 video', text: 'List raw clips in creatives/drafts/ and help me master the best one into a 9:16 Meta MP4.' },
+        ]
+      }
+      if (bot.id === 'media-buyer-auditor') {
+        return [
+          { label: 'Run morning audit', text: 'Read our active product SSOT.md targets and prepare a morning ad audit checklist.' },
+          { label: 'Flag bleeders', text: 'Check connected ad accounts for spend with weak return and flag what needs attention.' },
+          { label: 'Compare vs SSOT', text: 'Summarize our target CPA and ROAS from SSOT.md so we know our break-even lines.' },
+        ]
+      }
+      if (bot.id === 'store-support-ops') {
+        return [
+          { label: 'Daily store digest', text: 'Check today\'s store status, open orders, and anything urgent needing my approval.' },
+          { label: 'Draft a customer reply', text: 'Help me draft a calm, clear customer support reply that matches our SSOT.md policy.' },
+          { label: 'Check product SSOT', text: 'Read our active product SSOT.md and STATUS.md and list our next open steps.' },
+        ]
+      }
       return [
         { label: 'Start a task', text: 'Let us work on a new task. Ask me the 1-2 quick details you need first.' },
         { label: 'Walk through your steps', text: 'Show me your exact workflow steps in plain English.' },
@@ -1716,7 +1754,32 @@ button[aria-label^='Context injection'] {
         if (name === 'creative_cleanup_temp') return { title: run ? 'Cleaning temporary uploads' : 'Cleaned temporary uploads', badge: run ? 'Cleaning' : 'Done' }
         if (name === 'creative_ingest_downloads') return { title: run ? 'Saving downloaded creatives' : 'Saved downloaded creatives', badge: run ? 'Saving' : 'Saved' }
         if (name === 'creative_flow_cooldown') return { title: run ? 'Checking Flow pacing' : 'Checked Flow pacing', badge: run ? 'Checking' : 'Safe' }
+        if (name === 'creative_gallery_list') return { title: run ? 'Checking Creative Studio' : 'Checked Creative Studio', badge: run ? 'Checking' : 'Done' }
+        if (name === 'creative_review_decision') return { title: run ? 'Updating creative review' : 'Updated creative stage', badge: run ? 'Moving' : 'Updated' }
+        if (name === 'creative_finish_video') return { title: run ? 'Mastering 9:16 Meta video' : 'Mastered 9:16 Meta video', badge: run ? 'Rendering' : 'Ready' }
+        if (name === 'creative_generate_api') return { title: run ? 'Generating via API credits' : 'Generated via API credits', badge: run ? 'Generating' : 'Done' }
         return { title: run ? 'Running creative step' : 'Finished creative step', badge: run ? 'Working' : 'Done' }
+      }
+      if (name.startsWith('ecom_workspace_') || name.startsWith('ecom_ssot_')) {
+        if (name === 'ecom_workspace_list') return { title: run ? 'Checking store workspaces' : 'Checked store workspaces', badge: run ? 'Checking' : 'Done' }
+        if (name === 'ecom_workspace_create') return { title: run ? 'Creating product workspace' : 'Created product workspace', badge: run ? 'Creating' : 'Ready' }
+        if (name === 'ecom_workspace_switch') return { title: run ? 'Switching active product' : 'Switched active product', badge: run ? 'Switching' : 'Active' }
+        if (name === 'ecom_ssot_read') return { title: run ? 'Reading product SSOT' : 'Read product SSOT', badge: run ? 'Reading' : 'Loaded' }
+        return { title: run ? 'Updating product SSOT' : 'Updated product SSOT', badge: run ? 'Saving' : 'Saved' }
+      }
+      if (name.startsWith('checkpoint_')) {
+        if (name === 'checkpoint_undo') return { title: run ? 'Undoing previous edit' : 'Rewound previous edit', badge: run ? 'Rewinding' : 'Restored' }
+        if (name === 'checkpoint_create') return { title: run ? 'Saving safety checkpoint' : 'Saved safety checkpoint', badge: run ? 'Saving' : 'Safe' }
+        return { title: run ? 'Checking undo history' : 'Checked undo history', badge: run ? 'Checking' : 'Done' }
+      }
+      if (name === 'safety_guard_status') {
+        return { title: run ? 'Checking spend cap & approvals' : 'Checked spend cap & approvals', badge: run ? 'Checking' : 'Safe' }
+      }
+      if (name.startsWith('routine_')) {
+        if (name === 'routine_run_now') return { title: run ? 'Running scheduled routine' : 'Triggered routine', badge: run ? 'Running' : 'Sent' }
+        if (name === 'routine_save') return { title: run ? 'Saving routine schedule' : 'Saved routine schedule', badge: run ? 'Saving' : 'Saved' }
+        if (name === 'routine_toggle') return { title: run ? 'Updating routine switch' : 'Updated routine switch', badge: run ? 'Updating' : 'Done' }
+        return { title: run ? 'Checking routines' : 'Checked routines', badge: run ? 'Checking' : 'Done' }
       }
       if (name === 'cua_run_code' || name === 'computer_use_status') {
         return { title: run ? 'Working on screen' : 'Finished screen step', badge: run ? 'On screen' : 'Done' }
@@ -1832,6 +1895,23 @@ button[aria-label^='Context injection'] {
       return function SidebarBotsPanel({ wide }) {
         const [bots, setBots] = React.useState(cachedBotsList)
         const [activeBotId, setActiveBot] = React.useState(activeBotIdCache)
+        const [StorePill, setStorePill] = React.useState(() =>
+          typeof window !== 'undefined' ? window.__ECOM_OPS_STORE_PILL__ || null : null,
+        )
+
+        React.useEffect(() => {
+          const onPill = () => {
+            if (typeof window !== 'undefined') {
+              setStorePill(() => window.__ECOM_OPS_STORE_PILL__ || null)
+            }
+          }
+          if (typeof window !== 'undefined') {
+            window.addEventListener('ecom-ops-pill-ready', onPill)
+            onPill()
+            return () => window.removeEventListener('ecom-ops-pill-ready', onPill)
+          }
+          return undefined
+        }, [])
 
         React.useEffect(() => {
           void ensureBotsLoaded(ctx)
@@ -1875,6 +1955,7 @@ button[aria-label^='Context injection'] {
         return h(
           'div',
           { className: 'eb-side-root' },
+          StorePill ? h(StorePill, { wide }) : null,
           h(
             'div',
             { className: 'eb-side-section' },
@@ -1955,9 +2036,22 @@ button[aria-label^='Context injection'] {
     function createSidebarBottomMore(ctx) {
       return function SidebarBottomMore({ wide }) {
         const [open, setOpen] = React.useState(false)
+        const [pendingApprovals, setPendingApprovals] = React.useState(0)
         const [pos, setPos] = React.useState({ left: 12, bottom: 56 })
         const btnRef = React.useRef(null)
         const menuRef = React.useRef(null)
+
+        React.useEffect(() => {
+          const onPending = (ev) => {
+            const count = ev && ev.detail ? Number(ev.detail.count) || 0 : 0
+            setPendingApprovals(count)
+          }
+          if (typeof window !== 'undefined') {
+            window.addEventListener('ecom-ops-pending', onPending)
+            return () => window.removeEventListener('ecom-ops-pending', onPending)
+          }
+          return undefined
+        }, [])
 
         React.useEffect(() => {
           if (!open) return
@@ -2011,6 +2105,26 @@ button[aria-label^='Context injection'] {
             },
           },
           {
+            label: 'Creative Studio',
+            desc: 'Review clips, Approve/Reroll & 9:16 finish',
+            onClick: () => goPanel('ecom-creative-studio'),
+          },
+          {
+            label: 'Routines',
+            desc: 'Scheduled checks & alert channels',
+            onClick: () => goPanel('ecom-routines'),
+          },
+          {
+            label: pendingApprovals > 0 ? 'Approvals & Undo (' + pendingApprovals + ')' : 'Approvals & Undo',
+            desc: 'Spend caps, approvals & 1-click rewind',
+            onClick: () => goPanel('ecom-safety'),
+          },
+          {
+            label: 'Setup & Remote QR',
+            desc: '4-step setup & phone QR pairing',
+            onClick: () => goPanel('ecom-onboarding'),
+          },
+          {
             label: 'New Plain Chat',
             desc: 'Start without a specific bot',
             onClick: () => {
@@ -2023,11 +2137,6 @@ button[aria-label^='Context injection'] {
             desc: 'Connected apps and tools',
             onClick: () => goPanel('plugins'),
           },
-          {
-            label: 'Automations',
-            desc: 'Scheduled tasks',
-            onClick: () => goPanel('schedules'),
-          },
         ]
 
         return h(
@@ -2038,12 +2147,25 @@ button[aria-label^='Context injection'] {
             {
               ref: btnRef,
               type: 'button',
-              title: 'Manage bots, plugins, and chats',
+              title: 'Manage bots, creative studio, routines, and approvals',
               className: 'eb-more-btn' + (wide ? '' : ' eb-more-btn-rail'),
               onClick: toggle,
             },
             h(GridIcon, { size: 15 }),
             wide ? h('span', null, 'Manage') : null,
+            pendingApprovals > 0
+              ? h('span', {
+                  style: {
+                    width: 7,
+                    height: 7,
+                    borderRadius: 999,
+                    background: '#dc2626',
+                    display: 'inline-block',
+                    marginLeft: wide ? 2 : 0,
+                  },
+                  title: pendingApprovals + ' pending approval(s)',
+                })
+              : null,
           ),
           open
             ? h(
