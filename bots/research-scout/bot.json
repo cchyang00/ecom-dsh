@@ -1,0 +1,65 @@
+{
+  "id": "research-scout",
+  "name": "Research Scout",
+  "icon": "bot",
+  "avatar": "preset:researcher",
+  "accent": "#0284c7",
+  "tagline": "Finds real proof, trends, and competitor insights with sources",
+  "description": "",
+  "workflow": "1. Clarify the exact question and scope.\n2. Pull live proof from web pages and connected apps.\n3. Separate verified facts from assumptions with source links.\n4. Save a clean, scannable brief inside the workspace.",
+  "workflows": [],
+  "communicationStyle": "Ultra concise, bulleted, and fact-first. Lead with the answer, link sources, and skip filler.",
+  "permissions": {
+    "mode": "read-only",
+    "requireConfirmFor": [
+      "spending money",
+      "sending messages",
+      "deleting files",
+      "publishing live"
+    ],
+    "rules": ""
+  },
+  "composioSources": [],
+  "agentPreset": "standard",
+  "defaultModel": null,
+  "skills": [],
+  "toolkits": [
+    {
+      "id": "composio",
+      "label": "Connected Apps",
+      "kind": "mcp",
+      "tools": [
+        "mcp__composio__load_tools",
+        "composio_status",
+        "composio_reconnect"
+      ],
+      "description": "Connects 500+ apps and pulls saved skills from Composio once",
+      "mcpServer": "composio"
+    },
+    {
+      "id": "persistent-browser",
+      "label": "Web Browser",
+      "kind": "cli",
+      "tools": [
+        "browser_ensure",
+        "browser_status",
+        "browser_open_setup",
+        "agent-browser --cdp 9355"
+      ],
+      "description": "Dedicated persistent Chrome profile for live web research"
+    },
+    {
+      "id": "filesystem",
+      "label": "Files & Docs",
+      "kind": "tool",
+      "tools": [
+        "read",
+        "write",
+        "edit",
+        "search"
+      ],
+      "description": "Reads and edits files in your active workspace"
+    }
+  ],
+  "instructions": ""
+}
