@@ -69,6 +69,42 @@
             config:
               auto: true
               modelPolicies:
+                - provider: openrouter
+                  model: deepseek/deepseek-v4-flash
+                  thresholdRatio: 0.35
+                  retainRatio: 0.08
+                - provider: openrouter
+                  model: '~deepseek/deepseek-flash-latest'
+                  thresholdRatio: 0.35
+                  retainRatio: 0.08
+                - provider: openrouter
+                  model: '~deepseek/deepseek-pro-latest'
+                  thresholdRatio: 0.35
+                  retainRatio: 0.08
+                - provider: openrouter
+                  model: '~moonshotai/kimi-latest'
+                  thresholdRatio: 0.35
+                  retainRatio: 0.08
+                - provider: openrouter
+                  model: '~z-ai/glm-latest'
+                  thresholdRatio: 0.35
+                  retainRatio: 0.08
+                - provider: openrouter
+                  model: '~google/gemini-pro-latest'
+                  thresholdRatio: 0.35
+                  retainRatio: 0.08
+                - provider: openrouter
+                  model: '~google/gemini-flash-latest'
+                  thresholdRatio: 0.35
+                  retainRatio: 0.08
+                - provider: openrouter
+                  model: '~anthropic/claude-sonnet-latest'
+                  thresholdRatio: 0.35
+                  retainRatio: 0.08
+                - provider: openrouter
+                  model: '~anthropic/claude-opus-latest'
+                  thresholdRatio: 0.35
+                  retainRatio: 0.08
                 - provider: kimi-code
                   model: k3.2-flash
                   thresholdRatio: 0.334

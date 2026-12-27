@@ -70,6 +70,7 @@ if (cmd === 'init') {
   const homeEnv = parseDotEnv(homeEnvFile)
 
   const expected = [
+    { key: 'OPENROUTER_API_KEY', group: 'Model' },
     { key: 'KIMI_CODE_API_KEY', group: 'Model' },
     { key: 'MOONSHOT_API_KEY', group: 'Model' },
     { key: 'DASHSCOPE_API_KEY', group: 'Model' },

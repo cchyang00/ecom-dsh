@@ -1015,6 +1015,7 @@ window.__ModuleLoader__.load({
               h(
                 'select',
                 { className: 'eo-select', value: provider, onChange: (e) => setProvider(e.target.value) },
+                h('option', { value: 'openrouter' }, 'OpenRouter (All Models: DeepSeek, Kimi, Qwen, GLM, Claude, GPT, Gemini)'),
                 h('option', { value: 'kimi-code' }, 'Kimi Code Plan (K3.2 Flash)'),
                 h('option', { value: 'moonshot' }, 'Moonshot API'),
                 h('option', { value: 'alibaba' }, 'Alibaba Coding (Qwen)'),

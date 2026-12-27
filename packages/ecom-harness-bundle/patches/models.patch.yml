@@ -6,6 +6,16 @@
 # or `$DSH_HOME/.env`. Never hardcode API keys here.
 
 - insert:
+    # OpenRouter unified gateway (one key unlocks DeepSeek, Kimi, Qwen, GLM, Claude, GPT, Gemini, and 400+ models).
+    # Uses pi-ai's built-in OpenRouter catalog automatically (omit `api` and `models` so all catalog models resolve natively).
+    # Keys: https://openrouter.ai/keys
+    - id: llm-pi-ai-openrouter
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: openrouter
+        displayName: OpenRouter (All Models)
+        apiKeyEnv: OPENROUTER_API_KEY
+
     # Kimi Code Plan membership endpoint (OpenAI-compatible).
     # Verified live against https://api.kimi.ai/coding/v1 (Plus plan includes k3.2-flash, k3.1-pro, kimi-for-coding).
     - id: llm-pi-ai-kimi-code

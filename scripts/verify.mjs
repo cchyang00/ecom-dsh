@@ -29,6 +29,7 @@ const dumpRes = runNodeScriptOrExit(
 )
 const dumpOut = dumpRes.stdout
 const needles = [
+  'llm-pi-ai-openrouter',
   'llm-pi-ai-kimi-code',
   'llm-pi-ai-kimi',
   'llm-pi-ai-alibaba-studio',
@@ -1244,6 +1245,17 @@ try {
   assert.ok(svg.startsWith('<svg') && svg.includes('<path d='))
 
   // Onboarding status + safe .env key writer (strictly in temp dir)
+  assert.equal(opsOb.PROVIDER_ENV_KEYS.openrouter, 'OPENROUTER_API_KEY')
+  const fakeOrKey = 'test_openrouter_placeholder_123456'
+  const savedOrKey = opsOb.saveModelApiKey({
+    workspaceRoot: opsWsRoot,
+    provider: 'openrouter',
+    apiKey: fakeOrKey,
+  })
+  assert.equal(savedOrKey.envVar, 'OPENROUTER_API_KEY')
+  assert.ok(!('apiKey' in savedOrKey), 'saveModelApiKey must never return raw key')
+  delete process.env.OPENROUTER_API_KEY
+
   const fakeKey = 'test_placeholder_1234567890'
   const savedKey = opsOb.saveModelApiKey({
     workspaceRoot: opsWsRoot,
@@ -1254,7 +1266,7 @@ try {
   assert.ok(!('apiKey' in savedKey), 'saveModelApiKey must never return raw key')
   delete process.env.KIMI_CODE_API_KEY
   const obStatus = opsOb.getOnboardingStatus({ workspaceRoot: opsWsRoot, stateFile: opsStateFile })
-  assert.equal(obStatus.configuredProvider, 'kimi-code')
+  assert.equal(obStatus.configuredProvider, 'openrouter')
   assert.equal(obStatus.readyCount >= 2, true)
   console.log('  OK: Routines (3 templates, due check, history), offline SVG QR, and safe onboarding passed')
 

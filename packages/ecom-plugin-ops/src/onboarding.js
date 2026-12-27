@@ -8,6 +8,7 @@ import { renderQrSvg } from './qr.js'
 import { listStoresAndProducts, loadOpsState, saveOpsState } from './workspace-store.js'
 
 export const PROVIDER_ENV_KEYS = Object.freeze({
+  openrouter: 'OPENROUTER_API_KEY',
   'kimi-code': 'KIMI_CODE_API_KEY',
   moonshot: 'MOONSHOT_API_KEY',
   alibaba: 'ALIBABA_CODING_API_KEY',
@@ -72,7 +73,7 @@ export function getOnboardingStatus({ workspaceRoot = process.cwd(), ctx = null,
     {
       id: 'model',
       title: 'Add Model API Key',
-      desc: modelReady ? `Connected (${configuredProvider})` : 'Paste your Kimi, GLM, Qwen, DeepSeek, or Gemini key.',
+      desc: modelReady ? `Connected (${configuredProvider})` : 'Paste your OpenRouter, Kimi, GLM, Qwen, DeepSeek, or Gemini key.',
       ready: modelReady,
     },
     {

@@ -13,6 +13,16 @@ function resolveDefaultPresetSkillsDir() {
 }
 
 export const COMPACTION_350K_POLICIES = [
+  // OpenRouter unified gateway (1M-context routes -> ~350k trigger, ~80k tail)
+  { provider: 'openrouter', model: 'deepseek/deepseek-v4-flash', thresholdRatio: 0.35, retainRatio: 0.08 },
+  { provider: 'openrouter', model: '~deepseek/deepseek-flash-latest', thresholdRatio: 0.35, retainRatio: 0.08 },
+  { provider: 'openrouter', model: '~deepseek/deepseek-pro-latest', thresholdRatio: 0.35, retainRatio: 0.08 },
+  { provider: 'openrouter', model: '~moonshotai/kimi-latest', thresholdRatio: 0.35, retainRatio: 0.08 },
+  { provider: 'openrouter', model: '~z-ai/glm-latest', thresholdRatio: 0.35, retainRatio: 0.08 },
+  { provider: 'openrouter', model: '~google/gemini-pro-latest', thresholdRatio: 0.35, retainRatio: 0.08 },
+  { provider: 'openrouter', model: '~google/gemini-flash-latest', thresholdRatio: 0.35, retainRatio: 0.08 },
+  { provider: 'openrouter', model: '~anthropic/claude-sonnet-latest', thresholdRatio: 0.35, retainRatio: 0.08 },
+  { provider: 'openrouter', model: '~anthropic/claude-opus-latest', thresholdRatio: 0.35, retainRatio: 0.08 },
   // Kimi Code Plan (1,048,576 window -> ~350k trigger, ~80k tail)
   { provider: 'kimi-code', model: 'k3.2-flash', thresholdRatio: 0.334, retainRatio: 0.08 },
   { provider: 'kimi-code', model: 'k3.1-pro', thresholdRatio: 0.334, retainRatio: 0.08 },

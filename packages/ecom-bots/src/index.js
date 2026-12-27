@@ -103,7 +103,8 @@ export function findBotsRoot(hintCwd) {
 export function computeReadiness(rootDir, ctx = null) {
   const root = rootDir || findBotsRoot()
   let modelReady = Boolean(
-    process.env.KIMI_CODE_API_KEY ||
+    process.env.OPENROUTER_API_KEY ||
+      process.env.KIMI_CODE_API_KEY ||
       process.env.MOONSHOT_API_KEY ||
       process.env.ALIBABA_CODING_API_KEY ||
       process.env.ALIBABA_MODEL_STUDIO_API_KEY ||
@@ -114,7 +115,7 @@ export function computeReadiness(rootDir, ctx = null) {
     const envPath = path.join(root, '.env')
     if (fs.existsSync(envPath)) {
       const envText = fs.readFileSync(envPath, 'utf8')
-      modelReady = /^(KIMI_CODE_API_KEY|MOONSHOT_API_KEY|ALIBABA_CODING_API_KEY|ALIBABA_MODEL_STUDIO_API_KEY|GLM_CODING_API_KEY|DEEPSEEK_API_KEY)=.+$/m.test(
+      modelReady = /^(OPENROUTER_API_KEY|KIMI_CODE_API_KEY|MOONSHOT_API_KEY|ALIBABA_CODING_API_KEY|ALIBABA_MODEL_STUDIO_API_KEY|GLM_CODING_API_KEY|DEEPSEEK_API_KEY)=.+$/m.test(
         envText,
       )
     }
