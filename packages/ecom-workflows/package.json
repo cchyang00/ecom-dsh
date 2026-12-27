@@ -23,6 +23,7 @@
     "@deepseek-ai/dsh-tools": "0.3.0-rc.5"
   },
   "dsh": {
+    "enabled": false,
     "bundle": {
       "patch": "./cordis.patch.yml"
     },

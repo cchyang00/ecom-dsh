@@ -10,7 +10,7 @@ import {
   runNodeScriptOrExit,
   runPnpmOrExit,
 } from './_lib.mjs'
-import { discoverWorkspaceBundles } from './update.mjs'
+import { discoverWorkspaceBundles, pruneDisabledProfileBundles } from './update.mjs'
 
 const PROFILE = 'web'
 const PROFILE_PKG = path.join(DSH_HOME, 'profiles', PROFILE, 'package.json')
@@ -75,6 +75,7 @@ runPnpmOrExit([
   'add',
   ...workspaceBundles,
 ])
+pruneDisabledProfileBundles(PROFILE, ROOT_DIR)
 
 console.log('\n=== 6. Initialize .env ===')
 runNodeScriptOrExit(path.join(ROOT_DIR, 'scripts', 'env.mjs'), ['init'])

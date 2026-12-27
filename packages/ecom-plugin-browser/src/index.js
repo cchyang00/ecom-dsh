@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,11 +11,10 @@ const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const SKILL_PATH = path.join(PLUGIN_ROOT, 'skills', 'persistent-browser', 'SKILL.md')
 const DEFAULT_PORT = 9355
 const RESERVED_PORTS = new Set([9344])
-const STARTER_SETUP_URLS = [
+export const STARTER_SETUP_URLS = [
   'https://accounts.google.com/',
+  'https://labs.google/fx/tools/flow',
   'https://www.amazon.com/',
-  'https://admin.shopify.com/',
-  'https://business.facebook.com/',
 ]
 
 export function getBrowserPort() {
@@ -233,6 +232,67 @@ function readPersistentBrowserSkill() {
   }
 }
 
+function runAgentBrowserProbe(port) {
+  const repoRoot = path.resolve(PLUGIN_ROOT, '..', '..')
+  const binName = process.platform === 'win32' ? 'agent-browser.cmd' : 'agent-browser'
+  const localBin = path.join(repoRoot, 'node_modules', '.bin', binName)
+  const useLocal = fs.existsSync(localBin)
+  const rawCmd = useLocal ? localBin : process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+  const cmd = process.platform === 'win32' && rawCmd.includes(' ') ? `"${rawCmd}"` : rawCmd
+  const args = useLocal
+    ? ['--cdp', String(port), 'tab', 'list']
+    : ['exec', 'agent-browser', '--cdp', String(port), 'tab', 'list']
+  try {
+    const res = spawnSync(cmd, args, {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      timeout: 8000,
+      shell: process.platform === 'win32',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const combined = `${res.stdout || ''}\n${res.stderr || ''}`.trim()
+    return {
+      cliOk: res.status === 0,
+      cliOutputTail: combined.split(/\r?\n/).slice(-6).join('\n'),
+    }
+  } catch (err) {
+    return {
+      cliOk: false,
+      cliOutputTail: err instanceof Error ? err.message : String(err),
+    }
+  }
+}
+
+export async function testPersistentBrowser({ ensure = true, runCli = true } = {}) {
+  const status = ensure ? await ensureBrowser() : await getBrowserStatus()
+  const profilePersisted =
+    fs.existsSync(status.profileDir) &&
+    (fs.existsSync(path.join(status.profileDir, 'Local State')) ||
+      fs.existsSync(path.join(status.profileDir, 'Default')))
+  const cli =
+    runCli && status.running
+      ? runAgentBrowserProbe(status.port)
+      : { cliOk: !runCli, cliOutputTail: '' }
+  const ok = Boolean(status.running && profilePersisted && cli.cliOk)
+  const parts = [
+    status.running ? `Port ${status.port} live` : `Port ${status.port} stopped`,
+    profilePersisted ? 'Profile saved on disk' : 'Profile not initialized yet',
+    runCli ? (cli.cliOk ? 'agent-browser connected' : 'agent-browser probe failed') : 'CLI probe skipped',
+  ]
+  return {
+    ok,
+    port: status.port,
+    cdpUrl: status.cdpUrl,
+    profileDir: status.profileDir,
+    profilePersisted,
+    browserVersion: status.browserVersion,
+    tabCount: Array.isArray(status.tabs) ? status.tabs.length : 0,
+    cliOk: cli.cliOk,
+    cliOutputTail: cli.cliOutputTail,
+    summary: parts.join(' | '),
+  }
+}
+
 export async function handleBrowserRpc(endpoint, payload) {
   try {
     const body = payload && typeof payload === 'object' ? payload : {}
@@ -242,6 +302,15 @@ export async function handleBrowserRpc(endpoint, payload) {
     if (endpoint === 'ensure') {
       const urls = Array.isArray(body.urls) ? body.urls : []
       return { ok: true, value: await ensureBrowser({ urls }) }
+    }
+    if (endpoint === 'test') {
+      return {
+        ok: true,
+        value: await testPersistentBrowser({
+          ensure: body.ensure !== false,
+          runCli: body.runCli !== false,
+        }),
+      }
     }
     if (endpoint === 'openSetup') {
       const urls =
@@ -351,12 +420,12 @@ function registerBrowserTools(tCtx) {
     defineTool({
       name: 'browser_open_setup',
       description:
-        'Open the visible Persistent Agent Browser window with sign-in tabs so the user can log in once (Google, Amazon, Shopify, Meta Business, or custom URLs).',
+        'Open the visible Persistent Agent Browser window with sign-in tabs so the user can log in once (Google, Google Flow, Amazon, or custom URLs). Meta Ads and Shopify use Composio OAuth.',
       parameters: {
         urls: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Optional custom sign-in URLs. Defaults to Google, Amazon, Shopify, and Meta Business.',
+          description: 'Optional custom sign-in URLs. Defaults to Google, Google Flow, and Amazon.',
         },
       },
       output: {

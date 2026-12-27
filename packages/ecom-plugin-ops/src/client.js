@@ -298,6 +298,198 @@ window.__ModuleLoader__.load({
         background: rgba(77, 107, 254, 0.08);
         color: var(--dsw-alias-label-primary, #111827);
       }
+
+      /* Lean workspace-first sidebar: keep native New Session & Workspaces, hide noisy top nav. */
+      [data-sidebar-scrollport] > nav {
+        display: none !important;
+      }
+      [data-sidebar-scrollport] button[aria-label='Search sessions'],
+      [data-sidebar-scrollport] button[aria-label='View options'],
+      [data-sidebar-scrollport] button[aria-label='Add workspace'] {
+        opacity: 0.55;
+        transition: opacity 0.14s ease;
+      }
+      [data-sidebar-scrollport] button[aria-label='Search sessions']:hover,
+      [data-sidebar-scrollport] button[aria-label='View options']:hover,
+      [data-sidebar-scrollport] button[aria-label='Add workspace']:hover {
+        opacity: 1;
+      }
+      /* Single-row bottom footer combining Manage and More cleanly side by side. */
+      [class*='_footArea']:has([data-slot='sidebar.footer.action']) {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 4px !important;
+        padding: 6px 8px 8px !important;
+      }
+      [class*='_footArea']:has([data-slot='sidebar.footer.action']) > [class*='_footerActions'],
+      [class*='_footArea']:has([data-slot='sidebar.footer.action']) > [class*='_settingsArea'] {
+        flex: 0 0 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+      }
+      [class*='_collapsed'] [class*='_footArea']:has([data-slot='sidebar.footer.action']) {
+        flex-direction: column !important;
+        justify-content: center !important;
+        padding: 6px 4px 8px !important;
+      }
+      /* Clean chat UI: hide developer chrome and elevate the composer bar. */
+      [class*='wSkVaW_tabs'],
+      [class*='_viewTabs'],
+      [class*='_viewsMoreAnchor'],
+      [class*='_viewsMore'],
+      [data-slot='conversation.composer.dock'],
+      button[aria-label*='context used'],
+      [class*='Q51KRG_root'],
+      button[aria-label^='Usage '],
+      button[aria-label^='Context injection'] {
+        display: none !important;
+      }
+      [data-slot='conversation.composer.bar'] {
+        border-radius: 22px !important;
+        border: 1px solid rgba(17, 24, 39, 0.09) !important;
+        background: var(--dsw-alias-bg-base, #ffffff) !important;
+        box-shadow: 0 8px 28px rgba(17, 24, 39, 0.06), 0 1px 3px rgba(17, 24, 39, 0.04) !important;
+        transition: box-shadow 0.18s ease, border-color 0.18s ease !important;
+      }
+      .eo-more-wrap {
+        position: relative;
+        width: auto;
+      }
+      .eo-more-btn {
+        width: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 9px;
+        border-radius: 9px;
+        border: none;
+        background: transparent;
+        color: var(--dsw-alias-label-secondary, #6b7280);
+        font-size: 12.5px;
+        font-weight: 550;
+        font-family: inherit;
+        cursor: pointer;
+        box-sizing: border-box;
+        white-space: nowrap;
+      }
+      .eo-more-btn:hover {
+        background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
+        color: var(--dsw-alias-label-primary, #111827);
+      }
+      .eo-more-btn-rail {
+        width: 34px;
+        height: 34px;
+        justify-content: center;
+        padding: 0;
+      }
+      .eo-more-menu {
+        position: fixed;
+        z-index: 12000;
+        min-width: 220px;
+        padding: 6px;
+        border-radius: 14px;
+        border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
+        background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-base, #ffffff));
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.2);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .eo-more-item {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1px;
+        padding: 8px 10px;
+        border-radius: 9px;
+        border: none;
+        background: transparent;
+        color: var(--dsw-alias-label-primary, #111827);
+        text-align: left;
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .eo-more-item:hover {
+        background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.09));
+      }
+      .eo-more-item-title {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .eo-more-item-desc {
+        font-size: 11px;
+        color: var(--dsw-alias-label-tertiary, #9ca3af);
+      }
+      .eo-tool-card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px 11px;
+        border-radius: 12px;
+        border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
+        background: var(--dsw-alias-bg-layer-1, #f9fafb);
+        font-size: 12.5px;
+        color: var(--dsw-alias-label-primary, #111827);
+      }
+      .eo-tool-card-err {
+        border-color: rgba(220, 38, 38, 0.3);
+        background: rgba(220, 38, 38, 0.05);
+      }
+      .eo-tool-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .eo-tool-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        flex-shrink: 0;
+      }
+      .eo-tool-dot-running { background: #4d6bfe; }
+      .eo-tool-dot-ok { background: #10b981; }
+      .eo-tool-dot-error { background: #dc2626; }
+      .eo-tool-dot-stopped { background: #9ca3af; }
+      .eo-tool-title {
+        font-weight: 600;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .eo-tool-badge {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--dsw-alias-label-secondary, #6b7280);
+        flex-shrink: 0;
+      }
+      .eo-tool-toggle {
+        border: none;
+        background: transparent;
+        color: var(--dsw-alias-brand-primary, #4d6bfe);
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 2px 4px;
+      }
+      .eo-tool-body {
+        margin: 0;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: var(--dsw-alias-bg-base, #ffffff);
+        border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 11px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 220px;
+        overflow-y: auto;
+      }
     `
 
     function ensureStyles() {
@@ -1020,9 +1212,23 @@ window.__ModuleLoader__.load({
           }
         }
 
+        const testBrowser = async () => {
+          setMsg('Testing Persistent Browser on port 9355...')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-browser', 'test', { ensure: true, runCli: true })
+            if (res && res.ok && res.value) {
+              setMsg(res.value.summary || (res.value.ok ? 'Persistent Browser passed.' : 'Persistent Browser needs attention.'))
+            } else {
+              setMsg((res && res.error && res.error.message) || 'Open ... More -> Settings -> Browser to test Persistent Browser.')
+            }
+          } catch {
+            setMsg('Open ... More -> Settings -> Browser to test Persistent Browser.')
+          }
+        }
+
         const openBrowser = async () => {
-          const res = await ctx.connection.rpc.call('/ecom-creative', 'open', { surface: 'flow' }).catch(() => null)
-          setMsg(res && res.ok ? 'Opened Google Flow in Persistent Browser. Sign in once.' : 'Open Settings -> Browser to launch Persistent Browser.')
+          const res = await ctx.connection.rpc.call('/ecom-browser', 'openSetup', {}).catch(() => null)
+          setMsg(res && res.ok ? 'Opened Persistent Browser sign-in window (port 9355). Log in once.' : 'Open ... More -> Settings -> Browser to launch Persistent Browser.')
         }
 
         const steps = (status && status.steps) || []
@@ -1070,7 +1276,14 @@ window.__ModuleLoader__.load({
               ),
               h('input', { type: 'password', className: 'eo-input', placeholder: 'Paste API key...', value: apiKey, onChange: (e) => setApiKey(e.target.value) }),
             ),
-            h('div', { className: 'eo-btns' }, h('button', { type: 'button', className: 'eo-btn eo-btn-primary eo-btn-sm', onClick: saveKey }, 'Save Key to .env'), h('button', { type: 'button', className: 'eo-btn eo-btn-sm', onClick: openBrowser }, 'Open Google Flow Sign-In')),
+            h(
+              'div',
+              { className: 'eo-btns' },
+              h('button', { type: 'button', className: 'eo-btn eo-btn-primary eo-btn-sm', onClick: saveKey }, 'Save Key to .env'),
+              h('button', { type: 'button', className: 'eo-btn eo-btn-sm', onClick: testBrowser }, 'Start / Test Browser'),
+              h('button', { type: 'button', className: 'eo-btn eo-btn-sm', onClick: openBrowser }, 'Open Browser Sign-In'),
+            ),
+            h('p', { className: 'eo-note' }, 'For Meta Ads and Shopify accounts, open ... More -> Settings -> Composio and sign in with 1-click OAuth.'),
           ),
           h(
             'div',
@@ -1267,20 +1480,332 @@ window.__ModuleLoader__.load({
       }
     }
 
+    const WORKER_TOOL_NAMES = [
+      'read', 'read_file', 'write', 'write_file', 'edit', 'edit_file', 'apply_patch',
+      'bash', 'pwsh', 'grep', 'glob', 'find', 'ls', 'list_dir',
+      'web_search', 'web_fetch', 'skill', 'todo_write',
+      'subagent', 'subagent_fork', 'subagent_control', 'run_code',
+      'memory_read', 'memory_write', 'memory_search',
+      'composio_status', 'composio_reconnect',
+      'mcp__composio__load_tools', 'mcp__composio__COMPOSIO_SEARCH_TOOLS',
+      'mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL', 'mcp__composio__COMPOSIO_MANAGE_CONNECTIONS',
+      'mcp__composio__COMPOSIO_SEARCH_SKILLS', 'mcp__composio__COMPOSIO_USE_SKILL',
+      'mcp__composio__COMPOSIO_GET_TOOL_SCHEMAS', 'mcp__composio__COMPOSIO_WAIT_FOR_CONNECTIONS',
+      'browser_ensure', 'browser_status', 'browser_open_setup',
+      'creative_flow_status', 'creative_flow_open', 'creative_stage_upload',
+      'creative_cleanup_temp', 'creative_ingest_downloads', 'creative_flow_cooldown',
+      'creative_gallery_list', 'creative_review_decision', 'creative_finish_video',
+      'creative_generate_api', 'creative_tts',
+      'ecom_workspace_list', 'ecom_workspace_create', 'ecom_workspace_switch',
+      'ecom_ssot_read', 'ecom_ssot_update',
+      'checkpoint_list', 'checkpoint_create', 'checkpoint_undo', 'safety_guard_status',
+      'cua_run_code', 'computer_use_status',
+    ]
+
+    function GridIcon(props) {
+      const sz = (props && props.size) || 15
+      return h(
+        'svg',
+        {
+          width: sz,
+          height: sz,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.9,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        },
+        h('rect', { x: 3, y: 3, width: 7, height: 7, rx: 1.5 }),
+        h('rect', { x: 14, y: 3, width: 7, height: 7, rx: 1.5 }),
+        h('rect', { x: 3, y: 14, width: 7, height: 7, rx: 1.5 }),
+        h('rect', { x: 14, y: 14, width: 7, height: 7, rx: 1.5 }),
+      )
+    }
+
+    function friendlyBaseName(p) {
+      const raw = String(p || '').replace(/\\/g, '/').trim()
+      if (!raw) return 'file'
+      const parts = raw.split('/').filter(Boolean)
+      return parts[parts.length - 1] || raw
+    }
+
+    function safeParseToolArgs(block, phase) {
+      if (phase === 'preparing') return {}
+      if (block && block.args && typeof block.args === 'object' && !Array.isArray(block.args)) {
+        return block.args
+      }
+      const raw = phase === 'result' ? (block && block.call ? block.call.argsRaw : null) : block ? block.argsRaw : null
+      if (!raw || typeof raw !== 'string') return {}
+      try {
+        const parsed = JSON.parse(raw)
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+      } catch {
+        return {}
+      }
+    }
+
+    function extractToolResultText(block, phase) {
+      if (phase !== 'result' || !block || !Array.isArray(block.content)) return ''
+      return block.content
+        .filter((c) => c && c.type === 'text' && typeof c.text === 'string')
+        .map((c) => c.text)
+        .join('\n')
+        .trim()
+    }
+
+    function describeWorkerTool(toolName, args, status) {
+      const run = status === 'running'
+      const name = String(toolName || '')
+      const targetFile = friendlyBaseName(args.Path || args.path || args.filePath || args.file || '')
+      if (status === 'error') {
+        if (name === 'bash' || name === 'pwsh') return { title: 'Background check hit a snag', badge: 'Needs review' }
+        return { title: 'Could not finish this step', badge: 'Needs review' }
+      }
+      if (name === 'read' || name === 'read_file') return { title: (run ? 'Opening ' : 'Opened ') + targetFile, badge: run ? 'Reading' : 'Done' }
+      if (name === 'write' || name === 'write_file') return { title: (run ? 'Saving ' : 'Saved ') + targetFile, badge: run ? 'Writing' : 'Saved' }
+      if (name === 'edit' || name === 'edit_file' || name === 'apply_patch') return { title: (run ? 'Updating ' : 'Updated ') + targetFile, badge: run ? 'Editing' : 'Updated' }
+      if (name === 'grep' || name === 'glob' || name === 'find' || name === 'ls' || name === 'list_dir') return { title: run ? 'Checking project files' : 'Checked project files', badge: run ? 'Searching' : 'Done' }
+      if (name === 'web_search') return { title: run ? 'Searching the web' : 'Searched the web', badge: run ? 'Browsing' : 'Done' }
+      if (name === 'web_fetch') return { title: run ? 'Reading a webpage' : 'Read a webpage', badge: run ? 'Reading' : 'Done' }
+      if (name === 'bash' || name === 'pwsh') return { title: run ? 'Running a background check' : 'Finished a background check', badge: run ? 'Working' : 'Done' }
+      if (name === 'skill') return { title: (run ? 'Reading guide: ' : 'Read guide: ') + (args.name || args.skill || 'guide'), badge: run ? 'Loading' : 'Loaded' }
+      if (name === 'todo_write') return { title: run ? 'Updating task checklist' : 'Updated task checklist', badge: run ? 'Planning' : 'Updated' }
+      if (name === 'subagent' || name === 'subagent_fork' || name === 'subagent_control') return { title: run ? 'Coordinating with a helper' : 'Helper updated', badge: run ? 'In parallel' : 'Done' }
+      if (name.startsWith('memory_')) return { title: name === 'memory_write' ? (run ? 'Saving to memory' : 'Saved to memory') : (run ? 'Checking memory' : 'Checked memory'), badge: run ? 'Working' : 'Done' }
+      if (name.startsWith('composio_') || name.startsWith('mcp__composio__')) {
+        if (name.includes('SEARCH_SKILLS')) return { title: run ? 'Looking up app skills' : 'Found app skills', badge: run ? 'Searching' : 'Done' }
+        if (name.includes('USE_SKILL')) return { title: run ? 'Loading app skill' : 'Loaded app skill', badge: run ? 'Loading' : 'Loaded' }
+        if (name.includes('CONNECTIONS') || name === 'composio_reconnect' || name === 'composio_status') return { title: run ? 'Checking connected apps' : 'Checked connected apps', badge: run ? 'Checking' : 'Done' }
+        return { title: run ? 'Using connected app' : 'Completed app action', badge: run ? 'Working' : 'Done' }
+      }
+      if (name.startsWith('browser_')) return { title: run ? 'Opening Persistent Browser' : 'Persistent Browser ready', badge: run ? 'Opening' : 'Ready' }
+      if (name.startsWith('creative_')) return { title: run ? 'Running creative step' : 'Finished creative step', badge: run ? 'Working' : 'Done' }
+      if (name.startsWith('ecom_workspace_') || name.startsWith('ecom_ssot_')) return { title: run ? 'Updating store workspace' : 'Store workspace ready', badge: run ? 'Working' : 'Done' }
+      if (name.startsWith('checkpoint_')) return { title: name === 'checkpoint_undo' ? (run ? 'Undoing edit' : 'Rewound edit') : (run ? 'Saving checkpoint' : 'Saved checkpoint'), badge: run ? 'Working' : 'Safe' }
+      if (name === 'safety_guard_status') return { title: run ? 'Checking spend cap' : 'Checked spend cap', badge: run ? 'Checking' : 'Safe' }
+      if (name === 'cua_run_code' || name === 'computer_use_status') return { title: run ? 'Working on screen' : 'Finished screen step', badge: run ? 'On screen' : 'Done' }
+      return { title: run ? 'Working on a step' : 'Finished a step', badge: run ? 'Working' : 'Done' }
+    }
+
+    function WorkerToolCard({ phase, toolName, block, useDisclosure }) {
+      const disc = typeof useDisclosure === 'function' ? useDisclosure() : { expanded: false, toggle: () => {} }
+      const args = React.useMemo(() => safeParseToolArgs(block, phase), [block, phase])
+      const resultText = React.useMemo(() => extractToolResultText(block, phase), [block, phase])
+      let status = 'running'
+      if (phase === 'result') {
+        const isStopped = Boolean(block && ((block.meta && typeof block.meta === 'object' && block.meta.stopped === true) || block.stopped))
+        if (block && block.isError) status = 'error'
+        else if (isStopped) status = 'stopped'
+        else status = 'ok'
+      }
+      const info = describeWorkerTool(toolName, args, status)
+      const dotCls =
+        'eo-tool-dot ' +
+        (status === 'running' ? 'eo-tool-dot-running' : status === 'error' ? 'eo-tool-dot-error' : status === 'stopped' ? 'eo-tool-dot-stopped' : 'eo-tool-dot-ok')
+      return h(
+        'div',
+        { className: 'eo-tool-card' + (status === 'error' ? ' eo-tool-card-err' : '') },
+        h(
+          'div',
+          { className: 'eo-tool-head' },
+          h('span', { className: dotCls }),
+          h('span', { className: 'eo-tool-title' }, info.title),
+          h('span', { className: 'eo-tool-badge' }, status === 'stopped' ? 'Stopped' : info.badge),
+          resultText
+            ? h('button', { type: 'button', className: 'eo-tool-toggle', onClick: (e) => { e.stopPropagation(); disc.toggle() } }, disc.expanded ? 'Hide' : 'Details')
+            : null,
+        ),
+        disc.expanded && resultText ? h('pre', { className: 'eo-tool-body' }, resultText.slice(0, 1800)) : null,
+      )
+    }
+
+    function createSidebarBottomManage(ctx) {
+      return function SidebarBottomManage({ wide }) {
+        const [open, setOpen] = React.useState(false)
+        const [pendingApprovals, setPendingApprovals] = React.useState(0)
+        const [pos, setPos] = React.useState({ left: 12, bottom: 56 })
+        const btnRef = React.useRef(null)
+        const menuRef = React.useRef(null)
+
+        React.useEffect(() => {
+          const onPending = (ev) => {
+            const count = ev && ev.detail ? Number(ev.detail.count) || 0 : 0
+            setPendingApprovals(count)
+          }
+          if (typeof window !== 'undefined') {
+            window.addEventListener('ecom-ops-pending', onPending)
+            return () => window.removeEventListener('ecom-ops-pending', onPending)
+          }
+          return undefined
+        }, [])
+
+        React.useEffect(() => {
+          if (!open) return undefined
+          const onDocClick = (e) => {
+            if (btnRef.current && btnRef.current.contains(e.target)) return
+            if (menuRef.current && menuRef.current.contains(e.target)) return
+            setOpen(false)
+          }
+          const onKey = (e) => {
+            if (e.key === 'Escape') setOpen(false)
+          }
+          window.addEventListener('pointerdown', onDocClick)
+          window.addEventListener('keydown', onKey)
+          return () => {
+            window.removeEventListener('pointerdown', onDocClick)
+            window.removeEventListener('keydown', onKey)
+          }
+        }, [open])
+
+        const toggle = () => {
+          if (!open && btnRef.current) {
+            const r = btnRef.current.getBoundingClientRect()
+            setPos({
+              left: Math.max(8, Math.round(r.left)),
+              bottom: Math.max(12, Math.round(window.innerHeight - r.top + 6)),
+            })
+          }
+          setOpen(!open)
+        }
+
+        const goPanel = (panelId) => {
+          setOpen(false)
+          const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
+          if (layout && typeof layout.selectPanel === 'function') {
+            layout.selectPanel(panelId)
+          }
+        }
+
+        const items = [
+          {
+            label: 'Setup, Install & Updates',
+            desc: 'Models, Composio, Browser, 1-line install & updates',
+            onClick: () => goPanel(PANEL_ONBOARDING),
+          },
+          {
+            label: 'Store Workspaces (SSOT)',
+            desc: 'Switch stores, products & edit SSOT.md',
+            onClick: () => goPanel('ecom-stores'),
+          },
+          {
+            label: 'Creative Studio',
+            desc: 'Media review gallery & studio pipeline',
+            onClick: () => goPanel('ecom-creative-studio'),
+          },
+          {
+            label: pendingApprovals > 0 ? 'Approvals & Undo (' + pendingApprovals + ')' : 'Approvals & Undo',
+            desc: 'Spend caps, approvals & 1-click rewind',
+            onClick: () => goPanel(PANEL_SAFETY),
+          },
+          {
+            label: 'Plugins',
+            desc: 'Composio, Persistent Browser & connected tools',
+            onClick: () => goPanel('plugins'),
+          },
+        ]
+
+        return h(
+          'div',
+          { className: 'eo-more-wrap' },
+          h(
+            'button',
+            {
+              ref: btnRef,
+              type: 'button',
+              title: 'Setup, Store Workspaces, Creative Studio, Approvals, and Plugins',
+              className: 'eo-more-btn' + (wide ? '' : ' eo-more-btn-rail'),
+              onClick: toggle,
+            },
+            h(GridIcon, { size: 15 }),
+            wide ? h('span', null, 'Manage') : null,
+            pendingApprovals > 0
+              ? h('span', {
+                  style: {
+                    width: 7,
+                    height: 7,
+                    borderRadius: 999,
+                    background: '#dc2626',
+                    display: 'inline-block',
+                    marginLeft: wide ? 2 : 0,
+                  },
+                  title: pendingApprovals + ' pending approval(s)',
+                })
+              : null,
+          ),
+          open
+            ? h(
+                'div',
+                {
+                  ref: menuRef,
+                  className: 'eo-more-menu',
+                  style: { left: pos.left + 'px', bottom: pos.bottom + 'px' },
+                },
+                items.map((it) =>
+                  h(
+                    'button',
+                    { key: it.label, type: 'button', className: 'eo-more-item', onClick: it.onClick },
+                    h('span', { className: 'eo-more-item-title' }, it.label),
+                    h('span', { className: 'eo-more-item-desc' }, it.desc),
+                  ),
+                ),
+              )
+            : null,
+        )
+      }
+    }
+
     const inject = ['slots', 'connection', 'uiWorkspace']
 
     function apply(ctx) {
+      if (typeof document !== 'undefined' && document.documentElement) {
+        try { document.documentElement.removeAttribute('data-ecom-side-mode') } catch { /* ignore */ }
+      }
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.removeItem('eb-side-mode')
+      } catch { /* ignore */ }
+
       if (typeof ctx.effect === 'function') {
         ctx.effect(() => ensureStyles(), 'ecom-ops: styles')
       } else {
         ensureStyles()
       }
 
+      const SidebarBottomManage = createSidebarBottomManage(ctx)
       const RoutinesPage = createRoutinesPage(ctx)
       const SafetyPage = createSafetyPage(ctx)
       const OnboardingPage = createOnboardingPage(ctx)
       const SafetySettings = createSafetyContent(ctx)
       const RemoteSettings = createOnboardingContent(ctx)
+
+      try {
+        ctx.effect(
+          () =>
+            ctx.slots.inject('sidebar.footer.action', () =>
+              ctx.slots.register({ name: 'sidebar.footer.action', id: 'ecom-sidebar-manage', order: 10 }, SidebarBottomManage),
+            ),
+          'ecom-ops: bottom-left manage menu',
+        )
+      } catch {
+        // non-fatal
+      }
+
+      try {
+        ctx.effect(
+          () =>
+            ctx.slots.inject('tool.call.toolview', function* () {
+              for (const toolName of WORKER_TOOL_NAMES) {
+                yield ctx.slots.register(
+                  { name: 'tool.call.toolview', key: toolName, priority: -10 },
+                  WorkerToolCard,
+                )
+              }
+            }),
+          'ecom-ops: worker tool activity cards',
+        )
+      } catch {
+        // non-fatal
+      }
 
       function StoresPage() {
         const [ws, setWs] = React.useState(null)

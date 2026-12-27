@@ -18,8 +18,8 @@ export const PROVIDER_ENV_KEYS = Object.freeze({
   openai: 'OPENAI_API_KEY',
 })
 
-function readDotEnvMap(workspaceRoot) {
-  const envFile = path.join(path.resolve(workspaceRoot), '.env')
+function readDotEnvMap(dirPath) {
+  const envFile = path.join(path.resolve(dirPath), '.env')
   const map = new Map()
   if (!fs.existsSync(envFile)) return map
   for (const raw of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
@@ -34,14 +34,37 @@ function readDotEnvMap(workspaceRoot) {
   return map
 }
 
+function hasCredentialInYaml(filePath, envVar) {
+  if (!filePath || !envVar || !fs.existsSync(filePath)) return false
+  try {
+    const content = fs.readFileSync(filePath, 'utf8')
+    const escaped = String(envVar).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const lineRe = new RegExp(`^\\s*['"]?${escaped}['"]?\\s*:\\s*(.+)$`, 'm')
+    const m = content.match(lineRe)
+    if (!m) return false
+    const rawVal = m[1].trim().replace(/^(['"])(.*)\1$/, '$2').trim()
+    return Boolean(rawVal && rawVal !== 'null' && rawVal !== '~')
+  } catch {
+    return false
+  }
+}
+
 export function getOnboardingStatus({ workspaceRoot = process.cwd(), ctx = null, stateFile = null } = {}) {
   const root = path.resolve(workspaceRoot)
+  const dshHome = path.join(os.homedir(), '.dsh')
+  const credsYamlPath = path.join(dshHome, '.credentials.yaml')
   const state = loadOpsState({ stateFile })
   const envMap = readDotEnvMap(root)
+  const dshEnvMap = readDotEnvMap(dshHome)
 
   let configuredProvider = ''
   for (const [provider, envVar] of Object.entries(PROVIDER_ENV_KEYS)) {
-    if (process.env[envVar] || envMap.get(envVar)) {
+    if (
+      process.env[envVar] ||
+      envMap.get(envVar) ||
+      hasCredentialInYaml(credsYamlPath, envVar) ||
+      dshEnvMap.get(envVar)
+    ) {
       configuredProvider = provider
       break
     }
@@ -79,13 +102,17 @@ export function getOnboardingStatus({ workspaceRoot = process.cwd(), ctx = null,
     {
       id: 'composio',
       title: 'Connect Composio Apps',
-      desc: composioReady ? 'Connected to Composio' : 'Link Shopify, Meta, Gmail, or Slack in Settings -> Composio.',
+      desc: composioReady
+        ? 'Connected to Composio'
+        : 'Connect Meta Ads, Shopify, and 500+ apps via 1-click OAuth in ... More -> Settings -> Composio.',
       ready: composioReady,
     },
     {
       id: 'browser',
       title: 'Sign in to Google Flow',
-      desc: browserReady ? 'Browser profile ready' : 'Launch Persistent Browser once and sign in to Google.',
+      desc: browserReady
+        ? 'Browser profile ready'
+        : 'Launch Persistent Browser (port 9355) once to save Google & research logins.',
       ready: browserReady,
     },
     {

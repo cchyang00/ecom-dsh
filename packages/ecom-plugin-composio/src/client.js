@@ -475,7 +475,7 @@ window.__ModuleLoader__.load({
                   badge.label,
                 ),
               ),
-              h('p', { className: 'ec-sub' }, '1-click OAuth for 500+ apps and your saved custom skills.'),
+              h('p', { className: 'ec-sub' }, '1-click OAuth for Meta Ads, Shopify, Gmail, Drive, 500+ apps, and your saved custom skills.'),
             ),
             h(
               'div',
@@ -627,6 +627,54 @@ window.__ModuleLoader__.load({
                     ),
             ),
           ),
+          connected
+            ? h(
+                'div',
+                { className: 'ec-card' },
+                h('h3', { className: 'ec-card-title' }, 'Connect Ecommerce Accounts'),
+                h('p', { className: 'ec-meta' }, 'Link your Shopify store(s) and Meta Ads account(s) via Composio OAuth so every workspace can manage them directly.'),
+                h(
+                  'div',
+                  { className: 'ec-row' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'ec-btn ec-btn-primary ec-btn-sm',
+                      onClick: () =>
+                        startChat(
+                          'Connect my Shopify store in Composio: use COMPOSIO_SEARCH_TOOLS to check Shopify tools and COMPOSIO_MANAGE_CONNECTIONS for shopify, share the clickable OAuth link, and verify ACTIVE status once I sign in.',
+                        ),
+                    },
+                    'Connect Shopify',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'ec-btn ec-btn-primary ec-btn-sm',
+                      onClick: () =>
+                        startChat(
+                          'Connect my Meta Ads account in Composio: use COMPOSIO_SEARCH_TOOLS to find the Meta Ads toolkit slug and COMPOSIO_MANAGE_CONNECTIONS to generate the clickable OAuth link, then verify ACTIVE status once I sign in.',
+                        ),
+                    },
+                    'Connect Meta Ads',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'ec-btn ec-btn-sm',
+                      onClick: () =>
+                        startChat(
+                          'List my active Composio connected accounts and saved skills via COMPOSIO_MANAGE_CONNECTIONS(action="list") and COMPOSIO_SEARCH_SKILLS.',
+                        ),
+                    },
+                    'Check Connected Apps & Skills',
+                  ),
+                ),
+              )
+            : null,
           h(
             'div',
             { className: 'ec-card' },

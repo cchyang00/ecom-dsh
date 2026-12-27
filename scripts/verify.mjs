@@ -41,7 +41,6 @@ const needles = [
   'ecom-core',
   'ecom-skills',
   'client-ui-connectors',
-  'ecom-bots',
   'ecom-composio',
   'ecom-composio-skills',
   'credentialKey: mcp-client/composio',
@@ -53,7 +52,6 @@ const needles = [
   'ecom-computer-use-skills',
   'ecom-memory',
   'ecom-memory-skills',
-  'ecom-workflows',
   'thresholdRatio: 0.334',
   'thresholdRatio: 0.35',
 ]
@@ -64,6 +62,13 @@ for (const needle of needles) {
     console.error(`  MISSING: ${needle}`)
     process.exit(1)
   }
+}
+for (const disabledNeedle of ['ecom-bots', 'ecom-workflows']) {
+  if (dumpOut.includes(disabledNeedle)) {
+    console.error(`  SHOULD BE DISABLED: ${disabledNeedle}`)
+    process.exit(1)
+  }
+  console.log(`  OK (disabled): ${disabledNeedle}`)
 }
 
 console.log('\n=== 4. agent-browser version ===')
@@ -465,16 +470,20 @@ const updRes = runNodeScriptOrExit(
 const updInfo = JSON.parse(updRes.stdout)
 for (const expectedBundle of [
   './packages/ecom-harness-bundle',
-  './packages/ecom-bots',
   './packages/ecom-plugin-composio',
   './packages/ecom-plugin-browser',
   './packages/ecom-plugin-creative',
   './packages/ecom-plugin-computer-use',
   './packages/ecom-plugin-memory',
-  './packages/ecom-workflows',
+  './packages/ecom-plugin-ops',
 ]) {
   assert.ok(Array.isArray(updInfo.bundles) && updInfo.bundles.includes(expectedBundle), `expected ${expectedBundle}`)
 }
+for (const offBundle of ['./packages/ecom-bots', './packages/ecom-workflows']) {
+  assert.ok(!updInfo.bundles.includes(offBundle), `expected ${offBundle} disabled`)
+}
+assert.ok(Array.isArray(updInfo.disabledBundles) && updInfo.disabledBundles.includes('ecom-dsh-bots'))
+assert.ok(updInfo.disabledBundles.includes('ecom-dsh-workflows'))
 
 const scRes = runNodeScriptOrExit(
   path.join(ROOT_DIR, 'scripts', 'install-shortcuts.mjs'),
@@ -654,10 +663,16 @@ assert.ok(browserRpc)
 const brSkill = await browserMod.handleBrowserRpc('skill', {})
 assert.equal(brSkill.ok, true)
 assert.ok(brSkill.value.content.includes('9355'))
+assert.ok(Array.isArray(browserMod.STARTER_SETUP_URLS))
+assert.ok(!browserMod.STARTER_SETUP_URLS.some((u) => u.includes('admin.shopify.com') || u.includes('business.facebook.com')))
 const brStatus = await browserMod.handleBrowserRpc('status', {})
 assert.equal(brStatus.ok, true)
 assert.equal(brStatus.value.port, 9355)
-console.log('  OK: ecom-plugin-browser tools, port 9355 isolation, RPC, and skill loader passed')
+const brTest = await browserMod.handleBrowserRpc('test', { ensure: false, runCli: false })
+assert.equal(brTest.ok, true)
+assert.equal(brTest.value.port, 9355)
+assert.equal(typeof brTest.value.profilePersisted, 'boolean')
+console.log('  OK: ecom-plugin-browser tools, port 9355 isolation, test RPC, and skill loader passed')
 
 // 10c. Computer Use plugin
 const cuaMod = await import(
@@ -1268,6 +1283,8 @@ try {
   const obStatus = opsOb.getOnboardingStatus({ workspaceRoot: opsWsRoot, stateFile: opsStateFile })
   assert.equal(obStatus.configuredProvider, 'openrouter')
   assert.equal(obStatus.readyCount >= 2, true)
+  assert.ok(!JSON.stringify(obStatus).includes(fakeOrKey), 'onboarding status must never leak keys')
+  assert.ok(!JSON.stringify(obStatus).includes(fakeKey), 'onboarding status must never leak keys')
   console.log('  OK: Routines (3 templates, due check, history), offline SVG QR, and safe onboarding passed')
 
   console.log('\n=== 19. Creative Studio Gallery, HTTP Range, FFmpeg 9:16, API Provider & 5 Starter Bots ===')

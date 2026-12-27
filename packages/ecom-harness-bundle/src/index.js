@@ -17,7 +17,7 @@ export function buildLearnPrompt(rawInput = '') {
     '2. Recommend the single cleanest destination for each lesson:',
     '   - Bounded hot memory (`memory_write` to `user` for personal preferences, `memory` for durable harness facts, or `fact` for scoped key/value knowledge).',
     '   - Composio saved skill (`COMPOSIO_SEARCH_SKILLS` -> `COMPOSIO_USE_SKILL` -> `COMPOSIO_MANAGE_SKILL`) for app or domain workflows.',
-    '   - Local bot or core skill (`bots/<slug>/`, `packages/*/skills/*/SKILL.md` + `rules.json` + `validators/`) for reusable bot/harness craft.',
+    '   - Core harness skill (`packages/*/skills/*/SKILL.md`) for reusable harness craft.',
     '   - Workspace `AGENTS.md` for persistent repo-wide rules.',
     '3. Show the exact concise diff/update you plan to make and ask for a quick yes before writing (unless the user already explicitly told you where to save it).',
     '4. When editing an existing skill, replace outdated lines surgically instead of appending bloat, then verify cleanly.',
@@ -70,11 +70,10 @@ export function buildTeamworkPrompt(rawInput = '') {
     focusLine,
     '',
     'Follow these exact steps:',
-    '1. Check existing specialist bots via `bot_list`.',
-    '2. Split the goal into 2 to 6 disjoint work tracks with zero overlapping file writes and a clear definition of done.',
-    '3. Launch specialist bots simultaneously via `bot_team_run` (or parallel native `subagent` workers for ad-hoc tracks).',
-    '4. Run an independent verification or QA pass after workers finish, and pause for a clear yes before spending money, sending messages, deleting files, or publishing live.',
-    '5. Wrap up in short, plain-English bullets showing what each teammate finished and what was verified.',
+    '1. Split the goal into 2 to 6 disjoint work tracks with zero overlapping file writes and a clear definition of done.',
+    '2. Launch parallel native `subagent` workers on those disjoint tracks.',
+    '3. Run an independent verification or QA pass after workers finish, and pause for a clear yes before spending money, sending messages, deleting files, or publishing live.',
+    '4. Wrap up in short, plain-English bullets showing what each helper finished and what was verified.',
   ].join('\n')
 }
 
@@ -106,15 +105,15 @@ export function apply(ctx) {
       cCtx.commands.register({
         definitionId: 'ecom-dsh-bundle:command-learn',
         name: 'learn',
-        description: 'Capture a correction, preference, or workflow into a skill, bot, or Composio',
+        description: 'Capture a correction, preference, or workflow into memory, a skill, or Composio',
         input: { hint: '[optional note on what to save or fix]', attachments: true },
         handler: (invocation) => executeLearnCommand(invocation),
       })
       cCtx.commands.register({
         definitionId: 'ecom-dsh-bundle:command-teamwork',
         name: 'teamwork',
-        description: 'Split a large task across parallel subagents and specialist bots with verification',
-        input: { hint: '[describe the big task to split across a team]', attachments: true },
+        description: 'Split a large task across parallel subagents with verification',
+        input: { hint: '[describe the big task to split across parallel helpers]', attachments: true },
         handler: (invocation) => executeTeamworkCommand(invocation),
       })
     })
@@ -127,17 +126,11 @@ export function apply(ctx) {
             order: 44,
             text: () =>
               [
-                '## Lean Hustle Dojo Core Workflow (Normal Chat Default)',
-                '- **Lean & Lightweight Default:** Work directly from normal chat with all built-in ecom tools ready. Optional specialists under `bots/` stay out of the way unless the user explicitly chooses one.',
-                '- **Store/Product + SSOT-First:** Anchor every ecommerce task to the active `stores/<store>/products/<product>/` workspace (`ecom_workspace_list`, `ecom_workspace_create`, `ecom_workspace_switch`, `ecom_ssot_read`, `ecom_ssot_update`). Keep `SSOT.md` and `STATUS.md` (`Work / Last / Next`) up to date and never cross-wire stores or products.',
-                '- **Composio-First App & Skill Workflow:** Keep external apps and custom domain skills in Composio (`mcp__composio__load_tools`). Before multi-step app workflows, search and read the matching Composio skill (`COMPOSIO_SEARCH_SKILLS` -> `COMPOSIO_USE_SKILL`), then run connected tools (`COMPOSIO_SEARCH_TOOLS` -> `COMPOSIO_MULTI_EXECUTE_TOOL`).',
-                '- **Modular Creative Engine:** Run creative generation, temp-upload staging, Downloads ingest, cooldown pacing, FFmpeg 9:16 mastering, TTS voiceovers, and review staging (`drafts` -> `ready` -> `launched`) via `creative_*` tools inside the active product\'s `creatives/` folder. Keep additional creative studios cleanly modular so they can be added one by one.',
-                '- **Direct & Parallel Execution + Safety Gate:** Handle quick work directly. For large multi-part tasks, split into disjoint lanes with parallel subagents (or optional specialists via `/teamwork`) and run an independent verification pass. Always pause for explicit approval before spending money, live publishes, refunds, deletes, or external messages.',
-                '',
-                '## Core Harness Skills (`bot-skill-creator`, `workflow-creator`, `subagent-teamwork`, `bot-self-improve`, `learn`, `dsh-plugin-author`)',
-                '- Use the `learn` skill (or `/learn`) and natural Hermes memory (`memory_write`) whenever the user corrects you or shares a lasting preference, fact, or workflow.',
-                '- Use the `subagent-teamwork` skill (or `/teamwork`) for parallel multi-part execution with independent verification.',
-                '- Use `bot-skill-creator`, `workflow-creator`, and `bot-self-improve` only when building or refining optional specialists or repeatable workflows.',
+                '## Lean Ecom Harness Core (4 Pillars)',
+                '1. **Workspace & SSOT-First:** Anchor every ecommerce task to the active `stores/<store>/products/<product>/` workspace (`ecom_workspace_list`, `ecom_workspace_create`, `ecom_workspace_switch`, `ecom_ssot_read`, `ecom_ssot_update`). Keep `SSOT.md` and `STATUS.md` (`Work / Last / Next`) up to date and never cross-wire stores or products.',
+                '2. **Composio-First for Meta Ads, Shopify & 500+ Apps:** Keep external apps and custom domain skills in Composio (`mcp__composio__load_tools`). Before multi-step app workflows, check saved skills (`COMPOSIO_SEARCH_SKILLS` -> `COMPOSIO_USE_SKILL`), then run connected tools (`COMPOSIO_SEARCH_TOOLS` -> `COMPOSIO_MULTI_EXECUTE_TOOL`). Use Composio OAuth to connect Meta Ads and Shopify accounts cleanly.',
+                '3. **Persistent Agent Browser (CDP 9355):** Call `browser_ensure` then use `agent-browser --cdp 9355 <cmd>` for Google Flow and web-only tasks. Keep user Chrome and port 9344 untouched, and pause calmly on logins, 2FA, CAPTCHAs, and payments.',
+                '4. **Modular Creative Engine, Memory & Safety Gate:** Use `creative_*` tools inside the active product `creatives/` folder (`drafts` -> `ready` -> `launched`), natural Hermes memory (`memory_write`), `/learn`, and `/teamwork` (native parallel subagents on disjoint lanes). Always pause for explicit approval before spending money, live publishes, refunds, deletes, or external messages.',
               ].join('\n'),
           }),
         'ecom-core: system-prompt guidance',
@@ -147,15 +140,15 @@ export function apply(ctx) {
     ctx.commands.register({
       definitionId: 'ecom-dsh-bundle:command-learn',
       name: 'learn',
-      description: 'Capture a correction, preference, or workflow into a skill, bot, or Composio',
+      description: 'Capture a correction, preference, or workflow into memory, a skill, or Composio',
       input: { hint: '[optional note on what to save or fix]', attachments: true },
       handler: (invocation) => executeLearnCommand(invocation),
     })
     ctx.commands.register({
       definitionId: 'ecom-dsh-bundle:command-teamwork',
       name: 'teamwork',
-      description: 'Split a large task across parallel subagents and specialist bots with verification',
-      input: { hint: '[describe the big task to split across a team]', attachments: true },
+      description: 'Split a large task across parallel subagents with verification',
+      input: { hint: '[describe the big task to split across parallel helpers]', attachments: true },
       handler: (invocation) => executeTeamworkCommand(invocation),
     })
   }

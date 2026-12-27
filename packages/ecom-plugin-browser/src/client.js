@@ -316,6 +316,29 @@ window.__ModuleLoader__.load({
           }
         }
 
+        const handleTest = async () => {
+          setBusy('test')
+          setError('')
+          setNotice('')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-browser', 'test', { ensure: true, runCli: true })
+            if (!res || !res.ok) {
+              throw new Error((res && res.error && res.error.message) || 'Browser test failed')
+            }
+            const t = res.value
+            if (t.ok) {
+              setNotice(t.summary)
+            } else {
+              setError(t.summary + (t.cliOutputTail ? ' (' + t.cliOutputTail + ')' : ''))
+            }
+            await loadStatus()
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err))
+          } finally {
+            setBusy('')
+          }
+        }
+
         const handleOpenSetup = async () => {
           setBusy('setup')
           setError('')
@@ -428,6 +451,16 @@ window.__ModuleLoader__.load({
                   onClick: handleEnsure,
                 },
                 busy === 'ensure' ? 'Starting...' : 'Start / Heal Browser',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ebr-btn ebr-btn-sm',
+                  disabled: Boolean(busy),
+                  onClick: handleTest,
+                },
+                busy === 'test' ? 'Testing...' : 'Test Persistence',
               ),
               h(
                 'button',

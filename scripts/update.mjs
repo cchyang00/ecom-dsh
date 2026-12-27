@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
-import { ROOT_DIR, runNodeScriptOrExit, runPnpmOrExit } from './_lib.mjs'
+import { DSH_HOME, ROOT_DIR, runNodeScriptOrExit, runPnpmOrExit } from './_lib.mjs'
 
 function parseArgs(argv) {
   const opts = {
@@ -44,7 +44,7 @@ export function discoverWorkspaceBundles(rootDir = ROOT_DIR) {
     if (!fs.existsSync(pkgPath)) continue
     try {
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
-      if (pkg?.dsh?.bundle) {
+      if (pkg?.dsh?.bundle && pkg?.dsh?.enabled !== false) {
         bundles.push(`./packages/${entry}`)
       }
     } catch {
@@ -52,6 +52,48 @@ export function discoverWorkspaceBundles(rootDir = ROOT_DIR) {
     }
   }
   return bundles
+}
+
+export function discoverDisabledWorkspaceBundles(rootDir = ROOT_DIR) {
+  const packagesDir = path.join(rootDir, 'packages')
+  if (!fs.existsSync(packagesDir)) return []
+  const disabled = []
+  for (const entry of fs.readdirSync(packagesDir).sort()) {
+    const pkgPath = path.join(packagesDir, entry, 'package.json')
+    if (!fs.existsSync(pkgPath)) continue
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+      if (pkg?.dsh?.bundle && pkg?.dsh?.enabled === false && pkg.name) {
+        disabled.push(pkg.name)
+      }
+    } catch {
+      // skip invalid manifest
+    }
+  }
+  return disabled
+}
+
+export function pruneDisabledProfileBundles(profile = 'web', rootDir = ROOT_DIR) {
+  const disabled = discoverDisabledWorkspaceBundles(rootDir)
+  if (disabled.length === 0) return { removedBundles: [], removedDeps: [] }
+  const profilePkgPath = path.join(DSH_HOME, 'profiles', profile, 'package.json')
+  if (!fs.existsSync(profilePkgPath)) return { removedBundles: [], removedDeps: [] }
+
+  const pkg = JSON.parse(fs.readFileSync(profilePkgPath, 'utf8'))
+  const disabledSet = new Set(disabled)
+  const currentBundles = Array.isArray(pkg?.dsh?.profile?.bundles) ? pkg.dsh.profile.bundles : []
+  const removedBundles = currentBundles.filter((b) => disabledSet.has(b))
+  if (removedBundles.length > 0) {
+    pkg.dsh.profile.bundles = currentBundles.filter((b) => !disabledSet.has(b))
+    fs.writeFileSync(profilePkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8')
+  }
+
+  const deps = pkg?.dependencies && typeof pkg.dependencies === 'object' ? Object.keys(pkg.dependencies) : []
+  const removedDeps = deps.filter((d) => disabledSet.has(d))
+  if (removedDeps.length > 0) {
+    runPnpmOrExit(['exec', 'dsh', 'plugin', '--profile', profile, 'remove', ...removedDeps])
+  }
+  return { removedBundles, removedDeps }
 }
 
 function getGitInfo() {
@@ -88,11 +130,13 @@ async function maybePause(shouldPause) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
   const bundles = discoverWorkspaceBundles(ROOT_DIR)
+  const disabledBundles = discoverDisabledWorkspaceBundles(ROOT_DIR)
   const { branch, trackedChanges } = getGitInfo()
   const steps = []
   if (!opts.skipPull) steps.push('git pull --ff-only')
   steps.push('pnpm install')
   if (bundles.length > 0) steps.push(`dsh plugin --profile web add ${bundles.join(' ')}`)
+  if (disabledBundles.length > 0) steps.push(`prune disabled: ${disabledBundles.join(', ')}`)
   steps.push('node ./scripts/env.mjs init')
   steps.push('node ./scripts/verify.mjs')
 
@@ -104,6 +148,7 @@ async function main() {
           branch,
           trackedChanges,
           bundles,
+          disabledBundles,
           steps,
         },
         null,
@@ -148,6 +193,13 @@ async function main() {
     if (bundles.length > 0) {
       console.log(`\n=== ${stepNum++}. Re-linking workspace bundles ===`)
       runPnpmOrExit(['exec', 'dsh', 'plugin', '--profile', 'web', 'add', ...bundles])
+    }
+
+    const pruned = pruneDisabledProfileBundles('web', ROOT_DIR)
+    if (pruned.removedBundles.length > 0 || pruned.removedDeps.length > 0) {
+      console.log(
+        `  Pruned disabled bundles: ${[...new Set([...pruned.removedBundles, ...pruned.removedDeps])].join(', ')}`,
+      )
     }
 
     console.log(`\n=== ${stepNum++}. Checking .env (existing file preserved) ===`)

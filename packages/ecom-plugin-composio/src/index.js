@@ -393,7 +393,7 @@ function registerComposioTools(tCtx, rootCtx) {
             text: [
               `Composio status: ${value.mcp.status}${value.mcp.toolCount ? ` (${value.mcp.toolCount} tools)` : ''}`,
               value.mcp.state === 'waiting-authorization'
-                ? 'Action needed: Open the Composio tab in the left sidebar and click "Connect with Composio".'
+                ? 'Action needed: Open ... More -> Settings -> Composio and click "Connect with Composio".'
                 : '',
               value.mcp.error ? `Detail: ${value.mcp.error}` : '',
               `Skills: ${value.skills.map((s) => s.name).join(', ') || 'none'}`,
@@ -460,11 +460,11 @@ export function apply(ctx) {
             text: () =>
               [
                 '## Composio (`mcp__composio__load_tools`, `composio_status`, `composio_reconnect`)',
-                'Use Composio for external apps and custom saved organization skills (connected via 1-click OAuth in the Composio tab):',
+                'Use Composio as the primary bridge for **Meta Ads** (campaigns, ad sets, ads, insights, budgets) and **Shopify** (stores, products, orders, customers, pages), plus Gmail, Drive, Slack, and custom saved skills (connected via 1-click OAuth in ... More -> Settings -> Composio):',
                 '- Check `COMPOSIO_SEARCH_SKILLS` first for recurring or domain workflows, and load matches with `COMPOSIO_USE_SKILL`.',
                 '- Discover app tools with `COMPOSIO_SEARCH_TOOLS` (`session: { generate_id: true }`). Never invent slugs; fetch `schemaRef` via `COMPOSIO_GET_TOOL_SCHEMAS` before calling `COMPOSIO_MULTI_EXECUTE_TOOL`.',
-                '- When an individual app needs OAuth, call `COMPOSIO_MANAGE_CONNECTIONS`, share the `redirect_url` as a clickable Markdown link in your final reply, and verify `ACTIVE` status before running actions.',
-                '- Ask for confirmation before irreversible writes, outbound sends, refunds, deletes, or bulk paid runs.',
+                '- When Meta Ads, Shopify, or another app needs OAuth, call `COMPOSIO_MANAGE_CONNECTIONS`, share the `redirect_url` as a clickable Markdown link in your final reply, and verify `ACTIVE` status before running actions.',
+                '- Ask for explicit confirmation before live publishes, spend changes, outbound sends, refunds, deletes, or bulk paid runs.',
               ].join('\n'),
           }),
         'ecom-composio: system-prompt guidance',

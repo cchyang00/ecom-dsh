@@ -120,12 +120,21 @@ export async function runRoutineById({
         try {
           const liveAgent = agents?.get?.(sessionId)
           if (liveAgent && typeof liveAgent.whenIdle === 'function') {
-            await Promise.race([
-              liveAgent.whenIdle(),
-              new Promise((_, reject) =>
-                setTimeout(() => reject(new Error('Routine timed out after 5 minutes.')), 300_000),
-              ),
-            ])
+            let timeoutId = null
+            try {
+              await Promise.race([
+                liveAgent.whenIdle(),
+                new Promise((_, reject) => {
+                  timeoutId = setTimeout(
+                    () => reject(new Error('Routine timed out after 5 minutes.')),
+                    300_000,
+                  )
+                  timeoutId.unref?.()
+                }),
+              ])
+            } finally {
+              if (timeoutId) clearTimeout(timeoutId)
+            }
             finalReply = extractLastAssistantText(liveAgent.session)
           }
         } catch (err) {
