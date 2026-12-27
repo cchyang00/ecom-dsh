@@ -259,3 +259,61 @@ export async function deliverWebhookNotification(webhookUrl, payload, { fetchImp
     clearTimeout(timer)
   }
 }
+
+export function buildRoutinePrompt({ routine, ssotPrompt = '' } = {}) {
+  const lines = [
+    `[Scheduled Routine: ${routine?.name || 'Unnamed'}]`,
+    String(routine?.prompt || '').trim(),
+  ]
+  if (ssotPrompt) {
+    lines.push('', ssotPrompt)
+  }
+  const ch = String(routine?.channel || 'in_app')
+  if (ch === 'telegram' || ch === 'slack' || ch === 'email') {
+    lines.push(
+      '',
+      `Delivery note: The owner asked for alerts on ${ch}. If ${ch} is connected via Composio, prepare or send the concise summary while respecting approval rules.`,
+    )
+  }
+  lines.push(
+    '',
+    'Keep the final answer crisp, scannable, and plain English so it works well as a short notification summary.',
+  )
+  return lines.join('\n')
+}
+
+function textFromContent(content) {
+  if (typeof content === 'string') return content.trim()
+  if (!Array.isArray(content)) return ''
+  return content
+    .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
+    .map((part) => part.text)
+    .join('\n')
+    .trim()
+}
+
+export function extractLastAssistantText(session, maxChars = 1200) {
+  if (!session || typeof session !== 'object') return ''
+  const sources = [session.events, session.messages]
+  for (const list of sources) {
+    if (!Array.isArray(list)) continue
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const item = list[i]
+      if (!item || typeof item !== 'object') continue
+      // Direct message object
+      if (item.role === 'assistant') {
+        const txt = textFromContent(item.content)
+        if (txt) return txt.slice(0, maxChars)
+      }
+      // Event-wrapped assistant message
+      if (item.type === 'message' || item.type === 'assistant/message' || item.type === 'turn/assistant') {
+        const msg = item.message || item.data || item.payload || item
+        if (msg && (msg.role === 'assistant' || item.type !== 'message')) {
+          const txt = textFromContent(msg.content ?? msg.text)
+          if (txt) return txt.slice(0, maxChars)
+        }
+      }
+    }
+  }
+  return ''
+}

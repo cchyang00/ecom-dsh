@@ -1,4 +1,6 @@
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {
   DSH_HOME,
@@ -77,7 +79,28 @@ runPnpmOrExit([
 console.log('\n=== 6. Initialize .env ===')
 runNodeScriptOrExit(path.join(ROOT_DIR, 'scripts', 'env.mjs'), ['init'])
 
-console.log('\n=== 7. Verify setup ===')
+console.log('\n=== 7. Optional tools check ===')
+function hasCommand(bin) {
+  const probe = spawnSync(process.platform === 'win32' ? 'where.exe' : 'which', [bin], {
+    stdio: 'ignore',
+  })
+  return probe.status === 0
+}
+const hasChrome =
+  process.platform === 'win32'
+    ? [
+        path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      ].some((p) => fs.existsSync(p))
+    : process.platform === 'darwin'
+      ? fs.existsSync('/Applications/Google Chrome.app')
+      : hasCommand('google-chrome') || hasCommand('chromium')
+console.log(`  Git:    ${hasCommand('git') ? 'OK' : 'Missing (needed for 1-click updates: https://git-scm.com)'}`)
+console.log(`  Chrome: ${hasChrome ? 'OK' : 'Missing (recommended for Google Flow browser & desktop window)'}`)
+console.log(`  FFmpeg: ${hasCommand('ffmpeg') ? 'OK' : 'Missing (optional, needed for 9:16 video mastering: winget install Gyan.FFmpeg)'}`)
+
+console.log('\n=== 8. Verify setup ===')
 runNodeScriptOrExit(path.join(ROOT_DIR, 'scripts', 'verify.mjs'))
 
 console.log('\nSetup complete! Next steps:')

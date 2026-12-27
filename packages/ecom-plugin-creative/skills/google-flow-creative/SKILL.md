@@ -32,5 +32,6 @@ Browser upload tools often block direct workspace paths. Always use the temp bri
 
 1. Click Download in Google Flow or Google Vids inside the Persistent Browser.
 2. Call `creative_ingest_downloads({ sinceIso: checkpointIso, kind: "image" | "video", folder: "creatives/drafts" })`.
-3. Master approved video clips into upload-ready 9:16 (or 4:5 / 1:1) Meta MP4s with `creative_finish_video` (optional voiceover, music mix, and captions).
-4. Use `creative_gallery_list` and `creative_review_decision` (or let the owner click Approve / Reroll in **Manage -> Creative Studio**) to keep `drafts/`, `ready/`, and `launched/` clean.
+3. Generate voiceover audio with `creative_tts` (`provider: "local"` is free with zero keys; `"openai"` and `"elevenlabs"` pause for owner approval).
+4. Master approved video clips + voiceover into upload-ready 9:16 (or 4:5 / 1:1) Meta MP4s with `creative_finish_video` (optional music mix and captions).
+5. Use `creative_gallery_list` and `creative_review_decision` (or let the owner click Approve / Reroll in **Manage -> Creative Studio**) to keep `drafts/`, `ready/`, and `launched/` clean.

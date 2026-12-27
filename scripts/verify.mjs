@@ -1371,6 +1371,142 @@ try {
     )
   }
   console.log(`  OK: Creative Studio Gallery, HTTP Range 206, API provider, FFmpeg 9:16 (${ffInfo.available ? 'verified' : 'skipped'}), and 5/5 starter bots passed`)
+
+  console.log('\n=== 20. Hands-free Routine Execution tests ===')
+  const opsIndex = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-ops', 'src', 'index.js')).href
+  )
+  opsRt.saveRoutine(
+    {
+      id: 'test-hands-free',
+      name: 'Hands-Free Test Check',
+      botId: 'media-buyer-auditor',
+      enabled: true,
+      scheduleType: 'daily',
+      time: '09:00',
+      channel: 'webhook',
+      webhookUrl: 'https://example.com/hook',
+      prompt: 'Summarize today\'s test status in 1 line.',
+    },
+    { routinesFile: opsRoutinesFile },
+  )
+  let capturedPrompt = ''
+  let capturedWebhookBody = null
+  const mockSession = {
+    events: [
+      { type: 'message', message: { role: 'user', content: [{ type: 'text', text: 'hi' }] } },
+      {
+        type: 'message',
+        message: {
+          role: 'assistant',
+          content: [{ type: 'text', text: 'All campaigns healthy. ROAS 2.9x, zero bleeders.' }],
+        },
+      },
+    ],
+  }
+  const mockCtx = {
+    get(svc) {
+      if (svc === 'sessionController') {
+        return {
+          create: async () => ({ sessionId: 'sess-routine-1234' }),
+          rename: async () => ({ title: 'renamed' }),
+          prompt: async (req) => {
+            capturedPrompt = req.content[0].text
+            return { accepted: true }
+          },
+        }
+      }
+      if (svc === 'agents') {
+        return {
+          get: (sid) =>
+            sid === 'sess-routine-1234'
+              ? { session: mockSession, whenIdle: async () => {} }
+              : undefined,
+        }
+      }
+      return undefined
+    },
+  }
+  const dispatchedRes = await opsIndex.runRoutineById({
+    id: 'test-hands-free',
+    workspaceRoot: opsWsRoot,
+    routinesFile: opsRoutinesFile,
+    stateFile: opsStateFile,
+    ctx: mockCtx,
+    waitForCompletion: true,
+    fetchImpl: async (_url, init) => {
+      capturedWebhookBody = JSON.parse(init.body)
+      return { ok: true, status: 200 }
+    },
+  })
+  assert.equal(dispatchedRes.dispatched, true)
+  assert.ok(capturedPrompt.includes('Hands-Free Test Check'))
+  assert.ok(dispatchedRes.summary.includes('ROAS 2.9x'))
+  assert.ok(capturedWebhookBody && capturedWebhookBody.summary.includes('ROAS 2.9x'))
+  console.log('  OK: Hands-free routine dispatched prompt, captured finished reply, and delivered webhook')
+
+  console.log('\n=== 21. Built-in Voiceover TTS & Safety Guard tests ===')
+  const crTts = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-creative', 'src', 'tts.js')).href
+  )
+  const localTtsGuard = opsAp.evaluateSafetyGuard({
+    toolName: 'creative_tts',
+    args: { text: 'Hello world', provider: 'local' },
+    safetyFile: opsSafetyFile,
+  })
+  assert.equal(localTtsGuard.kind, 'allow', 'free local TTS must not require spend approval')
+  const paidTtsGuard = opsAp.evaluateSafetyGuard({
+    toolName: 'creative_tts',
+    args: { text: 'Hello world', provider: 'openai' },
+    safetyFile: opsSafetyFile,
+  })
+  assert.equal(paidTtsGuard.kind, 'require_approval', 'paid OpenAI TTS must require approval')
+
+  if (process.platform === 'win32' || process.platform === 'darwin') {
+    const localAudio = await crTts.generateVoiceover({
+      text: 'Quick voiceover check.',
+      provider: 'local',
+      folder: 'stores/glow-co/products/mini-lamp/creatives/drafts',
+      prefix: 'vo-local-test',
+      workspaceRoot: opsWsRoot,
+    })
+    assert.equal(localAudio.ok, true)
+    assert.equal(localAudio.kind, 'audio')
+    assert.ok(localAudio.bytes > 100)
+  }
+
+  // Mocked OpenAI TTS check
+  process.env.OPENAI_API_KEY = 'test_mock_openai_tts_123456'
+  try {
+    const fakeMp3 = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+    const apiVo = await crTts.generateVoiceover({
+      text: 'Studio voiceover test.',
+      provider: 'openai',
+      voice: 'nova',
+      folder: 'stores/glow-co/products/mini-lamp/creatives/drafts',
+      prefix: 'vo-api-test',
+      workspaceRoot: opsWsRoot,
+      fetchImpl: async () => ({ ok: true, arrayBuffer: async () => fakeMp3 }),
+    })
+    assert.equal(apiVo.ok, true)
+    assert.equal(apiVo.kind, 'audio')
+  } finally {
+    delete process.env.OPENAI_API_KEY
+  }
+  const cdVal = guardMod.runBotValidation(ROOT_DIR, { botId: 'creative-director' })
+  assert.equal(cdVal.ok, true, 'creative-director bot must validate cleanly with creative_tts')
+  console.log('  OK: Built-in local TTS, mocked OpenAI TTS, approval gating, and creative-director check passed')
+
+  console.log('\n=== 22. In-App GitHub Updater & Double-Click Installers ===')
+  const opsUp = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-ops', 'src', 'updater.js')).href
+  )
+  const upCheck = opsUp.checkForUpdates({ workspaceRoot: ROOT_DIR, fetchRemote: false })
+  assert.equal(upCheck.ok, true)
+  assert.ok(upCheck.branch && upCheck.localCommit)
+  assert.ok(fs.existsSync(path.join(ROOT_DIR, 'install.bat')))
+  assert.ok(fs.existsSync(path.join(ROOT_DIR, 'install.command')))
+  console.log(`  OK: Updater (${upCheck.branch}@${upCheck.localCommit}) and double-click installers passed`)
 } finally {
   await fsp.rm(opsTmp, { recursive: true, force: true })
 }

@@ -154,6 +154,21 @@ export function classifyToolRisk({ toolName, args } = {}) {
     }
   }
 
+  // Voiceover TTS: free local OS voice runs directly; paid API voices pause for approval
+  if (name === 'creative_tts') {
+    const prov = String(args?.provider || 'local').trim().toLowerCase()
+    if (prov === 'openai' || prov === 'elevenlabs') {
+      const est = extractEstimatedUsd(args) || 0.1
+      return {
+        risky: true,
+        category: 'spend_budget',
+        estimatedUsd: est,
+        summary: `Generate voiceover via paid ${prov} TTS API (est. $${est.toFixed(2)})`,
+      }
+    }
+    return { risky: false }
+  }
+
   // Destructive deletes
   if (
     name === 'bot_delete' ||

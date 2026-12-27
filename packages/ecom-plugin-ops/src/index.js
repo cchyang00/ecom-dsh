@@ -13,14 +13,17 @@ import {
   saveModelApiKey,
 } from './onboarding.js'
 import {
+  buildRoutinePrompt,
   deleteRoutine,
   deliverWebhookNotification,
+  extractLastAssistantText,
   isRoutineDue,
   listRoutines,
   recordRoutineRun,
   saveRoutine,
   toggleRoutine,
 } from './routines.js'
+import { applyUpdates, checkForUpdates } from './updater.js'
 import {
   buildActiveWorkspacePrompt,
   createStoreProduct,
@@ -66,48 +69,134 @@ export async function runRoutineById({
   routinesFile = null,
   stateFile = null,
   ctx = null,
+  waitForCompletion = false,
+  fetchImpl = fetch,
 } = {}) {
   const { routines } = listRoutines({ routinesFile })
   const routine = routines.find((r) => r.id === id)
   if (!routine) throw new Error(`Routine not found: ${id}`)
 
   const ssotPrompt = buildActiveWorkspacePrompt({ workspaceRoot, stateFile })
-  const fullSummary = `Queued routine "${routine.name}" for ${routine.botId} (${routine.channel}).`
+  const fullPrompt = buildRoutinePrompt({ routine, ssotPrompt })
 
-  // Try delivering webhook notification if configured
-  let webhookResult = null
-  if (routine.webhookUrl) {
-    webhookResult = await deliverWebhookNotification(routine.webhookUrl, {
-      title: routine.name,
-      routineId: routine.id,
-      botId: routine.botId,
-      channel: routine.channel,
-      summary: fullSummary,
-      prompt: routine.prompt,
-      hasActiveSsot: Boolean(ssotPrompt),
-      timestamp: new Date().toISOString(),
-    })
+  // Path A: True hands-free execution via DSH sessionController + live agent completion watcher.
+  const sc = ctx?.get?.('sessionController')
+  const agents = ctx?.get?.('agents')
+  if (sc && typeof sc.create === 'function' && typeof sc.prompt === 'function') {
+    let created
+    try {
+      created = await sc.create({
+        cwd: workspaceRoot,
+        agentPreset: `bot-${routine.botId}`,
+      })
+    } catch {
+      created = await sc.create({ cwd: workspaceRoot })
+    }
+    const sessionId = created?.sessionId || created?.id
+    if (sessionId) {
+      if (typeof sc.rename === 'function') {
+        await sc.rename({ sessionId, title: `[Routine] ${routine.name}` }).catch(() => {})
+      }
+      recordRoutineRun({
+        id: routine.id,
+        status: 'running',
+        summary: `Running hands-free in session ${String(sessionId).slice(0, 8)}...`,
+        routinesFile,
+      })
+
+      await sc.prompt(
+        {
+          sessionId,
+          requestId: `routine-${routine.id}-${Date.now()}`,
+          mode: 'queue',
+          content: [{ type: 'text', text: fullPrompt }],
+        },
+        { kind: 'user' },
+      )
+
+      const finishWatcher = (async () => {
+        let finalReply = ''
+        let status = 'ok'
+        try {
+          const liveAgent = agents?.get?.(sessionId)
+          if (liveAgent && typeof liveAgent.whenIdle === 'function') {
+            await Promise.race([
+              liveAgent.whenIdle(),
+              new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('Routine timed out after 5 minutes.')), 300_000),
+              ),
+            ])
+            finalReply = extractLastAssistantText(liveAgent.session)
+          }
+        } catch (err) {
+          status = 'warn'
+          finalReply = err instanceof Error ? err.message : String(err)
+        }
+        const summary = finalReply || `Completed "${routine.name}" in session ${String(sessionId).slice(0, 8)}.`
+        const doneRec = recordRoutineRun({
+          id: routine.id,
+          status,
+          summary,
+          routinesFile,
+        })
+        let webhookResult = null
+        if (routine.webhookUrl) {
+          webhookResult = await deliverWebhookNotification(
+            routine.webhookUrl,
+            {
+              title: routine.name,
+              routineId: routine.id,
+              botId: routine.botId,
+              channel: routine.channel,
+              sessionId,
+              summary,
+              status,
+              timestamp: new Date().toISOString(),
+            },
+            { fetchImpl },
+          )
+        }
+        return { routine: doneRec.routine, sessionId, summary, webhook: webhookResult }
+      })()
+
+      if (waitForCompletion) {
+        const done = await finishWatcher
+        return { ok: true, dispatched: true, ...done }
+      }
+      void finishWatcher.catch(() => {})
+      const current = listRoutines({ routinesFile }).routines.find((r) => r.id === routine.id)
+      return {
+        ok: true,
+        dispatched: true,
+        sessionId,
+        routine: current,
+      }
+    }
   }
 
-  // Try starting a live bot session if DSH sessions service exists
-  let sessionId = null
-  try {
-    const sessions = ctx?.get?.('sessions')
-    if (sessions && typeof sessions.create === 'function') {
-      const created = await sessions.create({
-        agentPreset: `bot-${routine.botId}`,
-        cwd: workspaceRoot,
-      })
-      sessionId = created?.id || null
-    }
-  } catch {
-    sessionId = null
+  // Path B: Headless fallback when sessionController is unavailable.
+  const fullSummary = `Queued routine "${routine.name}" for ${routine.botId} (${routine.channel}).`
+  let webhookResult = null
+  if (routine.webhookUrl) {
+    webhookResult = await deliverWebhookNotification(
+      routine.webhookUrl,
+      {
+        title: routine.name,
+        routineId: routine.id,
+        botId: routine.botId,
+        channel: routine.channel,
+        summary: fullSummary,
+        prompt: fullPrompt,
+        hasActiveSsot: Boolean(ssotPrompt),
+        timestamp: new Date().toISOString(),
+      },
+      { fetchImpl },
+    )
   }
 
   const status = webhookResult && webhookResult.ok === false && !webhookResult.skipped ? 'warn' : 'ok'
-  const note = sessionId
-    ? `Triggered "${routine.name}" in bot session.`
-    : webhookResult && webhookResult.ok
+  const note =
+    webhookResult && webhookResult.ok
       ? `Alert sent for "${routine.name}" via webhook.`
       : `Routine "${routine.name}" logged and ready to run in ${routine.botId}.`
   const rec = recordRoutineRun({
@@ -118,8 +207,9 @@ export async function runRoutineById({
   })
   return {
     ok: true,
+    dispatched: false,
     routine: rec.routine,
-    sessionId,
+    sessionId: null,
     webhook: webhookResult,
   }
 }
@@ -256,6 +346,19 @@ export async function handleOpsRpc(endpoint, payload, opts = {}) {
         return { ok: true, value: markOnboarding({ dismissed: true, stateFile }) }
       case 'remote.info':
         return { ok: true, value: getRemoteAccessInfo({ workspaceRoot, port: body.port || 3080 }) }
+      case 'updater.check':
+        return {
+          ok: true,
+          value: checkForUpdates({
+            workspaceRoot,
+            fetchRemote: body.fetchRemote !== false,
+          }),
+        }
+      case 'updater.apply':
+        return {
+          ok: true,
+          value: applyUpdates({ workspaceRoot }),
+        }
       default:
         return {
           ok: false,

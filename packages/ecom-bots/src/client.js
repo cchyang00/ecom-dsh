@@ -275,6 +275,7 @@ window.__ModuleLoader__.load({
       'creative_review_decision',
       'creative_finish_video',
       'creative_generate_api',
+      'creative_tts',
       'ecom_workspace_list',
       'ecom_workspace_create',
       'ecom_workspace_switch',
@@ -1758,6 +1759,7 @@ button[aria-label^='Context injection'] {
         if (name === 'creative_review_decision') return { title: run ? 'Updating creative review' : 'Updated creative stage', badge: run ? 'Moving' : 'Updated' }
         if (name === 'creative_finish_video') return { title: run ? 'Mastering 9:16 Meta video' : 'Mastered 9:16 Meta video', badge: run ? 'Rendering' : 'Ready' }
         if (name === 'creative_generate_api') return { title: run ? 'Generating via API credits' : 'Generated via API credits', badge: run ? 'Generating' : 'Done' }
+        if (name === 'creative_tts') return { title: run ? 'Creating voiceover audio' : 'Created voiceover audio', badge: run ? 'Recording' : 'Ready' }
         return { title: run ? 'Running creative step' : 'Finished creative step', badge: run ? 'Working' : 'Done' }
       }
       if (name.startsWith('ecom_workspace_') || name.startsWith('ecom_ssot_')) {

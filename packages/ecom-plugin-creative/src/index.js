@@ -23,6 +23,7 @@ import {
 } from './store.js'
 import { checkFfmpegAvailable, finishVideoForMeta } from './finisher.js'
 import { configureCreativeEngine, generateWithApiCredits, getApiEngineStatus } from './api-provider.js'
+import { generateVoiceover, getTtsStatus } from './tts.js'
 
 export const name = 'ecom-creative'
 
@@ -218,6 +219,7 @@ export async function getCreativeStatus({
   const cooldowns = summarizeCooldowns({ stateFile })
   const ffmpeg = checkFfmpegAvailable()
   const apiEngine = getApiEngineStatus({ stateFile, workspaceRoot })
+  const tts = getTtsStatus({ workspaceRoot })
 
   return {
     ok: true,
@@ -225,6 +227,7 @@ export async function getCreativeStatus({
     engines: CREATIVE_ENGINES,
     activeEngine: apiEngine.activeEngine,
     apiEngine,
+    tts,
     ffmpeg,
     browser: {
       running: browser.running,
@@ -406,6 +409,23 @@ export async function handleCreativeRpc(endpoint, payload, opts = {}) {
     }
     if (endpoint === 'finish.status') {
       return { ok: true, value: checkFfmpegAvailable() }
+    }
+    if (endpoint === 'tts.status') {
+      return { ok: true, value: getTtsStatus({ workspaceRoot: opts.workspaceRoot || process.cwd() }) }
+    }
+    if (endpoint === 'tts.generate') {
+      return {
+        ok: true,
+        value: await generateVoiceover({
+          text: body.text,
+          provider: body.provider || 'local',
+          voice: body.voice || '',
+          speed: body.speed ?? 1.0,
+          folder: body.folder || 'creatives/drafts',
+          prefix: body.prefix || 'voiceover',
+          workspaceRoot: opts.workspaceRoot || process.cwd(),
+        }),
+      }
     }
     if (endpoint === 'finish.video') {
       return {
@@ -793,6 +813,37 @@ function registerCreativeTools(tCtx) {
       },
       async execute(args, exec) {
         return generateWithApiCredits({
+          ...args,
+          workspaceRoot: exec?.cwd || process.cwd(),
+        })
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'creative_tts',
+      description:
+        'Generate a voiceover audio file (.mp3 or .wav) from script text. Uses free local OS voice by default, or optional paid OpenAI/ElevenLabs TTS APIs (which pause for approval).',
+      parameters: {
+        text: { type: 'string', required: true },
+        provider: { type: 'string', description: 'local (free default), openai, or elevenlabs.' },
+        voice: { type: 'string' },
+        speed: { type: 'number', description: 'Speech speed (default: 1.0).' },
+        folder: { type: 'string', description: 'Output folder inside workspace (default: creatives/drafts).' },
+        prefix: { type: 'string' },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, v) => [
+          {
+            type: 'text',
+            text: `Generated voiceover (${v.provider}) at ${v.relPath} (${v.bytes} bytes${v.durationSec ? ', ' + v.durationSec + 's' : ''}).`,
+          },
+        ],
+      },
+      async execute(args, exec) {
+        return generateVoiceover({
           ...args,
           workspaceRoot: exec?.cwd || process.cwd(),
         })

@@ -593,6 +593,14 @@ window.__ModuleLoader__.load({
           void load()
         }, [load])
 
+        React.useEffect(() => {
+          if (!routines.some((r) => r.lastStatus === 'running')) return undefined
+          const t = setInterval(() => {
+            void load()
+          }, 4000)
+          return () => clearInterval(t)
+        }, [routines, load])
+
         const toggle = async (r) => {
           const res = await ctx.connection.rpc.call('/ecom-ops', 'routines.toggle', { id: r.id, enabled: !r.enabled })
           if (res && res.ok) {
@@ -673,7 +681,7 @@ window.__ModuleLoader__.load({
                   h(
                     'div',
                     null,
-                    h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } }, h('strong', { style: { fontSize: 15 } }, r.name), h('span', { className: 'eo-badge' + (r.enabled ? ' eo-badge-on' : '') }, r.enabled ? 'ON' : 'OFF')),
+                    h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } }, h('strong', { style: { fontSize: 15 } }, r.name), h('span', { className: 'eo-badge' + (r.enabled ? ' eo-badge-on' : '') }, r.enabled ? 'ON' : 'OFF'), r.lastStatus === 'running' ? h('span', { className: 'eo-badge eo-badge-warn' }, 'Running...') : null),
                     h('div', { className: 'eo-note', style: { marginTop: 3 } }, 'Bot: ' + r.botId + ' | ' + r.scheduleType + ' at ' + r.time + ' | Alert: ' + r.channel),
                   ),
                   h(
@@ -877,6 +885,8 @@ window.__ModuleLoader__.load({
       return function OnboardingContent() {
         const [status, setStatus] = React.useState(null)
         const [remote, setRemote] = React.useState(null)
+        const [updateInfo, setUpdateInfo] = React.useState(null)
+        const [updating, setUpdating] = React.useState(false)
         const [provider, setProvider] = React.useState('kimi-code')
         const [apiKey, setApiKey] = React.useState('')
         const [storeName, setStoreName] = React.useState('')
@@ -884,13 +894,53 @@ window.__ModuleLoader__.load({
         const [msg, setMsg] = React.useState('')
 
         const load = React.useCallback(async () => {
-          const [obRes, rmRes] = await Promise.all([
+          const [obRes, rmRes, upRes] = await Promise.all([
             ctx.connection.rpc.call('/ecom-ops', 'onboarding.status', {}),
             ctx.connection.rpc.call('/ecom-ops', 'remote.info', { port: 3080 }),
+            ctx.connection.rpc.call('/ecom-ops', 'updater.check', { fetchRemote: false }).catch(() => null),
           ])
           if (obRes && obRes.ok) setStatus(obRes.value)
           if (rmRes && rmRes.ok) setRemote(rmRes.value)
+          if (upRes && upRes.ok) setUpdateInfo(upRes.value)
         }, [])
+
+        const checkUpdatesNow = async () => {
+          setUpdating(true)
+          setMsg('')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-ops', 'updater.check', { fetchRemote: true })
+            if (res && res.ok && res.value) {
+              setUpdateInfo(res.value)
+              if (res.value.ok) {
+                setMsg(
+                  res.value.offline
+                    ? 'Could not reach GitHub right now (offline). Showing local version.'
+                    : res.value.upToDate
+                      ? 'You are already up to date!'
+                      : res.value.behindCount + ' new update(s) available on GitHub.',
+                )
+              } else {
+                setMsg(res.value.error || 'Could not check updates.')
+              }
+            }
+          } finally {
+            setUpdating(false)
+          }
+        }
+
+        const applyUpdatesNow = async () => {
+          setUpdating(true)
+          setMsg('Pulling latest updates from GitHub...')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-ops', 'updater.apply', {})
+            if (res && res.ok && res.value) {
+              setMsg(res.value.ok ? res.value.summary : res.value.error || 'Update paused.')
+              await load()
+            }
+          } finally {
+            setUpdating(false)
+          }
+        }
 
         React.useEffect(() => {
           void load()
@@ -1009,6 +1059,55 @@ window.__ModuleLoader__.load({
                 ),
               )
             : null,
+          h(
+            'div',
+            { className: 'eo-card eo-card-white' },
+            h(
+              'div',
+              { className: 'eo-row' },
+              h(
+                'div',
+                null,
+                h('strong', { style: { fontSize: 14.5 } }, 'App Updates (GitHub)'),
+                h(
+                  'div',
+                  { className: 'eo-note', style: { marginTop: 3 } },
+                  updateInfo && updateInfo.ok
+                    ? 'Branch: ' +
+                        updateInfo.branch +
+                        ' | Version: ' +
+                        updateInfo.localCommit +
+                        (updateInfo.behindCount > 0
+                          ? ' | ' + updateInfo.behindCount + ' update(s) ready'
+                          : ' | Up to date')
+                    : 'Check GitHub for the latest harness updates in one click.',
+                ),
+              ),
+              h(
+                'div',
+                { className: 'eo-btns' },
+                h(
+                  'button',
+                  { type: 'button', className: 'eo-btn eo-btn-sm', disabled: updating, onClick: checkUpdatesNow },
+                  updating ? 'Checking...' : 'Check for Updates',
+                ),
+                updateInfo && updateInfo.ok && updateInfo.behindCount > 0
+                  ? h(
+                      'button',
+                      { type: 'button', className: 'eo-btn eo-btn-primary eo-btn-sm', disabled: updating, onClick: applyUpdatesNow },
+                      'Update Now',
+                    )
+                  : null,
+              ),
+            ),
+            updateInfo && Array.isArray(updateInfo.incomingCommits) && updateInfo.incomingCommits.length > 0
+              ? h(
+                  'div',
+                  { className: 'eo-mono', style: { fontSize: 11.5, color: '#374151', marginTop: 4 } },
+                  updateInfo.incomingCommits.map((line, i) => h('div', { key: i }, '- ' + line)),
+                )
+              : null,
+          ),
         )
       }
     }
