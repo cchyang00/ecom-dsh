@@ -876,6 +876,13 @@ export function buildBotPersonaPrefix(bot, { compiledWorkflows = [] } = {}) {
     parts.push('', '## How You Communicate', bot.communicationStyle)
   }
 
+  parts.push(
+    '',
+    '## Teamwork & Clear Updates',
+    '- You can call teammate specialist bots simultaneously in parallel using `bot_team_run` (or `bot_run`) whenever parallel help speeds up a task, then combine their answers cleanly.',
+    '- Write progress updates and final answers in plain, non-technical worker language unless the user explicitly asks for code or technical details.',
+  )
+
   const perms = normalizePermissions(bot.permissions)
   const permLines = [`- Default mode: **${perms.mode}**`]
   if (perms.requireConfirmFor.length > 0) {

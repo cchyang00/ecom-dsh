@@ -135,11 +135,13 @@ assert.equal(followups.length, 1)
 assert.equal(followups[0].role, 'user')
 assert.ok(followups[0].content[0].text.includes('save our OAuth convention'))
 
-for (const coreSkill of ['bot-skill-creator', 'learn', 'dsh-plugin-author']) {
+for (const coreSkill of ['bot-skill-creator', 'workflow-creator', 'learn', 'dsh-plugin-author']) {
   const skPath = path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', coreSkill, 'SKILL.md')
   assert.ok(fs.existsSync(skPath), `expected core skill ${coreSkill}`)
 }
-console.log('  OK: /learn slash command + bot-skill-creator, learn, and dsh-plugin-author skills passed')
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'workflow-creator', 'rules.json')))
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'workflow-creator', 'references', 'workflow-blueprint.md')))
+console.log('  OK: /learn slash command + bot-skill-creator, workflow-creator, learn, and dsh-plugin-author skills passed')
 
 console.log('\n=== 6. Bot Hub & RPC smoke test ===')
 const botsStore = await import(pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-bots', 'src', 'store.js')).href)
@@ -147,6 +149,7 @@ const starterBots = botsStore.listBots(ROOT_DIR)
 const builder = starterBots.find((b) => b.id === 'harness-builder')
 assert.ok(builder, 'expected harness-builder starter bot under bots/')
 assert.ok(builder.skills.some((s) => s.name === 'bot-skill-creator' && s.found), 'expected bot-skill-creator skill resolved')
+assert.ok(builder.skills.some((s) => s.name === 'workflow-creator' && s.found && s.hardEnforced), 'expected workflow-creator skill resolved and hard-enforced')
 assert.ok(builder.skills.some((s) => s.name === 'learn' && s.found), 'expected learn skill resolved')
 assert.ok(builder.skills.some((s) => s.name === 'dsh-plugin-author' && s.found), 'expected dsh-plugin-author skill resolved')
 assert.ok(builder.toolkits.length >= 2, 'expected harness-builder toolkits')
@@ -228,7 +231,7 @@ const mockCtx = {
 }
 
 botsMod.apply(mockCtx)
-for (const toolName of ['bot_list', 'bot_inspect', 'bot_run', 'bot_create', 'bot_update', 'bot_validate', 'bot_set_avatar']) {
+for (const toolName of ['bot_list', 'bot_inspect', 'bot_run', 'bot_team_run', 'bot_create', 'bot_update', 'bot_validate', 'bot_set_avatar']) {
   assert.ok(botTools.has(toolName), `expected tool ${toolName} to register`)
 }
 assert.ok(promptSection && promptSection.name === 'ecom-bots', 'expected systemPrompt section')
@@ -322,6 +325,20 @@ try {
   assert.equal(activationCalls[0].provider, 'spawn')
   assert.equal(activationCalls[0].agentPreset, 'standard')
   assert.ok(activationCalls[0].prompt.includes('Always lead with curiosity.'))
+
+  const teamRes = await botTools.get('bot_team_run').execute(
+    {
+      assignments: [
+        { botId: 'test-copy-bot', task: 'Draft 3 hooks' },
+        { botId: 'test-copy-bot', task: 'Verify proof points' },
+      ],
+    },
+    { agent: { id: 'parent-1' }, signal: new AbortController().signal },
+  )
+  assert.equal(teamRes.kind, 'team-activation')
+  assert.equal(teamRes.count, 2)
+  assert.equal(teamRes.teammates.length, 2)
+  assert.equal(activationCalls.length, 3)
 
   const rpcList = await botsMod.handleBotsRpc('list', {}, botTmp)
   assert.equal(rpcList.ok, true)
@@ -818,6 +835,14 @@ assert.ok(denyUnread.reason.includes('hard-skill-blueprint.md'))
 guardMod.observeToolResult({
   toolName: 'read_file',
   args: { Path: bsc.skillDir + '/references/hard-skill-blueprint.md' },
+  result: { ok: true },
+  state: gState,
+})
+const wfc = builderFull.skills.find((s) => s.name === 'workflow-creator')
+assert.ok(wfc && wfc.hardEnforced && wfc.hasRules, 'expected workflow-creator to be hard-enforced')
+guardMod.observeToolResult({
+  toolName: 'read_file',
+  args: { Path: wfc.skillDir + '/references/workflow-blueprint.md' },
   result: { ok: true },
   state: gState,
 })

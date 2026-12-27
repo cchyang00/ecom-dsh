@@ -16,22 +16,39 @@
         apiKeyEnv: KIMI_CODE_API_KEY
         api: openai-completions
         baseURL: https://api.kimi.ai/coding/v1
+        compat:
+          thinkingFormat: openai
+          supportsReasoningEffort: true
         models:
           - id: k3.2-flash
             name: Kimi K3.2 Flash (Vision, 1M)
             input: [text, image]
             contextWindow: 1048576
             maxTokens: 65536
+            reasoningEfforts:
+              low: low
+              medium: medium
+              high: high
           - id: k3.1-pro
             name: Kimi K3.1 Pro (Vision, 1M)
             input: [text, image]
             contextWindow: 1048576
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: kimi-for-coding
             name: Kimi for Coding (K2.8, Vision, 1M)
             input: [text, image]
             contextWindow: 1048576
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
 
     # Moonshot AI / Kimi (Global endpoint).
     # For Mainland China accounts, change baseURL to:
@@ -45,22 +62,39 @@
         apiKeyEnv: MOONSHOT_API_KEY
         api: openai-completions
         baseURL: https://api.moonshot.ai/v1
+        compat:
+          thinkingFormat: openai
+          supportsReasoningEffort: true
         models:
           - id: kimi-k3.2-flash
             name: Kimi K3.2 Flash (Vision, 1M)
             input: [text, image]
             contextWindow: 1048576
             maxTokens: 65536
+            reasoningEfforts:
+              low: low
+              medium: medium
+              high: high
           - id: kimi-k3.1-pro
             name: Kimi K3.1 Pro (Vision, 1M)
             input: [text, image]
             contextWindow: 1048576
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: kimi-k3.1-pro-highspeed
             name: Kimi K3.1 Pro Highspeed (Vision, 1M)
             input: [text, image]
             contextWindow: 1048576
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
 
     # Alibaba Cloud Model Studio (International OpenAI-compatible endpoint).
     # For Mainland China accounts, change baseURL to:
@@ -75,22 +109,38 @@
         baseURL: https://dashscope-intl.aliyuncs.com/compatible-mode/v1
         compat:
           thinkingFormat: qwen
+          supportsReasoningEffort: true
         models:
           - id: qwen4-max
             name: Qwen 4 Max (Vision, 1M)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: qwen3.8-max
             name: Qwen 3.8 Max (Vision, 1M)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: qwen3.8-flash
             name: Qwen 3.8 Flash (Vision, 1M)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
 
     # Alibaba Cloud Model Studio Coding Plan (International endpoint).
     # For Mainland China accounts, change baseURL to:
@@ -106,42 +156,78 @@
         baseURL: https://coding-intl.dashscope.aliyuncs.com/v1
         compat:
           thinkingFormat: qwen
+          supportsReasoningEffort: true
         models:
           - id: qwen4-max
             name: Qwen 4 Max (Vision, 1M)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: qwen3.8-max
             name: Qwen 3.8 Max (Vision, 1M)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: qwen3.7-plus
             name: Qwen 3.7 Plus (Vision)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: qwen3.6-plus
             name: Qwen 3.6 Plus (Vision)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: qwen3.5-plus
             name: Qwen 3.5 Plus (Vision)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: kimi-k2.5
             name: Kimi K2.5 (Vision)
             input: [text, image]
             contextWindow: 262144
             maxTokens: 32768
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: glm-5
             name: GLM-5 (Alibaba Plan)
             input: [text]
             contextWindow: 200000
             maxTokens: 32768
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: MiniMax-M2.5
             name: MiniMax M2.5 (Alibaba Plan)
             input: [text]
@@ -162,39 +248,75 @@
         baseURL: https://api.z.ai/api/coding/paas/v4
         compat:
           thinkingFormat: zai
+          supportsReasoningEffort: true
         models:
           - id: glm-5.4
             name: GLM-5.4 (Vision, 1M)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: glm-5.3
             name: GLM-5.3 (Vision, 1M)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: glm-5.3-flash
             name: GLM-5.3 Flash (Vision, 1M)
             input: [text, image]
             contextWindow: 1000000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: glm-5.2
             name: GLM-5.2
             input: [text]
             contextWindow: 200000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: glm-5.1
             name: GLM-5.1
             input: [text]
             contextWindow: 200000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: glm-5-turbo
             name: GLM-5 Turbo
             input: [text]
             contextWindow: 262144
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high
           - id: glm-5
             name: GLM-5
             input: [text]
             contextWindow: 200000
             maxTokens: 65536
+            reasoningEfforts:
+              off: null
+              low: low
+              medium: medium
+              high: high

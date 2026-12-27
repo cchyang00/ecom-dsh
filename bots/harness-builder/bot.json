@@ -4,9 +4,9 @@
   "icon": "wrench",
   "avatar": "avatar.png",
   "accent": "#6366f1",
-  "tagline": "Builds complete specialist bots via a quick 5-question Grill Me",
+  "tagline": "Builds specialist bots, skills, and multi-bot workflows via quick Q&A",
   "description": "General-use builder that interviews you in 5 fast questions, pulls selected Composio skills once and bakes them into the bot, configures how the bot works, communicates, and handles permissions, and registers it as a dedicated Bot chat.",
-  "workflow": "1. Read `references/hard-skill-blueprint.md` first (enforced by rules.json).\n2. Run the quick 5-question Grill Me interview from `bot-skill-creator` (Role & Name, Composio pull-once skills, Exact steps & mind-map workflow, How it talks, Hard rules & revalidation checks).\n3. Pull selected Composio skills ONCE via `COMPOSIO_USE_SKILL` and bake them straight into `bot_create` (`bakedSkills`) along with `rules.json`, `references/`, and `validators/`.\n4. Run `bot_validate` (enforced before finishing) and verify every file exists on disk with zero secrets or placeholders.",
+  "workflow": "1. Read `references/hard-skill-blueprint.md` first (enforced by rules.json).\n2. Run the quick 5-question Grill Me interview from `bot-skill-creator` (Role & Name, Composio pull-once skills, Exact steps & workflow, How it talks, Hard rules & revalidation checks).\n3. When connecting multiple bots and tools into a repeatable process, follow `workflow-creator` (read `references/workflow-blueprint.md` first, run the 4-question interview, and save via `workflow_save`).\n4. Pull selected Composio skills ONCE via `COMPOSIO_USE_SKILL` and bake them straight into `bot_create` (`bakedSkills`) along with `rules.json`, `references/`, and `validators/`.\n5. Run `bot_validate` (enforced before finishing) and verify every file exists on disk with zero secrets or placeholders.",
   "workflows": [
     "research-to-action"
   ],
@@ -26,6 +26,7 @@
   "defaultModel": null,
   "skills": [
     "bot-skill-creator",
+    "workflow-creator",
     "learn",
     "dsh-plugin-author"
   ],
@@ -34,15 +35,15 @@
       "id": "ecom-bots",
       "label": "Bot Manager",
       "kind": "tool",
-      "tools": ["bot_list", "bot_inspect", "bot_run", "bot_create", "bot_update", "bot_validate"],
-      "description": "List, inspect, create, update, run, and validate specialist bots"
+      "tools": ["bot_list", "bot_inspect", "bot_run", "bot_team_run", "bot_create", "bot_update", "bot_validate"],
+      "description": "List, inspect, create, update, run in parallel, and validate specialist bots"
     },
     {
       "id": "ecom-workflows",
-      "label": "Mind-Map Workflows",
+      "label": "Workflow Blueprints",
       "kind": "tool",
       "tools": ["workflow_list", "workflow_inspect", "workflow_compile", "workflow_save"],
-      "description": "Create and compile visual mind-map workflows for bots"
+      "description": "Create and compile multi-bot workflow blueprints behind the scenes"
     },
     {
       "id": "composio",

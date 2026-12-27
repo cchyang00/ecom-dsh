@@ -7,12 +7,6 @@ window.__ModuleLoader__.load({
 
     const React = require('react')
     const h = React.createElement
-    let primitives = {}
-    try {
-      primitives = require('@deepseek-ai/dsh-client-ui-primitives/client') || {}
-    } catch (_err) {
-      primitives = {}
-    }
 
     const PANEL_ID = 'ecom-bots'
     const STYLE_ID = 'ecom-dsh-bots-styles'
@@ -61,11 +55,11 @@ window.__ModuleLoader__.load({
       },
       {
         id: 'ecom-bots',
-        label: 'Manage Bots',
-        shortDesc: 'Creates, edits, validates, and runs other bots',
+        label: 'Team Up with Bots',
+        shortDesc: 'Calls other bots to work side by side on big tasks',
         kind: 'tool',
-        tools: ['bot_list', 'bot_inspect', 'bot_run', 'bot_create'],
-        description: 'Builds and coordinates specialist bots',
+        tools: ['bot_list', 'bot_inspect', 'bot_run', 'bot_team_run', 'bot_create'],
+        description: 'Coordinates teammate bots simultaneously in parallel',
       },
     ]
 
@@ -78,7 +72,7 @@ window.__ModuleLoader__.load({
         tagline: 'Finds real proof, trends, and competitor insights with sources',
         avatar: 'preset:researcher',
         accent: '#0284c7',
-        toolkits: ['composio', 'persistent-browser', 'filesystem'],
+        toolkits: ['composio', 'persistent-browser', 'filesystem', 'ecom-bots'],
         toneId: 'direct',
         permMode: 'read-only',
         workflow: '1. Clarify the exact question and scope.\n2. Pull live proof from web pages and connected apps.\n3. Separate verified facts from assumptions with source links.\n4. Save a clean, scannable brief inside the workspace.',
@@ -91,7 +85,7 @@ window.__ModuleLoader__.load({
         tagline: 'Turns rough ideas into clear, persuasive hooks and drafts',
         avatar: 'preset:writer',
         accent: '#7c3aed',
-        toolkits: ['composio', 'filesystem'],
+        toolkits: ['composio', 'filesystem', 'ecom-bots'],
         toneId: 'friendly',
         permMode: 'workspace-write',
         workflow: '1. Gather the audience, offer, and real proof points first.\n2. Draft 3 distinct angles before polishing the winner.\n3. Strip fluff, hype, and placeholders.\n4. Save final copy cleanly to the workspace.',
@@ -104,7 +98,7 @@ window.__ModuleLoader__.load({
         tagline: 'Turns numbers and research into crisp action plans',
         avatar: 'preset:strategist',
         accent: '#d97706',
-        toolkits: ['composio', 'persistent-browser', 'filesystem'],
+        toolkits: ['composio', 'persistent-browser', 'filesystem', 'ecom-bots'],
         toneId: 'coach',
         permMode: 'read-only',
         workflow: '1. Audit current data and constraints before recommending.\n2. Rank ideas by impact vs. speed.\n3. Surface the exact risks and decision gates.\n4. Deliver a short step-by-step plan ready to execute.',
@@ -117,7 +111,7 @@ window.__ModuleLoader__.load({
         tagline: 'Keeps checklists, files, and daily workflows clean and verified',
         avatar: 'preset:operator',
         accent: '#059669',
-        toolkits: ['composio', 'filesystem', 'shell'],
+        toolkits: ['composio', 'filesystem', 'shell', 'ecom-bots'],
         toneId: 'direct',
         permMode: 'workspace-write',
         workflow: '1. Read the current state and confirm what needs action.\n2. Execute safe checks and updates carefully.\n3. Pause and ask before any risky or external change.\n4. Verify outputs and report what changed in 2 lines.',
@@ -143,7 +137,7 @@ window.__ModuleLoader__.load({
         tagline: '',
         avatar: 'preset:assistant',
         accent: '#e11d48',
-        toolkits: ['composio', 'filesystem'],
+        toolkits: ['composio', 'filesystem', 'ecom-bots'],
         toneId: 'friendly',
         permMode: 'workspace-write',
         workflow: '',
@@ -173,34 +167,24 @@ window.__ModuleLoader__.load({
       },
     ]
 
-    const ACCENT_PRESETS = [
-      '#6366f1',
-      '#0284c7',
-      '#059669',
-      '#d97706',
-      '#e11d48',
-      '#7c3aed',
-    ]
+    const ACCENT_PRESETS = ['#6366f1', '#0284c7', '#059669', '#d97706', '#e11d48', '#7c3aed']
 
     const SAFETY_OPTIONS = [
       {
         id: 'read-only',
         label: 'Read Only',
-        badge: 'Safest',
         desc: 'Reads and plans only. Never edits files or sends anything.',
         color: '#059669',
       },
       {
         id: 'workspace-write',
         label: 'Workspace Write',
-        badge: 'Recommended',
         desc: 'Saves drafts and edits project files. Asks before risky actions.',
         color: '#4d6bfe',
       },
       {
         id: 'full-with-confirm',
         label: 'Full + Ask First',
-        badge: 'Power',
         desc: 'Uses all enabled tools and pauses before live or paid actions.',
         color: '#d97706',
       },
@@ -209,19 +193,77 @@ window.__ModuleLoader__.load({
     const GRILL_ME_PROMPT =
       'Let us build a new specialist bot together. Run the fast 5-question Grill Me interview (role and name, pull Composio skills once, how it works and toolkits, how it talks, and permission rules) and build the bot for me.'
 
+    const WORKFLOW_CREATOR_PROMPT =
+      'Let us design a multi-bot workflow together using the workflow-creator skill. Run the fast 4-question interview (outcome and trigger, which bots run together in parallel, which tools and browser or screen actions are needed, and checks or approval pause points) and save the workflow blueprint for me.'
+
+    const WORKER_TOOL_NAMES = [
+      'read',
+      'read_file',
+      'write',
+      'write_file',
+      'edit',
+      'edit_file',
+      'apply_patch',
+      'bash',
+      'pwsh',
+      'grep',
+      'glob',
+      'find',
+      'ls',
+      'list_dir',
+      'web_search',
+      'web_fetch',
+      'skill',
+      'todo_write',
+      'subagent',
+      'subagent_fork',
+      'subagent_control',
+      'run_code',
+      'bot_list',
+      'bot_inspect',
+      'bot_run',
+      'bot_team_run',
+      'bot_create',
+      'bot_update',
+      'bot_validate',
+      'bot_set_avatar',
+      'workflow_list',
+      'workflow_inspect',
+      'workflow_compile',
+      'workflow_save',
+      'memory_read',
+      'memory_write',
+      'memory_search',
+      'composio_status',
+      'composio_reconnect',
+      'mcp__composio__load_tools',
+      'mcp__composio__COMPOSIO_SEARCH_TOOLS',
+      'mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL',
+      'mcp__composio__COMPOSIO_MANAGE_CONNECTIONS',
+      'mcp__composio__COMPOSIO_SEARCH_SKILLS',
+      'mcp__composio__COMPOSIO_USE_SKILL',
+      'mcp__composio__COMPOSIO_GET_TOOL_SCHEMAS',
+      'mcp__composio__COMPOSIO_WAIT_FOR_CONNECTIONS',
+      'browser_ensure',
+      'browser_status',
+      'browser_open_setup',
+      'cua_run_code',
+      'computer_use_status',
+    ]
+
     let cachedBotsList = []
     const cacheListeners = new Set()
+    let activeBotIdCache = ''
+    const activeBotListeners = new Set()
     let pendingAutoPrompt = null
+    let pendingOpenCreate = false
+    const openCreateListeners = new Set()
     let inFlightBotsLoad = null
 
     function setBotsCache(list) {
       cachedBotsList = Array.isArray(list) ? list : []
       for (const fn of cacheListeners) {
-        try {
-          fn(cachedBotsList)
-        } catch {
-          // ignore listener errors
-        }
+        try { fn(cachedBotsList) } catch { /* ignore */ }
       }
     }
 
@@ -230,8 +272,44 @@ window.__ModuleLoader__.load({
       return () => cacheListeners.delete(fn)
     }
 
-    function ensureBotsLoaded(ctx) {
-      if (cachedBotsList.length > 0) return Promise.resolve(cachedBotsList)
+    function setActiveBotId(botId) {
+      const next = String(botId || '')
+      if (activeBotIdCache === next) return
+      activeBotIdCache = next
+      for (const fn of activeBotListeners) {
+        try { fn(activeBotIdCache) } catch { /* ignore */ }
+      }
+    }
+
+    function subscribeActiveBotId(fn) {
+      activeBotListeners.add(fn)
+      return () => activeBotListeners.delete(fn)
+    }
+
+    function requestOpenCreateModal(ctx) {
+      pendingOpenCreate = true
+      const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
+      if (layout && typeof layout.selectPanel === 'function') {
+        layout.selectPanel(PANEL_ID)
+      }
+      for (const fn of openCreateListeners) {
+        try { fn() } catch { /* ignore */ }
+      }
+    }
+
+    function consumePendingOpenCreate() {
+      if (!pendingOpenCreate) return false
+      pendingOpenCreate = false
+      return true
+    }
+
+    function subscribeOpenCreate(fn) {
+      openCreateListeners.add(fn)
+      return () => openCreateListeners.delete(fn)
+    }
+
+    function ensureBotsLoaded(ctx, { force = false } = {}) {
+      if (!force && cachedBotsList.length > 0) return Promise.resolve(cachedBotsList)
       if (inFlightBotsLoad) return inFlightBotsLoad
       inFlightBotsLoad = ctx.connection.rpc
         .call('/ecom-bots', 'list', {})
@@ -249,6 +327,351 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
+/* Keep the left sidebar pure work: hide DSH's top panel nav rows (moved to bottom-left Bots & Plugins). */
+[data-sidebar-scrollport] > nav {
+  display: none !important;
+}
+[data-slot='sidebar.session.action'] {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  flex: 1 1 100% !important;
+}
+[data-slot-children='sidebar.session.action'] {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+[data-slot-children='sidebar.session.action'] > * {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.eb-side-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.eb-side-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px 0 6px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.eb-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 4px 2px 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.eb-side-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+.eb-side-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2.5px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  color: var(--dsw-alias-label-primary, #111827);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.eb-side-new:hover {
+  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
+  color: var(--dsw-alias-brand-primary, #4d6bfe);
+}
+.eb-side-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+.eb-side-bot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #111827);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+  box-sizing: border-box;
+}
+.eb-side-bot:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
+}
+.eb-side-bot-active {
+  background: rgba(77, 107, 254, 0.09);
+  border-color: rgba(77, 107, 254, 0.22);
+}
+.eb-side-bot-meta {
+  min-width: 0;
+  flex: 1;
+}
+.eb-side-bot-name {
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eb-side-bot-sub {
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eb-side-divider {
+  height: 1px;
+  margin: 4px 6px 6px;
+  background: var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
+}
+.eb-side-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.eb-rail-bot {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  line-height: 0;
+}
+.eb-rail-bot-active {
+  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
+}
+.eb-row-avatar {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  object-fit: cover;
+  vertical-align: middle;
+  margin-right: 5px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.eb-more-wrap {
+  position: relative;
+  width: 100%;
+}
+.eb-more-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  font-size: 13px;
+  font-weight: 550;
+  font-family: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.eb-more-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.eb-more-btn-rail {
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  padding: 0;
+}
+.eb-more-menu {
+  position: fixed;
+  z-index: 12000;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
+  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-base, #ffffff));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.eb-more-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #111827);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+.eb-more-item:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.09));
+}
+.eb-more-item-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.eb-more-item-desc {
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+
+/* Worker-friendly tool activity cards */
+.eb-tool-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  color: var(--dsw-alias-label-primary, #111827);
+  font-size: 12.5px;
+}
+.eb-tool-card-err {
+  border-color: rgba(220, 38, 38, 0.28);
+  background: rgba(220, 38, 38, 0.05);
+}
+.eb-tool-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+}
+.eb-tool-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.eb-tool-dot-running {
+  background: #4d6bfe;
+  animation: eb-pulse 1.2s ease-in-out infinite;
+}
+.eb-tool-dot-ok { background: #10b981; }
+.eb-tool-dot-stopped { background: #d97706; }
+.eb-tool-dot-error { background: #dc2626; }
+@keyframes eb-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+.eb-tool-title {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary, #111827);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eb-tool-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-base, #ffffff);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  flex-shrink: 0;
+}
+.eb-tool-toggle {
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.eb-tool-toggle:hover {
+  color: var(--dsw-alias-label-primary, #111827);
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
+}
+.eb-tool-team {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 16px;
+}
+.eb-tool-mate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base, #ffffff);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
+}
+.eb-tool-mate-name {
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.eb-tool-mate-task {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eb-tool-body {
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-base, #ffffff);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 180px;
+  overflow-y: auto;
+  font-family: inherit;
+}
+
 .eb-page {
   height: 100%;
   overflow-y: auto;
@@ -258,10 +681,7 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-primary, #111827);
   font-family: inherit;
 }
-.eb-wrap {
-  max-width: 1020px;
-  margin: 0 auto;
-}
+.eb-wrap { max-width: 1020px; margin: 0 auto; }
 .eb-header {
   display: flex;
   flex-wrap: wrap;
@@ -270,24 +690,9 @@ window.__ModuleLoader__.load({
   gap: 16px;
   margin-bottom: 18px;
 }
-.eb-title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: var(--dsw-alias-label-primary, #111827);
-}
-.eb-subtitle {
-  margin: 4px 0 0;
-  font-size: 13.5px;
-  color: var(--dsw-alias-label-secondary, #6b7280);
-}
-.eb-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
+.eb-title { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
+.eb-subtitle { margin: 4px 0 0; font-size: 13.5px; color: var(--dsw-alias-label-secondary, #6b7280); }
+.eb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .eb-input, .eb-textarea, .eb-select {
   width: 100%;
   background: var(--dsw-alias-bg-layer-1, #f8f9fa);
@@ -299,20 +704,12 @@ window.__ModuleLoader__.load({
   font-family: inherit;
   outline: none;
   box-sizing: border-box;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
-}
-.eb-input::placeholder, .eb-textarea::placeholder {
-  color: var(--dsw-alias-label-tertiary, #9ca3af);
 }
 .eb-input:focus, .eb-textarea:focus, .eb-select:focus {
   border-color: var(--dsw-alias-brand-primary, #4d6bfe);
   box-shadow: 0 0 0 3px rgba(77, 107, 254, 0.12);
 }
-.eb-search {
-  width: 210px;
-  border-radius: 999px;
-  padding: 7px 14px;
-}
+.eb-search { width: 210px; border-radius: 999px; padding: 7px 14px; }
 .eb-btn {
   display: inline-flex;
   align-items: center;
@@ -327,49 +724,19 @@ window.__ModuleLoader__.load({
   border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.22));
   background: var(--dsw-alias-bg-layer-1, #f8f9fa);
   color: var(--dsw-alias-label-primary, #111827);
-  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease, opacity 0.14s ease;
   white-space: nowrap;
 }
-.eb-btn:hover:not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.1));
-}
-.eb-btn:active:not(:disabled) {
-  transform: scale(0.98);
-}
-.eb-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.eb-btn-quiet {
-  background: transparent;
-  border-color: transparent;
-  color: var(--dsw-alias-label-secondary, #6b7280);
-}
-.eb-btn-quiet:hover:not(:disabled) {
-  color: var(--dsw-alias-label-primary, #111827);
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
-}
+.eb-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.1)); }
+.eb-btn:disabled { opacity: 0.5; cursor: default; }
+.eb-btn-quiet { background: transparent; border-color: transparent; color: var(--dsw-alias-label-secondary, #6b7280); }
 .eb-btn-primary {
   background: var(--dsw-alias-brand-primary, #4d6bfe);
   border-color: var(--dsw-alias-brand-primary, #4d6bfe);
   color: #ffffff;
 }
-.eb-btn-primary:hover:not(:disabled) {
-  background: var(--dsw-alias-brand-primary, #4d6bfe);
-  opacity: 0.92;
-}
-.eb-btn-danger {
-  color: var(--dsw-alias-state-error-primary, #dc2626);
-  border-color: rgba(220, 38, 38, 0.35);
-  background: transparent;
-}
-.eb-btn-danger:hover:not(:disabled) {
-  background: rgba(220, 38, 38, 0.08);
-}
-.eb-btn-sm {
-  padding: 5px 12px;
-  font-size: 12px;
-}
+.eb-btn-primary:hover:not(:disabled) { opacity: 0.92; background: var(--dsw-alias-brand-primary, #4d6bfe); }
+.eb-btn-danger { color: #dc2626; border-color: rgba(220, 38, 38, 0.35); background: transparent; }
+.eb-btn-sm { padding: 5px 12px; font-size: 12px; }
 .eb-status-strip {
   display: flex;
   flex-wrap: wrap;
@@ -382,7 +749,6 @@ window.__ModuleLoader__.load({
   border: 1px solid rgba(217, 119, 6, 0.24);
   background: rgba(245, 158, 11, 0.07);
   font-size: 12px;
-  color: var(--dsw-alias-label-primary, #111827);
 }
 .eb-grid {
   display: grid;
@@ -403,12 +769,7 @@ window.__ModuleLoader__.load({
   border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.32));
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.08);
 }
-.eb-card-click {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  cursor: pointer;
-}
+.eb-card-click { display: flex; flex-direction: column; flex: 1; cursor: pointer; }
 .eb-card-hero {
   position: relative;
   display: flex;
@@ -429,38 +790,20 @@ window.__ModuleLoader__.load({
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.82);
   border: 1px solid rgba(0, 0, 0, 0.07);
   color: #374151;
-  backdrop-filter: blur(6px);
 }
-.eb-card-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 0 18px 14px;
-  flex: 1;
-}
-.eb-avatar-wrap {
-  position: relative;
-  flex-shrink: 0;
-}
-.eb-avatar-img {
-  display: block;
-  object-fit: cover;
-  border: 3px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14);
-}
+.eb-card-body { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 18px 14px; flex: 1; }
+.eb-avatar-wrap { position: relative; flex-shrink: 0; display: inline-flex; }
+.eb-avatar-img { display: block; object-fit: cover; border: 2px solid rgba(255, 255, 255, 0.94); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
 .eb-avatar-online {
   position: absolute;
-  right: 1px;
-  bottom: 1px;
-  width: 13px;
-  height: 13px;
+  right: -1px;
+  bottom: -1px;
   border-radius: 999px;
   background: #10b981;
-  border: 2.5px solid #ffffff;
+  border: 2px solid #ffffff;
 }
 .eb-badge {
   display: flex;
@@ -469,16 +812,9 @@ window.__ModuleLoader__.load({
   color: #ffffff;
   font-weight: 700;
   flex-shrink: 0;
-  border: 3px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.9);
 }
-.eb-card-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  color: var(--dsw-alias-label-primary, #111827);
-}
+.eb-card-title { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.015em; }
 .eb-card-tagline {
   margin: 2px 0 0;
   font-size: 12.5px;
@@ -490,15 +826,8 @@ window.__ModuleLoader__.load({
   overflow: hidden;
   max-width: 240px;
 }
-.eb-chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-.eb-chip-row-left {
-  justify-content: flex-start;
-}
+.eb-chip-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.eb-chip-row-left { justify-content: flex-start; }
 .eb-skill-pill {
   display: inline-flex;
   align-items: center;
@@ -512,22 +841,9 @@ window.__ModuleLoader__.load({
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.18));
   background: var(--dsw-alias-bg-base, #ffffff);
   color: var(--dsw-alias-label-primary, #111827);
-  transition: border-color 0.14s ease;
 }
-.eb-skill-pill:hover {
-  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
-}
-.eb-skill-missing {
-  border-color: var(--dsw-alias-state-error-primary, #dc2626);
-  color: var(--dsw-alias-state-error-primary, #dc2626);
-}
-.eb-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  display: inline-block;
-  flex-shrink: 0;
-}
+.eb-skill-missing { border-color: #dc2626; color: #dc2626; }
+.eb-dot { width: 6px; height: 6px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
 .eb-pill-meta {
   display: inline-flex;
   align-items: center;
@@ -566,31 +882,27 @@ window.__ModuleLoader__.load({
   justify-content: center;
   text-align: center;
   gap: 10px;
-  min-height: 280px;
+  min-height: 270px;
   padding: 24px;
   border-radius: 22px;
   border: 1.5px dashed var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3));
   background: transparent;
   color: var(--dsw-alias-label-secondary, #6b7280);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
   font-family: inherit;
 }
 .eb-card-new:hover {
   border-color: var(--dsw-alias-brand-primary, #4d6bfe);
   background: rgba(77, 107, 254, 0.04);
-  color: var(--dsw-alias-label-primary, #111827);
-  transform: translateY(-2px);
 }
 .eb-card-new-circle {
-  width: 56px;
-  height: 56px;
+  width: 54px;
+  height: 54px;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 26px;
-  font-weight: 500;
   background: rgba(77, 107, 254, 0.1);
   color: var(--dsw-alias-brand-primary, #4d6bfe);
 }
@@ -600,7 +912,7 @@ window.__ModuleLoader__.load({
   margin-bottom: 14px;
   border: 1px solid rgba(220, 38, 38, 0.3);
   background: rgba(220, 38, 38, 0.07);
-  color: var(--dsw-alias-state-error-primary, #dc2626);
+  color: #dc2626;
   font-size: 13px;
 }
 .eb-empty {
@@ -635,9 +947,7 @@ window.__ModuleLoader__.load({
   overflow: hidden;
   box-shadow: 0 28px 72px rgba(0, 0, 0, 0.28);
 }
-.eb-modal-wide {
-  max-width: 900px;
-}
+.eb-modal-wide { max-width: 900px; }
 .eb-modal-head {
   padding: 16px 22px;
   border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
@@ -646,11 +956,7 @@ window.__ModuleLoader__.load({
   justify-content: space-between;
   gap: 12px;
 }
-.eb-stepper {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+.eb-stepper { display: flex; align-items: center; gap: 6px; }
 .eb-step-pill {
   display: inline-flex;
   align-items: center;
@@ -665,16 +971,8 @@ window.__ModuleLoader__.load({
   font-family: inherit;
   cursor: pointer;
 }
-.eb-step-pill:hover {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
-}
-.eb-step-active {
-  background: rgba(77, 107, 254, 0.11);
-  color: var(--dsw-alias-brand-primary, #4d6bfe);
-}
-.eb-step-done {
-  color: #059669;
-}
+.eb-step-active { background: rgba(77, 107, 254, 0.11); color: var(--dsw-alias-brand-primary, #4d6bfe); }
+.eb-step-done { color: #059669; }
 .eb-wizard-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 268px;
@@ -682,10 +980,7 @@ window.__ModuleLoader__.load({
   min-height: 0;
   overflow: hidden;
 }
-.eb-wizard-main {
-  padding: 20px 22px;
-  overflow-y: auto;
-}
+.eb-wizard-main { padding: 20px 22px; overflow-y: auto; }
 .eb-wizard-side {
   padding: 20px 18px;
   border-left: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
@@ -693,7 +988,6 @@ window.__ModuleLoader__.load({
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
   gap: 12px;
   overflow-y: auto;
 }
@@ -705,11 +999,7 @@ window.__ModuleLoader__.load({
   overflow: hidden;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.07);
 }
-.eb-modal-body {
-  padding: 20px 22px;
-  overflow-y: auto;
-  flex: 1;
-}
+.eb-modal-body { padding: 20px 22px; overflow-y: auto; flex: 1; }
 .eb-modal-foot {
   padding: 13px 22px;
   border-top: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
@@ -718,11 +1008,7 @@ window.__ModuleLoader__.load({
   justify-content: space-between;
   gap: 10px;
 }
-.eb-role-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
+.eb-role-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .eb-role-card {
   display: flex;
   flex-direction: column;
@@ -736,30 +1022,11 @@ window.__ModuleLoader__.load({
   cursor: pointer;
   text-align: left;
   font-family: inherit;
-  transition: border-color 0.14s ease, background 0.14s ease;
 }
-.eb-role-card:hover {
-  border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.35));
-}
-.eb-role-active {
-  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
-  background: rgba(77, 107, 254, 0.07);
-}
-.eb-role-title {
-  font-size: 12.5px;
-  font-weight: 650;
-}
-.eb-role-desc {
-  font-size: 11px;
-  line-height: 1.3;
-  color: var(--dsw-alias-label-secondary, #6b7280);
-}
-.eb-avatar-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
+.eb-role-active { border-color: var(--dsw-alias-brand-primary, #4d6bfe); background: rgba(77, 107, 254, 0.07); }
+.eb-role-title { font-size: 12.5px; font-weight: 650; }
+.eb-role-desc { font-size: 11px; line-height: 1.3; color: var(--dsw-alias-label-secondary, #6b7280); }
+.eb-avatar-grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .eb-avatar-opt {
   display: flex;
   flex-direction: column;
@@ -775,26 +1042,13 @@ window.__ModuleLoader__.load({
   font-weight: 600;
   font-family: inherit;
 }
-.eb-avatar-opt:hover {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
-}
 .eb-avatar-opt-active {
   border-color: var(--dsw-alias-brand-primary, #4d6bfe);
   color: var(--dsw-alias-label-primary, #111827);
   background: rgba(77, 107, 254, 0.08);
 }
-.eb-avatar-opt img {
-  width: 50px;
-  height: 50px;
-  border-radius: 11px;
-  object-fit: cover;
-  display: block;
-}
-.eb-power-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
+.eb-avatar-opt img { width: 50px; height: 50px; border-radius: 11px; object-fit: cover; display: block; }
+.eb-power-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .eb-power-card {
   display: flex;
   align-items: flex-start;
@@ -808,12 +1062,8 @@ window.__ModuleLoader__.load({
   text-align: left;
   font-family: inherit;
   color: var(--dsw-alias-label-primary, #111827);
-  transition: border-color 0.14s ease, background 0.14s ease;
 }
-.eb-power-active {
-  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
-  background: rgba(77, 107, 254, 0.07);
-}
+.eb-power-active { border-color: var(--dsw-alias-brand-primary, #4d6bfe); background: rgba(77, 107, 254, 0.07); }
 .eb-power-check {
   width: 18px;
   height: 18px;
@@ -826,21 +1076,9 @@ window.__ModuleLoader__.load({
   flex-shrink: 0;
   margin-top: 1px;
 }
-.eb-power-check-on {
-  background: var(--dsw-alias-brand-primary, #4d6bfe);
-  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
-  color: #ffffff;
-}
-.eb-safety-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.eb-tone-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+.eb-power-check-on { background: var(--dsw-alias-brand-primary, #4d6bfe); border-color: var(--dsw-alias-brand-primary, #4d6bfe); color: #ffffff; }
+.eb-safety-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.eb-tone-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .eb-tone-pill {
   padding: 6px 12px;
   border-radius: 999px;
@@ -852,35 +1090,11 @@ window.__ModuleLoader__.load({
   font-family: inherit;
   cursor: pointer;
 }
-.eb-tone-active {
-  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
-  background: rgba(77, 107, 254, 0.09);
-  color: var(--dsw-alias-brand-primary, #4d6bfe);
-}
-.eb-section-label {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--dsw-alias-label-tertiary, #9ca3af);
-  margin-bottom: 6px;
-}
-.eb-field {
-  margin-bottom: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.eb-field label {
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--dsw-alias-label-primary, #111827);
-}
-.eb-row-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
+.eb-tone-active { border-color: var(--dsw-alias-brand-primary, #4d6bfe); background: rgba(77, 107, 254, 0.09); color: var(--dsw-alias-brand-primary, #4d6bfe); }
+.eb-section-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dsw-alias-label-tertiary, #9ca3af); margin-bottom: 6px; }
+.eb-field { margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px; }
+.eb-field label { font-size: 12px; font-weight: 650; }
+.eb-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .eb-adv-toggle {
   display: flex;
   align-items: center;
@@ -903,11 +1117,7 @@ window.__ModuleLoader__.load({
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
   background: var(--dsw-alias-bg-layer-1, #f8f9fa);
 }
-.eb-check-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 8px;
-}
+.eb-check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
 .eb-check-item {
   display: flex;
   align-items: flex-start;
@@ -919,28 +1129,9 @@ window.__ModuleLoader__.load({
   font-size: 12px;
   cursor: pointer;
 }
-.eb-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 8px 20px 0;
-  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
-}
-.eb-tab {
-  padding: 8px 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  border: none;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary, #6b7280);
-  border-bottom: 2px solid transparent;
-}
-.eb-tab-active {
-  color: var(--dsw-alias-brand-primary, #4d6bfe);
-  border-bottom-color: var(--dsw-alias-brand-primary, #4d6bfe);
-}
+.eb-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 20px 0; border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14)); }
+.eb-tab { padding: 8px 12px; font-size: 12.5px; font-weight: 600; font-family: inherit; cursor: pointer; border: none; background: transparent; color: var(--dsw-alias-label-secondary, #6b7280); border-bottom: 2px solid transparent; }
+.eb-tab-active { color: var(--dsw-alias-brand-primary, #4d6bfe); border-bottom-color: var(--dsw-alias-brand-primary, #4d6bfe); }
 .eb-pre {
   white-space: pre-wrap;
   word-break: break-word;
@@ -951,54 +1142,15 @@ window.__ModuleLoader__.load({
   border-radius: 12px;
   background: var(--dsw-alias-bg-layer-1, #f8f9fa);
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
-  color: var(--dsw-alias-label-primary, #111827);
   margin: 0;
 }
-.eb-desc {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--dsw-alias-label-secondary, #6b7280);
-}
-.eb-tk-card {
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
-  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.eb-tk-card-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.eb-tk-tools {
-  font-size: 11px;
-  color: var(--dsw-alias-label-tertiary, #9ca3af);
-}
-.eb-val-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
-  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
-  font-size: 12.5px;
-}
-.eb-val-pass {
-  border-color: rgba(16, 185, 129, 0.3);
-  background: rgba(16, 185, 129, 0.06);
-}
-.eb-val-fail {
-  border-color: rgba(220, 38, 38, 0.3);
-  background: rgba(220, 38, 38, 0.06);
-}
+.eb-desc { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--dsw-alias-label-secondary, #6b7280); }
+.eb-tk-card { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16)); background: var(--dsw-alias-bg-layer-1, #f8f9fa); display: flex; flex-direction: column; gap: 4px; }
+.eb-tk-card-top { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.eb-tk-tools { font-size: 11px; color: var(--dsw-alias-label-tertiary, #9ca3af); }
+.eb-val-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16)); background: var(--dsw-alias-bg-layer-1, #f8f9fa); font-size: 12.5px; }
+.eb-val-pass { border-color: rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.06); }
+.eb-val-fail { border-color: rgba(220, 38, 38, 0.3); background: rgba(220, 38, 38, 0.06); }
 .eb-dock-card {
   display: flex;
   flex-wrap: wrap;
@@ -1011,18 +1163,8 @@ window.__ModuleLoader__.load({
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
   background: var(--dsw-alias-bg-layer-1, #f8f9fa);
 }
-.eb-dock-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.eb-dock-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
+.eb-dock-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.eb-dock-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .eb-starter-chip {
   padding: 5px 11px;
   border-radius: 999px;
@@ -1033,18 +1175,9 @@ window.__ModuleLoader__.load({
   border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.22));
   background: var(--dsw-alias-bg-base, #ffffff);
   color: var(--dsw-alias-label-primary, #111827);
-  transition: border-color 0.14s ease, background 0.14s ease;
 }
-.eb-starter-chip:hover {
-  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
-  background: rgba(77, 107, 254, 0.06);
-}
-.eb-tk-kind {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
+.eb-starter-chip:hover { border-color: var(--dsw-alias-brand-primary, #4d6bfe); background: rgba(77, 107, 254, 0.06); }
+.eb-tk-kind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
 .eb-kind-mcp { color: #10b981; }
 .eb-kind-cli { color: #d97706; }
 .eb-kind-tool { color: #4d6bfe; }
@@ -1052,9 +1185,7 @@ window.__ModuleLoader__.load({
   .eb-wizard-body { grid-template-columns: 1fr; }
   .eb-wizard-side { display: none; }
   .eb-role-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .eb-safety-grid { grid-template-columns: 1fr; }
-  .eb-power-grid { grid-template-columns: 1fr; }
-  .eb-row-2 { grid-template-columns: 1fr; }
+  .eb-safety-grid, .eb-power-grid, .eb-row-2 { grid-template-columns: 1fr; }
   .eb-search { width: 100%; }
 }
 `
@@ -1074,8 +1205,8 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function FallbackBotIcon({ size }) {
-      const s = size || 18
+    function GridIcon({ size }) {
+      const s = size || 15
       return h(
         'svg',
         {
@@ -1084,24 +1215,15 @@ window.__ModuleLoader__.load({
           viewBox: '0 0 24 24',
           fill: 'none',
           stroke: 'currentColor',
-          strokeWidth: 1.8,
+          strokeWidth: 2,
           strokeLinecap: 'round',
           strokeLinejoin: 'round',
         },
-        h('rect', { x: 4, y: 7, width: 16, height: 12, rx: 3 }),
-        h('circle', { cx: 9.5, cy: 13, r: 1.2 }),
-        h('circle', { cx: 14.5, cy: 13, r: 1.2 }),
-        h('path', { d: 'M12 7V4' }),
-        h('circle', { cx: 12, cy: 3, r: 1 }),
+        h('rect', { x: 3, y: 3, width: 7, height: 7, rx: 1.5 }),
+        h('rect', { x: 14, y: 3, width: 7, height: 7, rx: 1.5 }),
+        h('rect', { x: 3, y: 14, width: 7, height: 7, rx: 1.5 }),
+        h('rect', { x: 14, y: 14, width: 7, height: 7, rx: 1.5 }),
       )
-    }
-
-    function BotsIcon(props) {
-      const size = props && props.size ? props.size : 18
-      if (typeof primitives.IconAgentsOutlineRegular === 'function') {
-        return h(primitives.IconAgentsOutlineRegular, { size })
-      }
-      return h(FallbackBotIcon, { size })
     }
 
     function initialsOf(name) {
@@ -1154,6 +1276,7 @@ window.__ModuleLoader__.load({
       const sz = size || 68
       const dataUrl = bot && bot.avatarDataUrl
       const radius = Math.round(sz * 0.28)
+      const dotSize = sz <= 32 ? 8 : sz <= 46 ? 10 : 12
       return h(
         'div',
         { className: 'eb-avatar-wrap' },
@@ -1162,7 +1285,12 @@ window.__ModuleLoader__.load({
               src: dataUrl,
               alt: (bot && bot.name) || 'Bot avatar',
               className: 'eb-avatar-img',
-              style: { width: sz, height: sz, borderRadius: radius },
+              style: {
+                width: sz,
+                height: sz,
+                borderRadius: radius,
+                borderWidth: sz <= 32 ? 1.5 : 2.5,
+              },
             })
           : h(
               'div',
@@ -1178,7 +1306,12 @@ window.__ModuleLoader__.load({
               },
               initialsOf(bot && bot.name),
             ),
-        online ? h('span', { className: 'eb-avatar-online' }) : null,
+        online
+          ? h('span', {
+              className: 'eb-avatar-online',
+              style: { width: dotSize, height: dotSize, borderWidth: sz <= 32 ? 1.5 : 2 },
+            })
+          : null,
       )
     }
 
@@ -1194,8 +1327,8 @@ window.__ModuleLoader__.load({
       if (bot.id === 'harness-builder') {
         return [
           { label: 'Build a new bot', text: GRILL_ME_PROMPT },
+          { label: 'Create a workflow', text: WORKFLOW_CREATOR_PROMPT },
           { label: 'Check my bots', text: 'List all of my current bots and summarize what each one handles.' },
-          { label: 'What can you do?', text: 'In 3 short lines, tell me what you can build and verify for me.' },
         ]
       }
       return [
@@ -1203,6 +1336,511 @@ window.__ModuleLoader__.load({
         { label: 'Walk through your steps', text: 'Show me your exact workflow steps in plain English.' },
         { label: 'Show your skills', text: 'List your baked-in skills and connected tools in a short bullet list.' },
       ]
+    }
+
+    function friendlyBaseName(p) {
+      const raw = String(p || '').replace(/\\/g, '/').trim()
+      if (!raw) return 'file'
+      const parts = raw.split('/').filter(Boolean)
+      return parts[parts.length - 1] || raw
+    }
+
+    function safeParseArgs(block, phase) {
+      if (phase === 'preparing') return {}
+      if (block && block.args && typeof block.args === 'object' && !Array.isArray(block.args)) {
+        return block.args
+      }
+      const raw = phase === 'result' ? (block && block.call ? block.call.argsRaw : null) : block ? block.argsRaw : null
+      if (!raw || typeof raw !== 'string') return {}
+      try {
+        const parsed = JSON.parse(raw)
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+      } catch {
+        return {}
+      }
+    }
+
+    function extractResultText(block, phase) {
+      if (phase !== 'result' || !block || !Array.isArray(block.content)) return ''
+      return block.content
+        .filter((c) => c && c.type === 'text' && typeof c.text === 'string')
+        .map((c) => c.text)
+        .join('\n')
+        .trim()
+    }
+
+    function findBotById(bots, id) {
+      if (!id) return null
+      const norm = String(id).trim().toLowerCase()
+      return (bots || []).find((b) => b.id === norm || (b.presetId || 'bot-' + b.id) === norm) || null
+    }
+
+    function describeWorkerTool(toolName, args, status, bots) {
+      const run = status === 'running'
+      const ok = status === 'ok'
+      const err = status === 'error'
+      const name = String(toolName || '')
+      const targetFile = friendlyBaseName(args.Path || args.path || args.filePath || args.file || '')
+
+      if (err) {
+        if (name === 'bash' || name === 'pwsh') return { title: 'Background check hit a snag', badge: 'Needs review' }
+        if (name.startsWith('bot_')) return { title: 'Bot step ran into a snag', badge: 'Needs review' }
+        return { title: 'Could not finish this step', badge: 'Needs review' }
+      }
+
+      if (name === 'read' || name === 'read_file') {
+        return { title: (run ? 'Opening ' : 'Opened ') + targetFile, badge: run ? 'Reading' : 'Done' }
+      }
+      if (name === 'write' || name === 'write_file') {
+        return { title: (run ? 'Saving ' : 'Saved ') + targetFile, badge: run ? 'Writing' : 'Saved' }
+      }
+      if (name === 'edit' || name === 'edit_file' || name === 'apply_patch') {
+        return { title: (run ? 'Updating ' : 'Updated ') + targetFile, badge: run ? 'Editing' : 'Updated' }
+      }
+      if (name === 'grep' || name === 'glob' || name === 'find' || name === 'ls' || name === 'list_dir') {
+        const q = args.query || args.pattern || args.Pattern || ''
+        return {
+          title: q
+            ? (run ? 'Searching files for "' : 'Searched files for "') + String(q).slice(0, 40) + '"'
+            : (run ? 'Checking project files' : 'Checked project files'),
+          badge: run ? 'Searching' : 'Done',
+        }
+      }
+      if (name === 'web_search') {
+        const q = args.query || args.q || ''
+        return {
+          title: q
+            ? (run ? 'Searching the web for "' : 'Searched the web for "') + String(q).slice(0, 44) + '"'
+            : (run ? 'Searching the web' : 'Searched the web'),
+          badge: run ? 'Browsing' : 'Done',
+        }
+      }
+      if (name === 'web_fetch') {
+        const host = (() => {
+          try { return new URL(String(args.url || '')).hostname.replace(/^www\./, '') } catch { return 'a webpage' }
+        })()
+        return { title: (run ? 'Reading ' : 'Read ') + host, badge: run ? 'Reading' : 'Done' }
+      }
+      if (name === 'bash' || name === 'pwsh') {
+        const cmd = String(args.command || args.CommandLine || '').toLowerCase()
+        if (cmd.includes('verify')) return { title: run ? 'Running quality checks' : 'Ran quality checks', badge: run ? 'Checking' : 'Done' }
+        if (cmd.includes('git ')) return { title: run ? 'Checking project updates' : 'Checked project updates', badge: run ? 'Checking' : 'Done' }
+        if (cmd.includes('node ') || cmd.includes('pnpm ')) return { title: run ? 'Running a workspace task' : 'Ran a workspace task', badge: run ? 'Working' : 'Done' }
+        return { title: run ? 'Running a background check' : 'Finished a background check', badge: run ? 'Working' : 'Done' }
+      }
+      if (name === 'skill') {
+        const sk = args.name || args.skill || 'a guide'
+        return { title: (run ? 'Reading guide: ' : 'Read guide: ') + sk, badge: run ? 'Loading' : 'Loaded' }
+      }
+      if (name === 'todo_write') {
+        return { title: run ? 'Updating task checklist' : 'Updated task checklist', badge: run ? 'Planning' : 'Updated' }
+      }
+      if (name === 'bot_list') return { title: run ? 'Checking your bot team' : 'Checked your bot team', badge: run ? 'Checking' : 'Done' }
+      if (name === 'bot_inspect') {
+        const b = findBotById(bots, args.botId)
+        return { title: (run ? 'Checking ' : 'Checked ') + (b ? b.name : 'bot details'), badge: run ? 'Checking' : 'Done' }
+      }
+      if (name === 'bot_create') return { title: (run ? 'Creating bot: ' : 'Created bot: ') + (args.name || 'new bot'), badge: run ? 'Building' : 'Ready' }
+      if (name === 'bot_update') {
+        const b = findBotById(bots, args.botId)
+        return { title: (run ? 'Updating ' : 'Updated ') + (b ? b.name : 'bot settings'), badge: run ? 'Updating' : 'Saved' }
+      }
+      if (name === 'bot_validate') {
+        const b = findBotById(bots, args.botId)
+        return { title: (run ? 'Verifying ' : 'Verified ') + (b ? b.name : 'bot checks'), badge: run ? 'Verifying' : 'Checked' }
+      }
+      if (name === 'bot_set_avatar') return { title: run ? 'Updating bot portrait' : 'Updated bot portrait', badge: ok ? 'Saved' : 'Working' }
+      if (name === 'bot_run') {
+        const b = findBotById(bots, args.botId)
+        return { title: (run ? 'Teaming up with ' : 'Asked ') + (b ? b.name : 'a teammate bot'), badge: run ? 'Working' : 'Sent' }
+      }
+      if (name === 'bot_team_run') {
+        const count = Array.isArray(args.assignments) ? args.assignments.length : 0
+        return {
+          title: run
+            ? 'Calling ' + (count || 'multiple') + ' teammate bots together'
+            : 'Started ' + (count || 'multiple') + ' bots working in parallel',
+          badge: run ? 'Starting team' : 'In parallel',
+        }
+      }
+      if (name === 'subagent' || name === 'subagent_fork' || name === 'subagent_control') {
+        return { title: run ? 'Coordinating with a helper bot' : 'Helper bot updated', badge: run ? 'In parallel' : 'Done' }
+      }
+      if (name.startsWith('workflow_')) {
+        if (name === 'workflow_list') return { title: run ? 'Checking saved workflows' : 'Checked saved workflows', badge: run ? 'Checking' : 'Done' }
+        if (name === 'workflow_save') return { title: run ? 'Saving workflow blueprint' : 'Saved workflow blueprint', badge: run ? 'Saving' : 'Saved' }
+        if (name === 'workflow_compile') return { title: run ? 'Checking workflow steps' : 'Verified workflow steps', badge: run ? 'Checking' : 'Valid' }
+        return { title: run ? 'Reading workflow blueprint' : 'Read workflow blueprint', badge: run ? 'Reading' : 'Done' }
+      }
+      if (name.startsWith('memory_')) {
+        if (name === 'memory_write') return { title: run ? 'Saving to memory' : 'Saved to memory', badge: run ? 'Saving' : 'Remembered' }
+        if (name === 'memory_search') return { title: run ? 'Searching past chats' : 'Searched past chats', badge: run ? 'Searching' : 'Done' }
+        return { title: run ? 'Checking saved memory' : 'Checked saved memory', badge: run ? 'Checking' : 'Done' }
+      }
+      if (name.startsWith('composio_') || name.startsWith('mcp__composio__')) {
+        if (name.includes('SEARCH_SKILLS')) return { title: run ? 'Looking up app skills' : 'Found app skills', badge: run ? 'Searching' : 'Done' }
+        if (name.includes('USE_SKILL')) return { title: run ? 'Pulling app skill once' : 'Loaded app skill', badge: run ? 'Loading' : 'Loaded' }
+        if (name.includes('CONNECTIONS') || name === 'composio_reconnect' || name === 'composio_status') {
+          return { title: run ? 'Checking connected apps' : 'Checked connected apps', badge: run ? 'Checking' : 'Done' }
+        }
+        return { title: run ? 'Using connected app' : 'Completed app action', badge: run ? 'Working' : 'Done' }
+      }
+      if (name.startsWith('browser_')) {
+        return { title: run ? 'Opening web browser' : 'Web browser ready', badge: run ? 'Opening' : 'Ready' }
+      }
+      if (name === 'cua_run_code' || name === 'computer_use_status') {
+        return { title: run ? 'Working on screen' : 'Finished screen step', badge: run ? 'On screen' : 'Done' }
+      }
+      if (name === 'run_code') {
+        return { title: run ? 'Running a quick step' : 'Finished a quick step', badge: run ? 'Working' : 'Done' }
+      }
+      return { title: run ? 'Working on a step' : 'Finished a step', badge: run ? 'Working' : 'Done' }
+    }
+
+    function WorkerToolCard({ phase, toolName, block, useDisclosure }) {
+      const [bots, setBots] = React.useState(cachedBotsList)
+      React.useEffect(() => subscribeBotsCache(setBots), [])
+
+      const disc = typeof useDisclosure === 'function' ? useDisclosure() : { expanded: false, toggle: () => {} }
+      const args = React.useMemo(() => safeParseArgs(block, phase), [block, phase])
+      const resultText = React.useMemo(() => extractResultText(block, phase), [block, phase])
+
+      let status = 'running'
+      if (phase === 'result') {
+        const isStopped = Boolean(
+          block && ((block.meta && typeof block.meta === 'object' && block.meta.stopped === true) || block.stopped),
+        )
+        if (block && block.isError) status = 'error'
+        else if (isStopped) status = 'stopped'
+        else status = 'ok'
+      }
+
+      const info = describeWorkerTool(toolName, args, status, bots)
+
+      const teamItems = React.useMemo(() => {
+        if (toolName === 'bot_team_run' && Array.isArray(args.assignments)) {
+          return args.assignments.map((a, idx) => ({
+            key: idx + ':' + (a.botId || 'bot'),
+            bot: findBotById(bots, a.botId),
+            label: a.botId || 'Teammate',
+            task: String(a.task || '').slice(0, 90),
+          }))
+        }
+        if (toolName === 'bot_run' && args.botId) {
+          return [
+            {
+              key: args.botId,
+              bot: findBotById(bots, args.botId),
+              label: args.botId,
+              task: String(args.task || '').slice(0, 90),
+            },
+          ]
+        }
+        return []
+      }, [toolName, args, bots])
+
+      const dotCls =
+        'eb-tool-dot ' +
+        (status === 'running'
+          ? 'eb-tool-dot-running'
+          : status === 'error'
+            ? 'eb-tool-dot-error'
+            : status === 'stopped'
+              ? 'eb-tool-dot-stopped'
+              : 'eb-tool-dot-ok')
+
+      const canExpand = Boolean(resultText)
+
+      return h(
+        'div',
+        { className: 'eb-tool-card' + (status === 'error' ? ' eb-tool-card-err' : '') },
+        h(
+          'div',
+          { className: 'eb-tool-head' },
+          h('span', { className: dotCls }),
+          h('span', { className: 'eb-tool-title' }, info.title),
+          h('span', { className: 'eb-tool-badge' }, status === 'stopped' ? 'Stopped' : info.badge),
+          canExpand
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'eb-tool-toggle',
+                  onClick: (e) => {
+                    e.stopPropagation()
+                    disc.toggle()
+                  },
+                },
+                disc.expanded ? 'Hide' : 'Details',
+              )
+            : null,
+        ),
+        teamItems.length > 0
+          ? h(
+              'div',
+              { className: 'eb-tool-team' },
+              teamItems.map((item) =>
+                h(
+                  'div',
+                  { key: item.key, className: 'eb-tool-mate' },
+                  item.bot
+                    ? h(BotAvatar, { bot: item.bot, size: 22, online: status === 'running' })
+                    : h('span', { className: 'eb-tool-dot eb-tool-dot-running' }),
+                  h('span', { className: 'eb-tool-mate-name' }, item.bot ? item.bot.name : item.label),
+                  item.task ? h('span', { className: 'eb-tool-mate-task' }, item.task) : null,
+                ),
+              ),
+            )
+          : null,
+        disc.expanded && resultText
+          ? h('pre', { className: 'eb-tool-body' }, resultText.slice(0, 1800))
+          : null,
+      )
+    }
+
+    function createSidebarBotsPanel(ctx) {
+      return function SidebarBotsPanel({ wide, children }) {
+        const [bots, setBots] = React.useState(cachedBotsList)
+        const [activeBotId, setActiveBot] = React.useState(activeBotIdCache)
+
+        React.useEffect(() => {
+          void ensureBotsLoaded(ctx)
+          const off1 = subscribeBotsCache(setBots)
+          const off2 = subscribeActiveBotId(setActiveBot)
+          return () => {
+            off1()
+            off2()
+          }
+        }, [])
+
+        const openBot = (bot) => {
+          setActiveBotId(bot.id)
+          ctx.uiWorkspace.startSession(undefined, {
+            agentPreset: bot.presetId || 'bot-' + bot.id,
+          })
+        }
+
+        if (!wide) {
+          return h(
+            'div',
+            null,
+            children,
+            bots.length > 0
+              ? h(
+                  'div',
+                  { className: 'eb-side-rail' },
+                  bots.slice(0, 5).map((bot) =>
+                    h(
+                      'button',
+                      {
+                        key: bot.id,
+                        type: 'button',
+                        title: bot.name,
+                        className: 'eb-rail-bot' + (activeBotId === bot.id ? ' eb-rail-bot-active' : ''),
+                        onClick: () => openBot(bot),
+                      },
+                      h(BotAvatar, { bot, size: 28, online: false }),
+                    ),
+                  ),
+                )
+              : null,
+          )
+        }
+
+        return h(
+          'div',
+          { className: 'eb-side-root' },
+          h(
+            'div',
+            { className: 'eb-side-section' },
+            h(
+              'div',
+              { className: 'eb-side-head' },
+              h('span', { className: 'eb-side-label' }, 'Bots'),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'eb-side-new',
+                  onClick: () => requestOpenCreateModal(ctx),
+                },
+                '+ New',
+              ),
+            ),
+            bots.length === 0
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'eb-side-bot',
+                    onClick: () => requestOpenCreateModal(ctx),
+                  },
+                  h('span', { className: 'eb-side-bot-sub' }, 'Create your first bot'),
+                )
+              : h(
+                  'div',
+                  { className: 'eb-side-list' },
+                  bots.map((bot) =>
+                    h(
+                      'button',
+                      {
+                        key: bot.id,
+                        type: 'button',
+                        className: 'eb-side-bot' + (activeBotId === bot.id ? ' eb-side-bot-active' : ''),
+                        onClick: () => openBot(bot),
+                      },
+                      h(BotAvatar, { bot, size: 28, online: true }),
+                      h(
+                        'div',
+                        { className: 'eb-side-bot-meta' },
+                        h('div', { className: 'eb-side-bot-name' }, bot.name),
+                        bot.tagline ? h('div', { className: 'eb-side-bot-sub' }, bot.tagline) : null,
+                      ),
+                    ),
+                  ),
+                ),
+            h('div', { className: 'eb-side-divider' }),
+          ),
+          children,
+        )
+      }
+    }
+
+    function createSessionRowBotAvatar(sCtx) {
+      return function SessionRowBotAvatar({ sessionId }) {
+        const [bots, setBots] = React.useState(cachedBotsList)
+        React.useEffect(() => subscribeBotsCache(setBots), [])
+        const bot = React.useMemo(() => {
+          try {
+            const list = sCtx.sessions && sCtx.sessions.list && sCtx.sessions.list.getSnapshot()
+            const summary = list && list.byId && list.byId[sessionId]
+            const preset = summary && summary.projectionValues && summary.projectionValues.agentPreset
+            if (!preset || typeof preset !== 'string' || !preset.startsWith('bot-')) return null
+            return bots.find((b) => (b.presetId || 'bot-' + b.id) === preset) || null
+          } catch {
+            return null
+          }
+        }, [bots, sessionId])
+        if (!bot || !bot.avatarDataUrl) return null
+        return h('img', {
+          src: bot.avatarDataUrl,
+          alt: bot.name,
+          title: bot.name,
+          className: 'eb-row-avatar',
+        })
+      }
+    }
+
+    function createSidebarBottomMore(ctx) {
+      return function SidebarBottomMore({ wide }) {
+        const [open, setOpen] = React.useState(false)
+        const [pos, setPos] = React.useState({ left: 12, bottom: 56 })
+        const btnRef = React.useRef(null)
+        const menuRef = React.useRef(null)
+
+        React.useEffect(() => {
+          if (!open) return
+          const onDocClick = (e) => {
+            if (btnRef.current && btnRef.current.contains(e.target)) return
+            if (menuRef.current && menuRef.current.contains(e.target)) return
+            setOpen(false)
+          }
+          const onKey = (e) => {
+            if (e.key === 'Escape') setOpen(false)
+          }
+          window.addEventListener('pointerdown', onDocClick)
+          window.addEventListener('keydown', onKey)
+          return () => {
+            window.removeEventListener('pointerdown', onDocClick)
+            window.removeEventListener('keydown', onKey)
+          }
+        }, [open])
+
+        const toggle = () => {
+          if (!open && btnRef.current) {
+            const r = btnRef.current.getBoundingClientRect()
+            setPos({
+              left: Math.max(8, Math.round(r.left)),
+              bottom: Math.max(12, Math.round(window.innerHeight - r.top + 6)),
+            })
+          }
+          setOpen(!open)
+        }
+
+        const goPanel = (panelId) => {
+          setOpen(false)
+          const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
+          if (layout && typeof layout.selectPanel === 'function') {
+            layout.selectPanel(panelId)
+          }
+        }
+
+        const items = [
+          {
+            label: 'Manage Bots',
+            desc: 'Edit portraits, skills, and safety rules',
+            onClick: () => goPanel(PANEL_ID),
+          },
+          {
+            label: 'Create a Bot',
+            desc: '3-step visual builder',
+            onClick: () => {
+              setOpen(false)
+              requestOpenCreateModal(ctx)
+            },
+          },
+          {
+            label: 'Plugins',
+            desc: 'Connected apps and tools',
+            onClick: () => goPanel('plugins'),
+          },
+          {
+            label: 'Automations',
+            desc: 'Scheduled tasks',
+            onClick: () => goPanel('schedules'),
+          },
+        ]
+
+        return h(
+          'div',
+          { className: 'eb-more-wrap' },
+          h(
+            'button',
+            {
+              ref: btnRef,
+              type: 'button',
+              title: 'Bots & Plugins',
+              className: 'eb-more-btn' + (wide ? '' : ' eb-more-btn-rail'),
+              onClick: toggle,
+            },
+            h(GridIcon, { size: 15 }),
+            wide ? h('span', null, 'Bots & Plugins') : null,
+          ),
+          open
+            ? h(
+                'div',
+                {
+                  ref: menuRef,
+                  className: 'eb-more-menu',
+                  style: { left: pos.left + 'px', bottom: pos.bottom + 'px' },
+                },
+                items.map((it) =>
+                  h(
+                    'button',
+                    {
+                      key: it.label,
+                      type: 'button',
+                      className: 'eb-more-item',
+                      onClick: it.onClick,
+                    },
+                    h('span', { className: 'eb-more-item-title' }, it.label),
+                    h('span', { className: 'eb-more-item-desc' }, it.desc),
+                  ),
+                ),
+              )
+            : null,
+        )
+      }
     }
 
     function BotChatDock({ useProjection, onInsertPrompt, onOpenBots }) {
@@ -1217,6 +1855,10 @@ window.__ModuleLoader__.load({
         if (!presetId || typeof presetId !== 'string' || !presetId.startsWith('bot-')) return null
         return bots.find((b) => (b.presetId || 'bot-' + b.id) === presetId) || null
       }, [bots, presetId])
+
+      React.useEffect(() => {
+        if (bot) setActiveBotId(bot.id)
+      }, [bot])
 
       React.useEffect(() => {
         if (!presetId || typeof presetId !== 'string' || !presetId.startsWith('bot-')) return
@@ -1346,12 +1988,7 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        {
-          className: 'eb-backdrop',
-          onClick: (e) => {
-            if (e.target === e.currentTarget) onClose()
-          },
-        },
+        { className: 'eb-backdrop', onClick: (e) => { if (e.target === e.currentTarget) onClose() } },
         h(
           'div',
           { className: 'eb-modal' },
@@ -1366,11 +2003,7 @@ window.__ModuleLoader__.load({
                 'div',
                 { style: { minWidth: 0 } },
                 h('div', { style: { fontWeight: 700, fontSize: 15.5 } }, bot.name),
-                h(
-                  'div',
-                  { className: 'eb-tk-tools' },
-                  permissionLabel(perms.mode) + ' · 350k smart memory',
-                ),
+                h('div', { className: 'eb-tk-tools' }, permissionLabel(perms.mode) + ' · 350k smart memory'),
               ),
             ),
             h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: onClose }, 'Close'),
@@ -1378,33 +2011,9 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'eb-tabs' },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'eb-tab' + (tab === 'overview' ? ' eb-tab-active' : ''),
-                onClick: () => setTab('overview'),
-              },
-              'Overview',
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'eb-tab' + (tab === 'validation' ? ' eb-tab-active' : ''),
-                onClick: () => setTab('validation'),
-              },
-              'Rules & Checks',
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'eb-tab' + (tab === 'toolkits' ? ' eb-tab-active' : ''),
-                onClick: () => setTab('toolkits'),
-              },
-              'Powers (' + toolkits.length + ')',
-            ),
+            h('button', { type: 'button', className: 'eb-tab' + (tab === 'overview' ? ' eb-tab-active' : ''), onClick: () => setTab('overview') }, 'Overview'),
+            h('button', { type: 'button', className: 'eb-tab' + (tab === 'validation' ? ' eb-tab-active' : ''), onClick: () => setTab('validation') }, 'Rules & Checks'),
+            h('button', { type: 'button', className: 'eb-tab' + (tab === 'toolkits' ? ' eb-tab-active' : ''), onClick: () => setTab('toolkits') }, 'Powers (' + toolkits.length + ')'),
             ...skills.map((s) =>
               h(
                 'button',
@@ -1431,29 +2040,11 @@ window.__ModuleLoader__.load({
                         'div',
                         null,
                         h('div', { className: 'eb-section-label' }, 'Linked Workflows'),
-                        h(
-                          'div',
-                          { className: 'eb-chip-row eb-chip-row-left' },
-                          workflows.map((wf) => h('span', { key: wf, className: 'eb-wf-chip' }, wf)),
-                        ),
+                        h('div', { className: 'eb-chip-row eb-chip-row-left' }, workflows.map((wf) => h('span', { key: wf, className: 'eb-wf-chip' }, wf))),
                       )
                     : null,
-                  bot.workflow
-                    ? h(
-                        'div',
-                        null,
-                        h('div', { className: 'eb-section-label' }, 'How It Works'),
-                        h('pre', { className: 'eb-pre' }, bot.workflow),
-                      )
-                    : null,
-                  bot.communicationStyle
-                    ? h(
-                        'div',
-                        null,
-                        h('div', { className: 'eb-section-label' }, 'How It Talks'),
-                        h('pre', { className: 'eb-pre' }, bot.communicationStyle),
-                      )
-                    : null,
+                  bot.workflow ? h('div', null, h('div', { className: 'eb-section-label' }, 'How It Works'), h('pre', { className: 'eb-pre' }, bot.workflow)) : null,
+                  bot.communicationStyle ? h('div', null, h('div', { className: 'eb-section-label' }, 'How It Talks'), h('pre', { className: 'eb-pre' }, bot.communicationStyle)) : null,
                   h(
                     'div',
                     null,
@@ -1462,9 +2053,7 @@ window.__ModuleLoader__.load({
                       'div',
                       { className: 'eb-tk-card' },
                       h('div', { style: { fontWeight: 650, fontSize: 13 } }, permissionLabel(perms.mode)),
-                      confirmList.length > 0
-                        ? h('div', { className: 'eb-desc' }, 'Always asks before: ' + confirmList.join(', '))
-                        : null,
+                      confirmList.length > 0 ? h('div', { className: 'eb-desc' }, 'Always asks before: ' + confirmList.join(', ')) : null,
                       perms.rules ? h('div', { className: 'eb-desc' }, perms.rules) : null,
                     ),
                   ),
@@ -1473,13 +2062,7 @@ window.__ModuleLoader__.load({
                         'div',
                         null,
                         h('div', { className: 'eb-section-label' }, 'Baked from Composio'),
-                        h(
-                          'div',
-                          { className: 'eb-chip-row eb-chip-row-left' },
-                          composioSources.map((src) =>
-                            h('span', { key: src.slug, className: 'eb-pill-meta' }, src.title || src.slug),
-                          ),
-                        ),
+                        h('div', { className: 'eb-chip-row eb-chip-row-left' }, composioSources.map((src) => h('span', { key: src.slug, className: 'eb-pill-meta' }, src.title || src.slug))),
                       )
                     : null,
                 )
@@ -1497,43 +2080,16 @@ window.__ModuleLoader__.load({
                       h('div', { style: { fontWeight: 650, fontSize: 14 } }, 'Quality & Safety Verification'),
                       h('div', { className: 'eb-desc' }, 'Checks skills, rules, workflows, secrets, and validator scripts.'),
                     ),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'eb-btn eb-btn-primary eb-btn-sm',
-                        disabled: validating,
-                        onClick: runValidationNow,
-                      },
-                      validating ? 'Checking...' : 'Run Checks',
-                    ),
+                    h('button', { type: 'button', className: 'eb-btn eb-btn-primary eb-btn-sm', disabled: validating, onClick: runValidationNow }, validating ? 'Checking...' : 'Run Checks'),
                   ),
                   valError ? h('div', { className: 'eb-error', style: { marginBottom: 0 } }, valError) : null,
                   valResult
                     ? h(
                         'div',
                         { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
-                        h(
-                          'div',
-                          {
-                            className: 'eb-val-row ' + (valResult.ok ? 'eb-val-pass' : 'eb-val-fail'),
-                            style: { fontWeight: 650 },
-                          },
-                          h('span', null, valResult.ok ? 'ALL CHECKS PASSED' : 'NEEDS ATTENTION'),
-                          h('span', null, valResult.summary),
-                        ),
+                        h('div', { className: 'eb-val-row ' + (valResult.ok ? 'eb-val-pass' : 'eb-val-fail'), style: { fontWeight: 650 } }, h('span', null, valResult.ok ? 'ALL CHECKS PASSED' : 'NEEDS ATTENTION'), h('span', null, valResult.summary)),
                         ...(valResult.checks || []).map((c, idx) =>
-                          h(
-                            'div',
-                            { key: idx, className: 'eb-val-row ' + (c.ok ? 'eb-val-pass' : 'eb-val-fail') },
-                            h(
-                              'div',
-                              null,
-                              h('strong', null, (c.ok ? 'PASS' : 'FAIL') + ' · ' + c.name),
-                              h('div', { className: 'eb-desc' }, c.detail),
-                            ),
-                            h('span', { className: 'eb-pill-meta' }, c.source || 'check'),
-                          ),
+                          h('div', { key: idx, className: 'eb-val-row ' + (c.ok ? 'eb-val-pass' : 'eb-val-fail') }, h('div', null, h('strong', null, (c.ok ? 'PASS' : 'FAIL') + ' · ' + c.name), h('div', { className: 'eb-desc' }, c.detail)), h('span', { className: 'eb-pill-meta' }, c.source || 'check')),
                         ),
                       )
                     : null,
@@ -1544,19 +2100,9 @@ window.__ModuleLoader__.load({
                         h(
                           'div',
                           { key: s.name, className: 'eb-tk-card' },
-                          h(
-                            'div',
-                            { className: 'eb-tk-card-top' },
-                            s.hardEnforced ? h(ShieldIcon) : null,
-                            h('span', null, s.name),
-                            h('span', { className: 'eb-pill-meta' }, s.hardEnforced ? 'Rule-Enforced' : 'Guide'),
-                          ),
-                          s.references && s.references.length
-                            ? h('div', { className: 'eb-tk-tools' }, 'References: ' + s.references.join(', '))
-                            : null,
-                          s.validators && s.validators.length
-                            ? h('div', { className: 'eb-tk-tools' }, 'Validators: ' + s.validators.join(', '))
-                            : null,
+                          h('div', { className: 'eb-tk-card-top' }, s.hardEnforced ? h(ShieldIcon) : null, h('span', null, s.name), h('span', { className: 'eb-pill-meta' }, s.hardEnforced ? 'Rule-Enforced' : 'Guide')),
+                          s.references && s.references.length ? h('div', { className: 'eb-tk-tools' }, 'References: ' + s.references.join(', ')) : null,
+                          s.validators && s.validators.length ? h('div', { className: 'eb-tk-tools' }, 'Validators: ' + s.validators.join(', ')) : null,
                         ),
                       ),
                 )
@@ -1568,17 +2114,7 @@ window.__ModuleLoader__.load({
                   toolkits.length === 0
                     ? h('div', { className: 'eb-desc' }, 'No powers enabled.')
                     : toolkits.map((tk) =>
-                        h(
-                          'div',
-                          { key: tk.id, className: 'eb-tk-card' },
-                          h(
-                            'div',
-                            { className: 'eb-tk-card-top' },
-                            h('span', { className: 'eb-tk-kind eb-kind-' + (tk.kind || 'tool') }, tk.kind || 'tool'),
-                            h('span', null, tk.label),
-                          ),
-                          tk.description ? h('div', { className: 'eb-desc' }, tk.description) : null,
-                        ),
+                        h('div', { key: tk.id, className: 'eb-tk-card' }, h('div', { className: 'eb-tk-card-top' }, h('span', { className: 'eb-tk-kind eb-kind-' + (tk.kind || 'tool') }, tk.kind || 'tool'), h('span', null, tk.label)), tk.description ? h('div', { className: 'eb-desc' }, tk.description) : null),
                       ),
                 )
               : null,
@@ -1589,22 +2125,10 @@ window.__ModuleLoader__.load({
                   h(
                     'div',
                     { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 } },
-                    h(
-                      'span',
-                      { className: 'eb-pill-meta' },
-                      activeSkill.fromComposio ? 'Baked from Composio' : 'Source: ' + activeSkill.source,
-                    ),
-                    activeSkill.hardEnforced
-                      ? h('span', { className: 'eb-pill-meta', style: { color: '#059669' } }, 'Rule-Enforced')
-                      : null,
+                    h('span', { className: 'eb-pill-meta' }, activeSkill.fromComposio ? 'Baked from Composio' : 'Source: ' + activeSkill.source),
+                    activeSkill.hardEnforced ? h('span', { className: 'eb-pill-meta', style: { color: '#059669' } }, 'Rule-Enforced') : null,
                   ),
-                  h(
-                    'pre',
-                    { className: 'eb-pre' },
-                    activeSkill.found
-                      ? activeSkill.content || '(Empty SKILL.md)'
-                      : 'SKILL.md was not found in skill folders.',
-                  ),
+                  h('pre', { className: 'eb-pre' }, activeSkill.found ? activeSkill.content || '(Empty SKILL.md)' : 'SKILL.md was not found in skill folders.'),
                 )
               : null,
           ),
@@ -1612,12 +2136,7 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'eb-modal-foot' },
             h('button', { type: 'button', className: 'eb-btn eb-btn-quiet', onClick: onClose }, 'Close'),
-            h(
-              'div',
-              { style: { display: 'flex', gap: 8 } },
-              h('button', { type: 'button', className: 'eb-btn', onClick: () => onEdit(bot) }, 'Edit'),
-              h('button', { type: 'button', className: 'eb-btn eb-btn-primary', onClick: () => onChat(bot) }, 'Chat Now'),
-            ),
+            h('div', { style: { display: 'flex', gap: 8 } }, h('button', { type: 'button', className: 'eb-btn', onClick: () => onEdit(bot) }, 'Edit'), h('button', { type: 'button', className: 'eb-btn eb-btn-primary', onClick: () => onChat(bot) }, 'Chat Now')),
           ),
         ),
       )
@@ -1640,25 +2159,19 @@ window.__ModuleLoader__.load({
       const [selectedToolkits, setSelectedToolkits] = React.useState(
         isEdit && Array.isArray(initialBot.toolkits)
           ? initialBot.toolkits.map((t) => t.id)
-          : ['composio', 'filesystem'],
+          : ['composio', 'filesystem', 'ecom-bots'],
       )
       const [toneId, setToneId] = React.useState(detectToneId(initStyle))
       const [communicationStyle, setCommunicationStyle] = React.useState(initStyle)
       const [permMode, setPermMode] = React.useState(initPerms.mode || 'workspace-write')
       const [workflow, setWorkflow] = React.useState(isEdit ? initialBot.workflow || '' : '')
-      const [selectedWorkflows, setSelectedWorkflows] = React.useState(
-        isEdit && Array.isArray(initialBot.workflows) ? initialBot.workflows : [],
-      )
+      const [selectedWorkflows, setSelectedWorkflows] = React.useState(isEdit && Array.isArray(initialBot.workflows) ? initialBot.workflows : [])
       const [confirmFor, setConfirmFor] = React.useState(
-        Array.isArray(initPerms.requireConfirmFor)
-          ? initPerms.requireConfirmFor.join(', ')
-          : 'spending money, sending messages, deleting files, publishing live',
+        Array.isArray(initPerms.requireConfirmFor) ? initPerms.requireConfirmFor.join(', ') : 'spending money, sending messages, deleting files, publishing live',
       )
       const [permRules, setPermRules] = React.useState(initPerms.rules || '')
       const [instructions, setInstructions] = React.useState(isEdit ? initialBot.instructions || '' : '')
-      const [selectedSkills, setSelectedSkills] = React.useState(
-        isEdit && Array.isArray(initialBot.skills) ? initialBot.skills.map((s) => s.name) : [],
-      )
+      const [selectedSkills, setSelectedSkills] = React.useState(isEdit && Array.isArray(initialBot.skills) ? initialBot.skills.map((s) => s.name) : [])
       const [starterSkillName, setStarterSkillName] = React.useState('')
       const [starterSkillDesc, setStarterSkillDesc] = React.useState('')
       const [starterSkillBody, setStarterSkillBody] = React.useState('')
@@ -1674,8 +2187,7 @@ window.__ModuleLoader__.load({
       const applyRoleTemplate = (tpl) => {
         setSelectedRole(tpl.id)
         setErr('')
-        if (tpl.name) setName(tpl.name)
-        else setName('')
+        setName(tpl.name || '')
         setTagline(tpl.tagline || '')
         setAccent(tpl.accent)
         setCustomAvatarDataUrl('')
@@ -1731,10 +2243,7 @@ window.__ModuleLoader__.load({
             communicationStyle: communicationStyle.trim(),
             permissions: {
               mode: permMode,
-              requireConfirmFor: confirmFor
-                .split(/[\n,]/)
-                .map((x) => x.trim())
-                .filter(Boolean),
+              requireConfirmFor: confirmFor.split(/[\n,]/).map((x) => x.trim()).filter(Boolean),
               rules: permRules.trim(),
             },
             agentPreset: 'standard',
@@ -1745,7 +2254,7 @@ window.__ModuleLoader__.load({
           if (!isEdit && starterSkillName.trim()) {
             payload.starterSkill = {
               name: starterSkillName.trim(),
-              description: starterSkillDesc.trim() || ('Playbook for ' + name.trim()),
+              description: starterSkillDesc.trim() || 'Playbook for ' + name.trim(),
               body: starterSkillBody.trim() || '# Playbook\n\nAdd steps and checks here.',
             }
           }
@@ -1766,12 +2275,7 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        {
-          className: 'eb-backdrop',
-          onClick: (e) => {
-            if (e.target === e.currentTarget) onClose()
-          },
-        },
+        { className: 'eb-backdrop', onClick: (e) => { if (e.target === e.currentTarget) onClose() } },
         h(
           'div',
           { className: 'eb-modal eb-modal-wide' },
@@ -1791,9 +2295,7 @@ window.__ModuleLoader__.load({
                     {
                       key: it.n,
                       type: 'button',
-                      className:
-                        'eb-step-pill' +
-                        (step === it.n ? ' eb-step-active' : step > it.n ? ' eb-step-done' : ''),
+                      className: 'eb-step-pill' + (step === it.n ? ' eb-step-active' : step > it.n ? ' eb-step-done' : ''),
                       onClick: () => {
                         if (it.n > 1 && !name.trim()) {
                           setErr('Give your bot a quick name first.')
@@ -1859,9 +2361,7 @@ window.__ModuleLoader__.load({
                                 {
                                   key: av.id,
                                   type: 'button',
-                                  className:
-                                    'eb-avatar-opt' +
-                                    (!customAvatarDataUrl && avatarChoice === av.id ? ' eb-avatar-opt-active' : ''),
+                                  className: 'eb-avatar-opt' + (!customAvatarDataUrl && avatarChoice === av.id ? ' eb-avatar-opt-active' : ''),
                                   onClick: () => {
                                     setCustomAvatarDataUrl('')
                                     setAvatarChoice(av.id)
@@ -1908,17 +2408,7 @@ window.__ModuleLoader__.load({
                     h(
                       'div',
                       { className: 'eb-row-2' },
-                      h(
-                        'div',
-                        { className: 'eb-field' },
-                        h('label', null, 'Bot Name'),
-                        h('input', {
-                          className: 'eb-input',
-                          placeholder: 'e.g. Research Scout, Ad Writer',
-                          value: name,
-                          onChange: (e) => setName(e.target.value),
-                        }),
-                      ),
+                      h('div', { className: 'eb-field' }, h('label', null, 'Bot Name'), h('input', { className: 'eb-input', placeholder: 'e.g. Research Scout, Ad Writer', value: name, onChange: (e) => setName(e.target.value) })),
                       h(
                         'div',
                         { className: 'eb-field' },
@@ -1945,17 +2435,7 @@ window.__ModuleLoader__.load({
                         ),
                       ),
                     ),
-                    h(
-                      'div',
-                      { className: 'eb-field', style: { marginBottom: 4 } },
-                      h('label', null, 'One-Line Job'),
-                      h('input', {
-                        className: 'eb-input',
-                        placeholder: 'What should this bot help you do best?',
-                        value: tagline,
-                        onChange: (e) => setTagline(e.target.value),
-                      }),
-                    ),
+                    h('div', { className: 'eb-field', style: { marginBottom: 4 } }, h('label', null, 'One-Line Job'), h('input', { className: 'eb-input', placeholder: 'What should this bot help you do best?', value: tagline, onChange: (e) => setTagline(e.target.value) })),
                   )
                 : null,
               step === 2
@@ -1973,18 +2453,8 @@ window.__ModuleLoader__.load({
                           const on = selectedToolkits.includes(tk.id)
                           return h(
                             'button',
-                            {
-                              key: tk.id,
-                              type: 'button',
-                              className: 'eb-power-card' + (on ? ' eb-power-active' : ''),
-                              onClick: () => toggleItem(selectedToolkits, setSelectedToolkits, tk.id),
-                            },
-                            h(
-                              'div',
-                              null,
-                              h('div', { style: { fontSize: 13, fontWeight: 650 } }, tk.label),
-                              h('div', { className: 'eb-role-desc', style: { marginTop: 2 } }, tk.shortDesc),
-                            ),
+                            { key: tk.id, type: 'button', className: 'eb-power-card' + (on ? ' eb-power-active' : ''), onClick: () => toggleItem(selectedToolkits, setSelectedToolkits, tk.id) },
+                            h('div', null, h('div', { style: { fontSize: 13, fontWeight: 650 } }, tk.label), h('div', { className: 'eb-role-desc', style: { marginTop: 2 } }, tk.shortDesc)),
                             h('span', { className: 'eb-power-check' + (on ? ' eb-power-check-on' : '') }, on ? '✓' : ''),
                           )
                         }),
@@ -2032,25 +2502,14 @@ window.__ModuleLoader__.load({
                       h(
                         'div',
                         { className: 'eb-safety-grid' },
-                        SAFETY_OPTIONS.map((opt) => {
-                          const on = permMode === opt.id
-                          return h(
+                        SAFETY_OPTIONS.map((opt) =>
+                          h(
                             'button',
-                            {
-                              key: opt.id,
-                              type: 'button',
-                              className: 'eb-role-card' + (on ? ' eb-role-active' : ''),
-                              onClick: () => setPermMode(opt.id),
-                            },
-                            h(
-                              'div',
-                              { style: { display: 'flex', alignItems: 'center', gap: 6 } },
-                              h('span', { className: 'eb-dot', style: { background: opt.color } }),
-                              h('span', { className: 'eb-role-title' }, opt.label),
-                            ),
+                            { key: opt.id, type: 'button', className: 'eb-role-card' + (permMode === opt.id ? ' eb-role-active' : ''), onClick: () => setPermMode(opt.id) },
+                            h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } }, h('span', { className: 'eb-dot', style: { background: opt.color } }), h('span', { className: 'eb-role-title' }, opt.label)),
                             h('span', { className: 'eb-role-desc' }, opt.desc),
-                          )
-                        }),
+                          ),
+                        ),
                       ),
                     ),
                   )
@@ -2063,153 +2522,30 @@ window.__ModuleLoader__.load({
                       'div',
                       { className: 'eb-tk-card', style: { marginBottom: 14, gap: 8 } },
                       h('div', { style: { fontWeight: 700, fontSize: 14 } }, 'Ready to launch ' + (name.trim() || 'your bot') + '!'),
-                      h(
-                        'div',
-                        { className: 'eb-desc' },
-                        'It gets its own dedicated chat with 350k smart memory, ' +
-                          selectedToolkits.length +
-                          ' enabled powers, and ' +
-                          permissionLabel(permMode).toLowerCase() +
-                          ' safety rules.',
-                      ),
+                      h('div', { className: 'eb-desc' }, 'It gets its own dedicated chat with 350k smart memory, ' + selectedToolkits.length + ' enabled powers, and ' + permissionLabel(permMode).toLowerCase() + ' safety rules.'),
                     ),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'eb-adv-toggle',
-                        onClick: () => setShowAdvanced(!showAdvanced),
-                      },
-                      h('span', null, 'Advanced: Steps, Skills, Workflows & Rules'),
-                      h('span', { className: 'eb-tk-tools' }, showAdvanced ? 'Hide' : 'Customize'),
-                    ),
+                    h('button', { type: 'button', className: 'eb-adv-toggle', onClick: () => setShowAdvanced(!showAdvanced) }, h('span', null, 'Advanced: Steps, Skills, Workflows & Rules'), h('span', { className: 'eb-tk-tools' }, showAdvanced ? 'Hide' : 'Customize')),
                     showAdvanced
                       ? h(
                           'div',
                           { className: 'eb-adv-panel' },
-                          h(
-                            'div',
-                            { className: 'eb-field' },
-                            h('label', null, 'How It Works (Step-by-Step)'),
-                            h('textarea', {
-                              className: 'eb-textarea',
-                              rows: 3,
-                              placeholder: '1. Pull facts first. 2. Follow skills. 3. Verify output...',
-                              value: workflow,
-                              onChange: (e) => setWorkflow(e.target.value),
-                            }),
-                          ),
-                          h(
-                            'div',
-                            { className: 'eb-field' },
-                            h('label', null, 'Always Ask Before'),
-                            h('input', {
-                              className: 'eb-input',
-                              placeholder: 'spending money, sending messages, deleting files',
-                              value: confirmFor,
-                              onChange: (e) => setConfirmFor(e.target.value),
-                            }),
-                          ),
-                          h(
-                            'div',
-                            { className: 'eb-field' },
-                            h('label', null, 'Extra Permission Rules'),
-                            h('input', {
-                              className: 'eb-input',
-                              placeholder: 'e.g. Never touch live storefronts or print API keys.',
-                              value: permRules,
-                              onChange: (e) => setPermRules(e.target.value),
-                            }),
-                          ),
-                          h(
-                            'div',
-                            { className: 'eb-field' },
-                            h('label', null, 'Extra Instructions'),
-                            h('textarea', {
-                              className: 'eb-textarea',
-                              rows: 2,
-                              placeholder: 'Any extra rules loaded into this bot chat...',
-                              value: instructions,
-                              onChange: (e) => setInstructions(e.target.value),
-                            }),
-                          ),
+                          h('div', { className: 'eb-field' }, h('label', null, 'How It Works (Step-by-Step)'), h('textarea', { className: 'eb-textarea', rows: 3, value: workflow, onChange: (e) => setWorkflow(e.target.value) })),
+                          h('div', { className: 'eb-field' }, h('label', null, 'Always Ask Before'), h('input', { className: 'eb-input', value: confirmFor, onChange: (e) => setConfirmFor(e.target.value) })),
+                          h('div', { className: 'eb-field' }, h('label', null, 'Extra Permission Rules'), h('input', { className: 'eb-input', value: permRules, onChange: (e) => setPermRules(e.target.value) })),
+                          h('div', { className: 'eb-field' }, h('label', null, 'Extra Instructions'), h('textarea', { className: 'eb-textarea', rows: 2, value: instructions, onChange: (e) => setInstructions(e.target.value) })),
                           availableSkills.length > 0
-                            ? h(
-                                'div',
-                                { className: 'eb-field' },
-                                h('label', null, 'Shared Skills'),
-                                h(
-                                  'div',
-                                  { className: 'eb-check-grid' },
-                                  availableSkills.map((sk) =>
-                                    h(
-                                      'label',
-                                      { key: sk.name, className: 'eb-check-item' },
-                                      h('input', {
-                                        type: 'checkbox',
-                                        checked: selectedSkills.includes(sk.name),
-                                        onChange: () => toggleItem(selectedSkills, setSelectedSkills, sk.name),
-                                      }),
-                                      h('span', { style: { fontWeight: 600 } }, sk.name),
-                                    ),
-                                  ),
-                                ),
-                              )
+                            ? h('div', { className: 'eb-field' }, h('label', null, 'Shared Skills'), h('div', { className: 'eb-check-grid' }, availableSkills.map((sk) => h('label', { key: sk.name, className: 'eb-check-item' }, h('input', { type: 'checkbox', checked: selectedSkills.includes(sk.name), onChange: () => toggleItem(selectedSkills, setSelectedSkills, sk.name) }), h('span', { style: { fontWeight: 600 } }, sk.name)))))
                             : null,
                           availableWorkflows && availableWorkflows.length > 0
-                            ? h(
-                                'div',
-                                { className: 'eb-field' },
-                                h('label', null, 'Mind-Map Workflows'),
-                                h(
-                                  'div',
-                                  { className: 'eb-check-grid' },
-                                  availableWorkflows.map((wf) =>
-                                    h(
-                                      'label',
-                                      { key: wf.id, className: 'eb-check-item' },
-                                      h('input', {
-                                        type: 'checkbox',
-                                        checked: selectedWorkflows.includes(wf.id),
-                                        onChange: () => toggleItem(selectedWorkflows, setSelectedWorkflows, wf.id),
-                                      }),
-                                      h('span', { style: { fontWeight: 600 } }, wf.name),
-                                    ),
-                                  ),
-                                ),
-                              )
+                            ? h('div', { className: 'eb-field' }, h('label', null, 'Workflow Blueprints'), h('div', { className: 'eb-check-grid' }, availableWorkflows.map((wf) => h('label', { key: wf.id, className: 'eb-check-item' }, h('input', { type: 'checkbox', checked: selectedWorkflows.includes(wf.id), onChange: () => toggleItem(selectedWorkflows, setSelectedWorkflows, wf.id) }), h('span', { style: { fontWeight: 600 } }, wf.name)))))
                             : null,
                           !isEdit
                             ? h(
                                 'div',
                                 { className: 'eb-field', style: { marginBottom: 0 } },
                                 h('label', null, 'Create New Bot Skill (optional)'),
-                                h(
-                                  'div',
-                                  { className: 'eb-row-2' },
-                                  h('input', {
-                                    className: 'eb-input',
-                                    placeholder: 'skill-slug',
-                                    value: starterSkillName,
-                                    onChange: (e) => setStarterSkillName(e.target.value),
-                                  }),
-                                  h('input', {
-                                    className: 'eb-input',
-                                    placeholder: '1-line description',
-                                    value: starterSkillDesc,
-                                    onChange: (e) => setStarterSkillDesc(e.target.value),
-                                  }),
-                                ),
-                                starterSkillName.trim()
-                                  ? h('textarea', {
-                                      className: 'eb-textarea',
-                                      rows: 3,
-                                      style: { marginTop: 6 },
-                                      placeholder: 'Starter SKILL.md steps...',
-                                      value: starterSkillBody,
-                                      onChange: (e) => setStarterSkillBody(e.target.value),
-                                    })
-                                  : null,
+                                h('div', { className: 'eb-row-2' }, h('input', { className: 'eb-input', placeholder: 'skill-slug', value: starterSkillName, onChange: (e) => setStarterSkillName(e.target.value) }), h('input', { className: 'eb-input', placeholder: '1-line description', value: starterSkillDesc, onChange: (e) => setStarterSkillDesc(e.target.value) })),
+                                starterSkillName.trim() ? h('textarea', { className: 'eb-textarea', rows: 3, style: { marginTop: 6 }, placeholder: 'Starter SKILL.md steps...', value: starterSkillBody, onChange: (e) => setStarterSkillBody(e.target.value) }) : null,
                               )
                             : null,
                         )
@@ -2226,23 +2562,10 @@ window.__ModuleLoader__.load({
                 { className: 'eb-preview-card' },
                 h(
                   'div',
-                  {
-                    className: 'eb-card-hero',
-                    style: {
-                      background: 'linear-gradient(155deg, ' + accent + '26 0%, transparent 78%)',
-                    },
-                  },
-                  h('span', { className: 'eb-card-safety' },
-                    h('span', { className: 'eb-dot', style: { background: permissionColor(permMode) } }),
-                    permissionShort(permMode),
-                  ),
+                  { className: 'eb-card-hero', style: { background: 'linear-gradient(155deg, ' + accent + '26 0%, transparent 78%)' } },
+                  h('span', { className: 'eb-card-safety' }, h('span', { className: 'eb-dot', style: { background: permissionColor(permMode) } }), permissionShort(permMode)),
                   h(BotAvatar, { bot: previewBot, size: 78, online: true }),
-                  h(
-                    'div',
-                    null,
-                    h('div', { className: 'eb-card-title' }, previewBot.name),
-                    h('p', { className: 'eb-card-tagline' }, previewBot.tagline),
-                  ),
+                  h('div', null, h('div', { className: 'eb-card-title' }, previewBot.name), h('p', { className: 'eb-card-tagline' }, previewBot.tagline)),
                 ),
                 h(
                   'div',
@@ -2254,70 +2577,27 @@ window.__ModuleLoader__.load({
                       const tk = PRESET_TOOLKITS.find((x) => x.id === id)
                       return tk ? h('span', { key: id, className: 'eb-pill-meta' }, tk.label) : null
                     }),
-                    selectedToolkits.length > 3
-                      ? h('span', { className: 'eb-pill-meta' }, '+' + (selectedToolkits.length - 3))
-                      : null,
+                    selectedToolkits.length > 3 ? h('span', { className: 'eb-pill-meta' }, '+' + (selectedToolkits.length - 3)) : null,
                   ),
-                  selectedWorkflows.length > 0
-                    ? h(
-                        'div',
-                        { className: 'eb-chip-row' },
-                        selectedWorkflows.slice(0, 2).map((wf) => h('span', { key: wf, className: 'eb-wf-chip' }, wf)),
-                      )
-                    : null,
                 ),
               ),
-              h(
-                'div',
-                { className: 'eb-tk-tools', style: { textAlign: 'center', lineHeight: 1.4 } },
-                '350k smart memory included. Pulls Composio skills once, never bloats chat.',
-              ),
+              h('div', { className: 'eb-tk-tools', style: { textAlign: 'center', lineHeight: 1.4 } }, '350k smart memory included. Teams up with other bots in parallel.'),
             ),
           ),
           h(
             'div',
             { className: 'eb-modal-foot' },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'eb-btn eb-btn-quiet',
-                onClick: () => (step === 1 ? onClose() : setStep(step - 1)),
-              },
-              step === 1 ? 'Cancel' : 'Back',
-            ),
+            h('button', { type: 'button', className: 'eb-btn eb-btn-quiet', onClick: () => (step === 1 ? onClose() : setStep(step - 1)) }, step === 1 ? 'Cancel' : 'Back'),
             h(
               'div',
               { style: { display: 'flex', gap: 8 } },
               step < 3
-                ? h(
-                    'button',
-                    { type: 'button', className: 'eb-btn eb-btn-primary', onClick: handleNext },
-                    'Next',
-                  )
+                ? h('button', { type: 'button', className: 'eb-btn eb-btn-primary', onClick: handleNext }, 'Next')
                 : h(
                     React.Fragment,
                     null,
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'eb-btn',
-                        disabled: saving,
-                        onClick: () => doSave(false),
-                      },
-                      saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Save Only',
-                    ),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'eb-btn eb-btn-primary',
-                        disabled: saving,
-                        onClick: () => doSave(true),
-                      },
-                      saving ? 'Saving...' : isEdit ? 'Save & Chat' : 'Create & Chat',
-                    ),
+                    h('button', { type: 'button', className: 'eb-btn', disabled: saving, onClick: () => doSave(false) }, saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Save Only'),
+                    h('button', { type: 'button', className: 'eb-btn eb-btn-primary', disabled: saving, onClick: () => doSave(true) }, saving ? 'Saving...' : isEdit ? 'Save & Chat' : 'Create & Chat'),
                   ),
             ),
           ),
@@ -2333,11 +2613,7 @@ window.__ModuleLoader__.load({
         const [availableWorkflows, setAvailableWorkflows] = React.useState([])
         const [readiness, setReadiness] = React.useState(null)
         const [hideReadiness, setHideReadiness] = React.useState(() => {
-          try {
-            return typeof localStorage !== 'undefined' && localStorage.getItem('eb-hide-readiness') === '1'
-          } catch {
-            return false
-          }
+          try { return typeof localStorage !== 'undefined' && localStorage.getItem('eb-hide-readiness') === '1' } catch { return false }
         })
         const [loading, setLoading] = React.useState(cachedBotsList.length === 0)
         const [error, setError] = React.useState('')
@@ -2354,18 +2630,14 @@ window.__ModuleLoader__.load({
               ctx.connection.rpc.call('/ecom-bots', 'readiness', {}).catch(() => null),
               ctx.connection.rpc.call('/ecom-workflows', 'list', {}).catch(() => null),
             ])
-            if (!res || !res.ok) {
-              throw new Error((res && res.error && res.error.message) || 'Failed to load bots')
-            }
+            if (!res || !res.ok) throw new Error((res && res.error && res.error.message) || 'Failed to load bots')
             const nextBots = Array.isArray(res.value.bots) ? res.value.bots : []
             setBots(nextBots)
             setBotsCache(nextBots)
             setAvailableSkills(Array.isArray(res.value.availableSkills) ? res.value.availableSkills : [])
             setPresetAvatars(Array.isArray(res.value.presetAvatars) ? res.value.presetAvatars : [])
             if (readyRes && readyRes.ok) setReadiness(readyRes.value)
-            if (wfRes && wfRes.ok && Array.isArray(wfRes.value.workflows)) {
-              setAvailableWorkflows(wfRes.value.workflows)
-            }
+            if (wfRes && wfRes.ok && Array.isArray(wfRes.value.workflows)) setAvailableWorkflows(wfRes.value.workflows)
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -2375,17 +2647,20 @@ window.__ModuleLoader__.load({
 
         React.useEffect(() => {
           loadBots()
-          const off = typeof ctx.on === 'function' ? ctx.on('connection/reset', () => loadBots()) : null
+          if (consumePendingOpenCreate()) setFormModal({ mode: 'create', bot: null })
+          const offReset = typeof ctx.on === 'function' ? ctx.on('connection/reset', () => loadBots()) : null
+          const offCreate = subscribeOpenCreate(() => {
+            if (consumePendingOpenCreate()) setFormModal({ mode: 'create', bot: null })
+          })
           return () => {
-            if (typeof off === 'function') off()
+            if (typeof offReset === 'function') offReset()
+            offCreate()
           }
         }, [loadBots])
 
         const handleValidateBot = async (botId) => {
           const res = await ctx.connection.rpc.call('/ecom-bots', 'validate', { botId })
-          if (!res || !res.ok) {
-            throw new Error((res && res.error && res.error.message) || 'Validation failed')
-          }
+          if (!res || !res.ok) throw new Error((res && res.error && res.error.message) || 'Validation failed')
           return res.value
         }
 
@@ -2396,9 +2671,7 @@ window.__ModuleLoader__.load({
               if (hide) localStorage.setItem('eb-hide-readiness', '1')
               else localStorage.removeItem('eb-hide-readiness')
             }
-          } catch {
-            // ignore storage errors
-          }
+          } catch { /* ignore */ }
         }
 
         const openInspector = async (botId, initialTab) => {
@@ -2423,38 +2696,28 @@ window.__ModuleLoader__.load({
         }
 
         const handleChat = (bot) => {
-          ctx.uiWorkspace.startSession(undefined, {
-            agentPreset: bot.presetId || 'bot-' + bot.id,
-          })
+          setActiveBotId(bot.id)
+          ctx.uiWorkspace.startSession(undefined, { agentPreset: bot.presetId || 'bot-' + bot.id })
           setInspector(null)
         }
 
         const handleBuildWithAI = () => {
           const builder = bots.find((b) => b.id === 'harness-builder')
           const presetId = (builder && builder.presetId) || 'bot-harness-builder'
-          pendingAutoPrompt = {
-            presetId,
-            text: GRILL_ME_PROMPT,
-            ts: Date.now(),
-          }
-          ctx.uiWorkspace.startSession(undefined, {
-            agentPreset: presetId,
-            prompt: GRILL_ME_PROMPT,
-            whenDraftExists: 'replace',
-          })
+          setActiveBotId('harness-builder')
+          pendingAutoPrompt = { presetId, text: GRILL_ME_PROMPT, ts: Date.now() }
+          ctx.uiWorkspace.startSession(undefined, { agentPreset: presetId, prompt: GRILL_ME_PROMPT, whenDraftExists: 'replace' })
         }
 
         const handleSaveBot = async (payload, botId, opts) => {
           const endpoint = botId ? 'update' : 'create'
           const body = botId ? { botId, patch: payload } : payload
           const res = await ctx.connection.rpc.call('/ecom-bots', endpoint, body)
-          if (!res || !res.ok) {
-            throw new Error((res && res.error && res.error.message) || 'Failed to save bot')
-          }
+          if (!res || !res.ok) throw new Error((res && res.error && res.error.message) || 'Failed to save bot')
           await loadBots()
           if (opts && opts.openChat && res.value) {
-            const presetId = res.value.presetId || 'bot-' + res.value.id
-            ctx.uiWorkspace.startSession(undefined, { agentPreset: presetId })
+            setActiveBotId(res.value.id)
+            ctx.uiWorkspace.startSession(undefined, { agentPreset: res.value.presetId || 'bot-' + res.value.id })
           }
           return true
         }
@@ -2471,24 +2734,9 @@ window.__ModuleLoader__.load({
 
         const q = query.trim().toLowerCase()
         const filtered = q
-          ? bots.filter((b) => {
-              const hay = [
-                b.name,
-                b.id,
-                b.tagline,
-                ...(b.skills || []).map((s) => s.name),
-                ...(b.toolkits || []).map((t) => t.label),
-              ]
-                .join(' ')
-                .toLowerCase()
-              return hay.includes(q)
-            })
+          ? bots.filter((b) => [b.name, b.id, b.tagline, ...(b.skills || []).map((s) => s.name), ...(b.toolkits || []).map((t) => t.label)].join(' ').toLowerCase().includes(q))
           : bots
-
-        const missingItems =
-          readiness && Array.isArray(readiness.items)
-            ? readiness.items.filter((i) => !i.ready)
-            : []
+        const missingItems = readiness && Array.isArray(readiness.items) ? readiness.items.filter((i) => !i.ready) : []
 
         return h(
           'div',
@@ -2499,37 +2747,13 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'eb-header' },
-              h(
-                'div',
-                null,
-                h('h1', { className: 'eb-title' }, 'Bots'),
-                h('p', { className: 'eb-subtitle' }, 'Pick a bot to chat, or create a new one in seconds.'),
-              ),
+              h('div', null, h('h1', { className: 'eb-title' }, 'Bots'), h('p', { className: 'eb-subtitle' }, 'Pick a bot to chat, or create a new one in seconds.')),
               h(
                 'div',
                 { className: 'eb-controls' },
-                bots.length > 1
-                  ? h('input', {
-                      className: 'eb-input eb-search',
-                      placeholder: 'Search bots...',
-                      value: query,
-                      onChange: (e) => setQuery(e.target.value),
-                    })
-                  : null,
-                h(
-                  'button',
-                  { type: 'button', className: 'eb-btn', onClick: handleBuildWithAI },
-                  'Build with AI',
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'eb-btn eb-btn-primary',
-                    onClick: () => setFormModal({ mode: 'create', bot: null }),
-                  },
-                  '+ New Bot',
-                ),
+                bots.length > 1 ? h('input', { className: 'eb-input eb-search', placeholder: 'Search bots...', value: query, onChange: (e) => setQuery(e.target.value) }) : null,
+                h('button', { type: 'button', className: 'eb-btn', onClick: handleBuildWithAI }, 'Build with AI'),
+                h('button', { type: 'button', className: 'eb-btn eb-btn-primary', onClick: () => setFormModal({ mode: 'create', bot: null }) }, '+ New Bot'),
               ),
             ),
             error ? h('div', { className: 'eb-error' }, error) : null,
@@ -2537,28 +2761,8 @@ window.__ModuleLoader__.load({
               ? h(
                   'div',
                   { className: 'eb-status-strip' },
-                  h(
-                    'span',
-                    null,
-                    'Optional setup remaining: ' +
-                      missingItems
-                        .map((i) =>
-                          i.id === 'composio'
-                            ? 'Connect Composio in Settings'
-                            : i.label,
-                        )
-                        .join(' · '),
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'eb-btn eb-btn-quiet eb-btn-sm',
-                      style: { padding: '2px 8px' },
-                      onClick: () => toggleHideReadiness(true),
-                    },
-                    'Dismiss',
-                  ),
+                  h('span', null, 'Optional setup remaining: ' + missingItems.map((i) => (i.id === 'composio' ? 'Connect Composio in Settings' : i.label)).join(' · ')),
+                  h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', style: { padding: '2px 8px' }, onClick: () => toggleHideReadiness(true) }, 'Dismiss'),
                 )
               : null,
             loading
@@ -2581,28 +2785,10 @@ window.__ModuleLoader__.load({
                         { className: 'eb-card-click', onClick: () => handleChat(bot) },
                         h(
                           'div',
-                          {
-                            className: 'eb-card-hero',
-                            style: {
-                              background:
-                                'linear-gradient(155deg, ' +
-                                (bot.accent || '#6366f1') +
-                                '24 0%, transparent 78%)',
-                            },
-                          },
-                          h(
-                            'span',
-                            { className: 'eb-card-safety' },
-                            h('span', { className: 'eb-dot', style: { background: permissionColor(perms.mode) } }),
-                            permissionShort(perms.mode),
-                          ),
+                          { className: 'eb-card-hero', style: { background: 'linear-gradient(155deg, ' + (bot.accent || '#6366f1') + '24 0%, transparent 78%)' } },
+                          h('span', { className: 'eb-card-safety' }, h('span', { className: 'eb-dot', style: { background: permissionColor(perms.mode) } }), permissionShort(perms.mode)),
                           h(BotAvatar, { bot, size: 74, online: true }),
-                          h(
-                            'div',
-                            null,
-                            h('h2', { className: 'eb-card-title' }, bot.name),
-                            bot.tagline ? h('p', { className: 'eb-card-tagline' }, bot.tagline) : null,
-                          ),
+                          h('div', null, h('h2', { className: 'eb-card-title' }, bot.name), bot.tagline ? h('p', { className: 'eb-card-tagline' }, bot.tagline) : null),
                         ),
                         h(
                           'div',
@@ -2611,100 +2797,29 @@ window.__ModuleLoader__.load({
                             'div',
                             { className: 'eb-chip-row' },
                             shownSkills.map((sk) =>
-                              h(
-                                'button',
-                                {
-                                  key: sk.name,
-                                  type: 'button',
-                                  className: 'eb-skill-pill' + (sk.found ? '' : ' eb-skill-missing'),
-                                  title: sk.description || sk.name,
-                                  onClick: (e) => {
-                                    e.stopPropagation()
-                                    openInspector(bot.id, 'skill:' + sk.name)
-                                  },
-                                },
-                                sk.hardEnforced ? h(ShieldIcon) : null,
-                                sk.name,
-                              ),
+                              h('button', { key: sk.name, type: 'button', className: 'eb-skill-pill' + (sk.found ? '' : ' eb-skill-missing'), title: sk.description || sk.name, onClick: (e) => { e.stopPropagation(); openInspector(bot.id, 'skill:' + sk.name) } }, sk.hardEnforced ? h(ShieldIcon) : null, sk.name),
                             ),
-                            extraSkills > 0
-                              ? h('span', { className: 'eb-pill-meta' }, '+' + extraSkills)
-                              : null,
-                            workflows.length > 0
-                              ? h('span', { className: 'eb-wf-chip' }, workflows[0])
-                              : toolkits.length > 0
-                                ? h('span', { className: 'eb-pill-meta' }, toolkits.length + ' powers')
-                                : null,
+                            extraSkills > 0 ? h('span', { className: 'eb-pill-meta' }, '+' + extraSkills) : null,
+                            workflows.length > 0 ? h('span', { className: 'eb-wf-chip' }, workflows[0]) : toolkits.length > 0 ? h('span', { className: 'eb-pill-meta' }, toolkits.length + ' powers') : null,
                           ),
                         ),
                       ),
                       h(
                         'div',
                         { className: 'eb-card-foot' },
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'eb-btn eb-btn-primary eb-btn-sm',
-                            style: { flex: 1 },
-                            onClick: () => handleChat(bot),
-                          },
-                          'Chat',
-                        ),
-                        h(
-                          'button',
-                          { type: 'button', className: 'eb-btn eb-btn-sm', onClick: () => openEditor(bot) },
-                          'Edit',
-                        ),
-                        h(
-                          'button',
-                          { type: 'button', className: 'eb-btn eb-btn-sm', onClick: () => openInspector(bot.id, 'overview') },
-                          'Inspect',
-                        ),
+                        h('button', { type: 'button', className: 'eb-btn eb-btn-primary eb-btn-sm', style: { flex: 1 }, onClick: () => handleChat(bot) }, 'Chat'),
+                        h('button', { type: 'button', className: 'eb-btn eb-btn-sm', onClick: () => openEditor(bot) }, 'Edit'),
+                        h('button', { type: 'button', className: 'eb-btn eb-btn-sm', onClick: () => openInspector(bot.id, 'overview') }, 'Inspect'),
                         confirmDeleteId === bot.id
-                          ? h(
-                              React.Fragment,
-                              null,
-                              h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  className: 'eb-btn eb-btn-danger eb-btn-sm',
-                                  onClick: () => handleDelete(bot.id),
-                                },
-                                'Yes',
-                              ),
-                              h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  className: 'eb-btn eb-btn-quiet eb-btn-sm',
-                                  onClick: () => setConfirmDeleteId(null),
-                                },
-                                'No',
-                              ),
-                            )
-                          : h(
-                              'button',
-                              {
-                                type: 'button',
-                                className: 'eb-btn eb-btn-quiet eb-btn-sm',
-                                title: 'Delete bot',
-                                onClick: () => setConfirmDeleteId(bot.id),
-                              },
-                              'Delete',
-                            ),
+                          ? h(React.Fragment, null, h('button', { type: 'button', className: 'eb-btn eb-btn-danger eb-btn-sm', onClick: () => handleDelete(bot.id) }, 'Yes'), h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: () => setConfirmDeleteId(null) }, 'No'))
+                          : h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', title: 'Delete bot', onClick: () => setConfirmDeleteId(bot.id) }, 'Delete'),
                       ),
                     )
                   }),
                   !q
                     ? h(
                         'button',
-                        {
-                          type: 'button',
-                          className: 'eb-card-new',
-                          onClick: () => setFormModal({ mode: 'create', bot: null }),
-                        },
+                        { type: 'button', className: 'eb-card-new', onClick: () => setFormModal({ mode: 'create', bot: null }) },
                         h('span', { className: 'eb-card-new-circle' }, '+'),
                         h('strong', { style: { fontSize: 15, color: 'var(--dsw-alias-label-primary, #111827)' } }, 'Create a New Bot'),
                         h('span', { className: 'eb-desc', style: { maxWidth: 200 } }, 'Pick a role, choose its portrait, and start chatting in seconds.'),
@@ -2712,27 +2827,8 @@ window.__ModuleLoader__.load({
                     : null,
                 ),
           ),
-          inspector
-            ? h(InspectorModal, {
-                bot: inspector.bot,
-                initialTab: inspector.initialTab,
-                onClose: () => setInspector(null),
-                onChat: handleChat,
-                onEdit: openEditor,
-                onValidate: handleValidateBot,
-              })
-            : null,
-          formModal
-            ? h(BotBuilderModal, {
-                mode: formModal.mode,
-                initialBot: formModal.bot,
-                availableSkills,
-                availableWorkflows,
-                presetAvatars,
-                onClose: () => setFormModal(null),
-                onSave: handleSaveBot,
-              })
-            : null,
+          inspector ? h(InspectorModal, { bot: inspector.bot, initialTab: inspector.initialTab, onClose: () => setInspector(null), onChat: handleChat, onEdit: openEditor, onValidate: handleValidateBot }) : null,
+          formModal ? h(BotBuilderModal, { mode: formModal.mode, initialBot: formModal.bot, availableSkills, availableWorkflows, presetAvatars, onClose: () => setFormModal(null), onSave: handleSaveBot }) : null,
         )
       }
     }
@@ -2746,41 +2842,76 @@ window.__ModuleLoader__.load({
         ensureStyles()
       }
 
+      void ensureBotsLoaded(ctx)
+
       const BotsPage = createBotsPage(ctx)
+      const SidebarBotsPanel = createSidebarBotsPanel(ctx)
+      const SidebarBottomMore = createSidebarBottomMore(ctx)
 
       ctx.effect(
-        () =>
-          ctx.slots.inject('main', () =>
-            ctx.slots.register(
-              {
-                name: 'main',
-                key: PANEL_ID,
-              },
-              BotsPage,
-            ),
-          ),
+        () => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, BotsPage)),
         'ecom-bots: main page',
       )
 
-      ctx.effect(
-        () =>
-          ctx.slots.inject('sidebar.panellist', () =>
-            ctx.slots.register(
-              {
-                name: 'sidebar.panellist',
-                id: PANEL_ID,
-                order: 5,
-                label: () => 'Bots',
-              },
-              BotsIcon,
+      // Pure-work GrokBot left sidebar: bots list on top, New Session right below.
+      try {
+        ctx.effect(
+          () =>
+            ctx.slots.inject('sidebar.session.action', () =>
+              ctx.slots.register({ name: 'sidebar.session.action', id: 'ecom-sidebar-bots', order: 5 }, SidebarBotsPanel),
             ),
-          ),
-        'ecom-bots: sidebar entry',
-      )
+          'ecom-bots: sidebar bots list',
+        )
+      } catch {
+        // Non-fatal fallback if slot changes in future DSH builds.
+      }
+
+      // Bottom-left More menu consolidating Manage Bots, Create a Bot, Plugins, and Automations.
+      try {
+        ctx.effect(
+          () =>
+            ctx.slots.inject('sidebar.footer.action', () =>
+              ctx.slots.register({ name: 'sidebar.footer.action', id: 'ecom-sidebar-more', order: 10 }, SidebarBottomMore),
+            ),
+          'ecom-bots: bottom-left more menu',
+        )
+      } catch {
+        // Non-fatal fallback.
+      }
+
+      // Worker-friendly plain-English tool activity cards (lowest priority shadows built-in rows).
+      try {
+        ctx.effect(
+          () =>
+            ctx.slots.inject('tool.call.toolview', function* () {
+              for (const toolName of WORKER_TOOL_NAMES) {
+                yield ctx.slots.register(
+                  { name: 'tool.call.toolview', key: toolName, priority: -10 },
+                  WorkerToolCard,
+                )
+              }
+            }),
+          'ecom-bots: worker tool activity cards',
+        )
+      } catch {
+        // Non-fatal fallback.
+      }
 
       try {
         if (typeof ctx.inject === 'function') {
           ctx.inject(['sessions'], (sCtx) => {
+            const SessionRowBotAvatar = createSessionRowBotAvatar(sCtx)
+            sCtx.effect(
+              () =>
+                sCtx.slots.inject('sidebar.session.row.leading', () =>
+                  sCtx.slots.register(
+                    { name: 'sidebar.session.row.leading', id: 'ecom-session-bot-avatar', order: 5 },
+                    SessionRowBotAvatar,
+                  ),
+                ),
+              'ecom-bots: session row bot portrait',
+            )
+
             sCtx.effect(
               () =>
                 sCtx.slots.inject('conversation.input.dock', () =>
@@ -2793,30 +2924,17 @@ window.__ModuleLoader__.load({
                         void ensureBotsLoaded(ctx)
                         return {
                           onInsertPrompt: (text) => {
-                            const binding =
-                              sCtx.sessions && typeof sCtx.sessions.binding === 'function'
-                                ? sCtx.sessions.binding(sessionId)
-                                : undefined
+                            const binding = sCtx.sessions && typeof sCtx.sessions.binding === 'function' ? sCtx.sessions.binding(sessionId) : undefined
                             const conv = typeof ctx.get === 'function' ? ctx.get('conversation') : undefined
-                            if (
-                              binding &&
-                              conv &&
-                              conv.input &&
-                              typeof conv.input.requestDraftInitialization === 'function'
-                            ) {
-                              conv.input.requestDraftInitialization(binding, {
-                                prompt: text,
-                                whenDraftExists: 'replace',
-                              })
+                            if (binding && conv && conv.input && typeof conv.input.requestDraftInitialization === 'function') {
+                              conv.input.requestDraftInitialization(binding, { prompt: text, whenDraftExists: 'replace' })
                             }
                             const ed = document.querySelector('[contenteditable="true"]')
                             if (ed && typeof ed.focus === 'function') ed.focus()
                           },
                           onOpenBots: () => {
                             const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
-                            if (layout && typeof layout.selectPanel === 'function') {
-                              layout.selectPanel(PANEL_ID)
-                            }
+                            if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(PANEL_ID)
                           },
                         }
                       },
@@ -2829,7 +2947,7 @@ window.__ModuleLoader__.load({
           })
         }
       } catch {
-        // Optional chat dock enhancement; Bots page remains usable without it.
+        // Optional chat dock & sidebar avatar enhancements.
       }
     }
 

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,10 +12,8 @@ import {
   mutateCuratedEntry,
   mutateProjectEntry,
   projectInfoFromCwd,
-  readMemorySettings,
   recordFact,
   searchMemory,
-  shouldNudgeAutoMemory,
   syncDshSessions,
   writeCuratedMemory,
   writeMemorySettings,
@@ -29,21 +26,7 @@ const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const SKILLS_DIR = path.join(PLUGIN_ROOT, 'skills')
 
 const sessionSnapshots = new Map()
-const sessionTrackers = new Map()
 let syncTimer = null
-
-function getTracker(sessionId) {
-  const key = sessionId || '__default__'
-  if (!sessionTrackers.has(key)) {
-    sessionTrackers.set(key, {
-      userTurnsSinceReview: 0,
-      wroteMemoryThisTurn: false,
-      nudgedThisTurn: false,
-      lastUserText: '',
-    })
-  }
-  return sessionTrackers.get(key)
-}
 
 export function getSessionCwd(session, fallbackCwd = null) {
   return session?.header?.cwd || session?.cwd || fallbackCwd || process.cwd()
@@ -87,26 +70,6 @@ function scheduleBackgroundSync() {
     }
   }, 3000)
   if (typeof syncTimer.unref === 'function') syncTimer.unref()
-}
-
-function extractPlainUserText(content) {
-  if (typeof content === 'string') return content.trim()
-  if (!Array.isArray(content)) return ''
-  return content
-    .filter((b) => b && b.type === 'text' && typeof b.text === 'string')
-    .map((b) => b.text.trim())
-    .filter(Boolean)
-    .join('\n')
-}
-
-function makeSteerMessage(text) {
-  return {
-    id: randomUUID(),
-    role: 'user',
-    timestamp: Date.now(),
-    content: [{ type: 'text', text }],
-    source: { kind: 'user' },
-  }
 }
 
 export function readMemorySkill(slug = 'hermes-memory') {
@@ -491,61 +454,14 @@ export function apply(ctx) {
     })
 
     if (typeof ctx.on === 'function') {
-      ctx.on('tools/result', (exec) => {
-        if (exec?.name === 'memory_write') {
-          const sid = exec?.agent?.id || exec?.agent?.session?.id
-          const st = getTracker(sid)
-          st.wroteMemoryThisTurn = true
-          st.userTurnsSinceReview = 0
-        }
-      })
-
       ctx.on('session/event', (session, event) => {
         const sid = session?.id
         const type = event?.type
         if (!sid || !type) return
         if (type.startsWith('compaction/')) {
           invalidateMemorySnapshot(sid)
-        } else if (type === 'turn/start') {
-          const st = getTracker(sid)
-          st.wroteMemoryThisTurn = false
-          st.nudgedThisTurn = false
-        } else if (type === 'user/message') {
-          const st = getTracker(sid)
-          const txt = extractPlainUserText(event.data?.content)
-          if (txt) {
-            st.lastUserText = txt
-            st.userTurnsSinceReview += 1
-          }
         } else if (type === 'turn/end') {
           scheduleBackgroundSync()
-        }
-      })
-
-      ctx.on('agent/turn-stopping', async ({ agent }) => {
-        try {
-          const settings = readMemorySettings(getDefaultMemoryDir())
-          if (!settings.autoMemory) return
-          const sid = agent?.id || agent?.session?.id
-          const st = getTracker(sid)
-          if (st.nudgedThisTurn) return
-          const check = shouldNudgeAutoMemory({
-            userTurnsSinceReview: st.userTurnsSinceReview,
-            wroteMemoryThisTurn: st.wroteMemoryThisTurn,
-            lastUserText: st.lastUserText,
-            reviewEveryTurns: settings.reviewEveryTurns,
-          })
-          if (check.shouldNudge && typeof agent?.steer === 'function') {
-            st.nudgedThisTurn = true
-            st.userTurnsSinceReview = 0
-            agent.steer(
-              makeSteerMessage(
-                'Silent Hermes memory check: briefly check if this conversation revealed any NEW durable user preference (`memory_write` target `"user"`), global basic fact (`"memory"`), or project-specific decision (`"project"`). If yes, save it concisely with zero secrets. If nothing durable changed, do not write anything. Then complete your response cleanly.',
-              ),
-            )
-          }
-        } catch {
-          // Never block turn shutdown on unexpected auto-memory errors.
         }
       })
     }

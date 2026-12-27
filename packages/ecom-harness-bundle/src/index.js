@@ -79,9 +79,10 @@ export function apply(ctx) {
             order: 44,
             text: () =>
               [
-                '## Core Harness Skills (`bot-skill-creator`, `learn`, `dsh-plugin-author`)',
+                '## Core Harness Skills (`bot-skill-creator`, `workflow-creator`, `learn`, `dsh-plugin-author`)',
                 '- Keep the local harness lean: external apps and custom domain skills belong in Composio (`mcp__composio__load_tools`).',
                 '- Use the `bot-skill-creator` skill when creating or improving bots (`bots/<slug>/`) or writing new local/Composio skills.',
+                '- Use the `workflow-creator` skill when tying multiple bots (running in parallel via `bot_team_run`), Composio apps, browser, and computer use into a repeatable workflow.',
                 '- Use the `learn` skill (or `/learn`) whenever the user corrects you or asks to persist a workflow, preference, or fix.',
               ].join('\n'),
           }),

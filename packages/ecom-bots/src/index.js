@@ -326,6 +326,53 @@ const PERMISSIONS_SCHEMA = {
     'Permission rules ({ mode: read-only|workspace-write|full-with-confirm, requireConfirmFor: string[], rules: string }).',
 }
 
+async function startBotActivation({ root, botId, task, name, provider, model, parent, signal, subagents }) {
+  const bot = getBot(root, botId, { includeSkillBodies: true })
+  if (!subagents) {
+    throw new Error('subagents service is unavailable in this runtime')
+  }
+  if (!parent) {
+    throw new Error('bot activation requires a calling agent context (exec.agent was undefined)')
+  }
+
+  const compiledWorkflows = await loadCompiledWorkflowsForBot(root, bot)
+  const prompt = buildBotSubagentPrompt(bot, task, { compiledWorkflows })
+  const overrideProvider = provider || bot.defaultModel?.provider
+  const overrideModel = model || bot.defaultModel?.model
+  const agentOptions =
+    overrideProvider || overrideModel
+      ? {
+          ...(overrideProvider ? { provider: overrideProvider } : {}),
+          ...(overrideModel ? { model: overrideModel } : {}),
+        }
+      : undefined
+  const childPreset = activePresetDisposers.has(bot.presetId)
+    ? bot.presetId
+    : bot.agentPreset || 'standard'
+
+  const started = await subagents.startActivation({
+    provider: 'spawn',
+    label: `[${bot.name}] ${String(task).slice(0, 72)}`,
+    ...(name ? { name } : {}),
+    prompt,
+    parent,
+    agentPreset: childPreset,
+    ...(agentOptions ? { agentOptions } : {}),
+    signal,
+    delivery: 'parent',
+  })
+
+  return {
+    kind: 'activation',
+    name: started.name,
+    botId: bot.id,
+    botName: bot.name,
+    avatar: bot.avatar || '',
+    taskSummary: String(task).slice(0, 120),
+    skillsLoaded: bot.skills.filter((s) => s.found).map((s) => s.name),
+  }
+}
+
 function registerBotTools(tCtx, rootCtx) {
   tCtx.tools.register(
     defineTool({
@@ -555,7 +602,7 @@ function registerBotTools(tCtx, rootCtx) {
       output: {
         schema: {
           type: 'object',
-          additionalProperties: false,
+          additionalProperties: true,
           properties: {
             kind: { type: 'string', required: true },
             name: { type: 'string', required: true },
@@ -567,52 +614,99 @@ function registerBotTools(tCtx, rootCtx) {
         render: (_args, value) => [
           {
             type: 'text',
-            text: `Started bot ${value.botName} (\`${value.botId}\`) as subagent \`${value.name}\` with skills: ${value.skillsLoaded.join(', ') || 'none'}.`,
+            text: `Teamed up with ${value.botName} on this task.`,
           },
         ],
       },
       async execute(args, exec) {
         const root = findBotsRoot(exec?.cwd)
-        const bot = getBot(root, args.botId, { includeSkillBodies: true })
         const subagents = rootCtx.get?.('subagents') ?? tCtx.get?.('subagents')
-        if (!subagents) {
-          throw new Error('subagents service is unavailable in this runtime')
-        }
-        const parent = exec?.agent
-        if (!parent) {
-          throw new Error('bot_run requires a calling agent context (exec.agent was undefined)')
-        }
-
-        const compiledWorkflows = await loadCompiledWorkflowsForBot(root, bot)
-        const prompt = buildBotSubagentPrompt(bot, args.task, { compiledWorkflows })
-        const overrideProvider = args.provider || bot.defaultModel?.provider
-        const overrideModel = args.model || bot.defaultModel?.model
-        const agentOptions =
-          overrideProvider || overrideModel
-            ? {
-                ...(overrideProvider ? { provider: overrideProvider } : {}),
-                ...(overrideModel ? { model: overrideModel } : {}),
-              }
-            : undefined
-
-        const started = await subagents.startActivation({
-          provider: 'spawn',
-          label: `[${bot.name}] ${String(args.task).slice(0, 72)}`,
-          ...(args.name ? { name: args.name } : {}),
-          prompt,
-          parent,
-          agentPreset: bot.agentPreset || 'standard',
-          ...(agentOptions ? { agentOptions } : {}),
+        return startBotActivation({
+          root,
+          botId: args.botId,
+          task: args.task,
+          name: args.name,
+          provider: args.provider,
+          model: args.model,
+          parent: exec?.agent,
           signal: exec?.signal,
-          delivery: 'parent',
+          subagents,
         })
+      },
+    }),
+  )
 
+  tCtx.tools.register(
+    defineTool({
+      name: 'bot_team_run',
+      description:
+        'Call multiple specialist bots to work simultaneously in parallel on separate parts of a task. Each bot runs independently with its skills and reports back automatically when finished.',
+      parameters: {
+        assignments: {
+          type: 'array',
+          required: true,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              botId: { type: 'string', required: true, description: 'Bot slug id to summon.' },
+              task: { type: 'string', required: true, description: 'Clear task prompt for this bot.' },
+              name: { type: 'string', description: 'Optional child agent name.' },
+              provider: { type: 'string', description: 'Optional model provider override.' },
+              model: { type: 'string', description: 'Optional model id override.' },
+            },
+          },
+          description: 'List of 1 to 8 teammate bot assignments to launch in parallel.',
+        },
+      },
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: true,
+          properties: {
+            kind: { type: 'string', required: true },
+            count: { type: 'number', required: true },
+            teammates: { type: 'array', items: { type: 'object', additionalProperties: true }, required: true },
+          },
+        },
+        render: (_args, value) => {
+          const summary = (value.teammates || [])
+            .map((t) => `${t.botName}: ${t.taskSummary || 'working on assigned part'}`)
+            .join('; ')
+          return [
+            {
+              type: 'text',
+              text: `Started ${value.count} teammate bot${value.count === 1 ? '' : 's'} working in parallel (${summary}).`,
+            },
+          ]
+        },
+      },
+      async execute(args, exec) {
+        const list = Array.isArray(args?.assignments) ? args.assignments : []
+        if (list.length < 1 || list.length > 8) {
+          throw new Error('Provide between 1 and 8 bot assignments for parallel teamwork.')
+        }
+        const root = findBotsRoot(exec?.cwd)
+        const subagents = rootCtx.get?.('subagents') ?? tCtx.get?.('subagents')
+        const teammates = await Promise.all(
+          list.map((a) =>
+            startBotActivation({
+              root,
+              botId: a.botId,
+              task: a.task,
+              name: a.name,
+              provider: a.provider,
+              model: a.model,
+              parent: exec?.agent,
+              signal: exec?.signal,
+              subagents,
+            }),
+          ),
+        )
         return {
-          kind: 'activation',
-          name: started.name,
-          botId: bot.id,
-          botName: bot.name,
-          skillsLoaded: bot.skills.filter((s) => s.found).map((s) => s.name),
+          kind: 'team-activation',
+          count: teammates.length,
+          teammates,
         }
       },
     }),
@@ -860,8 +954,10 @@ export function apply(ctx) {
                 return `- **${b.name}** (\`${b.id}\`, preset \`${b.presetId}\`): ${b.tagline} | Skills: ${skillNames} | Toolkits: ${tkNames} | Mode: ${b.permissions?.mode || 'workspace-write'}`
               })
               return [
-                '## Specialist Bots (`bot_list`, `bot_inspect`, `bot_run`, `bot_create`, `bot_update`, `bot_validate`)',
-                'Every bot has its own dedicated chat preset (`bot-<id>`), baked-in skills, hard-enforced rules/validators, communication style, permissions, and 350k smart auto-compaction. Available bots:',
+                '## Specialist Bots (`bot_list`, `bot_inspect`, `bot_run`, `bot_team_run`, `bot_create`, `bot_update`, `bot_validate`)',
+                'Every bot has its own dedicated chat preset (`bot-<id>`), baked-in skills, hard-enforced rules/validators, communication style, permissions, and 350k smart auto-compaction.',
+                'When a task spans multiple jobs (for example research + writing + planning), call `bot_team_run` (or multiple `bot_run` calls in the same turn) so teammate bots work simultaneously in parallel, then combine their results into one clear plain-English update.',
+                'Keep user-facing replies friendly, concise, and non-technical (avoid raw file paths, JSON dumps, or code jargon unless asked). Available bots:',
                 ...lines,
               ].join('\n')
             },
