@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -106,6 +108,129 @@ export function saveCustomBotAvatar(botDir, dataUrl) {
   const filename = `avatar.${ext}`
   fs.writeFileSync(path.join(botDir, filename), buf)
   return filename
+}
+
+export function buildPortraitPrompt({ name = '', tagline = '', accent = '#5B6CFF', customIdea = '' } = {}) {
+  const roleDesc = String(customIdea || '').trim() ||
+    [String(name || 'specialist bot').trim(), String(tagline || '').trim()].filter(Boolean).join(', ')
+  return [
+    'Minimalist stylized 3D GrokBot-inspired mascot avatar portrait, square 1:1 profile framing, zero text, zero letters, zero logos, zero watermarks.',
+    `Subject: a cute, sleek tactile matte-vinyl 3D mascot droid representing "${roleDesc}", primary color accent ${String(accent || '#5B6CFF').trim()}, distinct iconic silhouette centered with generous breathing room, smooth glossy dark visor face displaying two expressive glowing white capsule eyes.`,
+    'Background: clean soft pastel studio radial gradient matching the primary accent color.',
+    'Style: Apple hardware toy studio render, soft diffused lighting, ultra crisp and readable at 48px thumbnail size.',
+  ].join(' ')
+}
+
+function hasValidImageMagic(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return false
+  // PNG
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return true
+  // JPEG
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true
+  // WebP (RIFF....WEBP)
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return true
+  return false
+}
+
+export function resizeImageFileToAvatarDataUrl(absImagePath, size = 256) {
+  const resolved = path.resolve(String(absImagePath || ''))
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+    throw new Error(`Image file not found: ${resolved}`)
+  }
+  const rawBuf = fs.readFileSync(resolved)
+  if (!hasValidImageMagic(rawBuf)) {
+    throw new Error('Selected file is not a valid PNG, JPEG, or WebP image.')
+  }
+  const targetSize = Math.max(64, Math.min(512, Math.round(Number(size) || 256)))
+
+  if (process.platform === 'win32') {
+    const tmpOut = path.join(os.tmpdir(), `ecom-bot-av-${process.pid}-${Date.now()}.png`)
+    const esc = (p) => String(p).replace(/'/g, "''")
+    const ps = [
+      'Add-Type -AssemblyName System.Drawing;',
+      `$img = [System.Drawing.Image]::FromFile('${esc(resolved)}');`,
+      `$side = [Math]::Min($img.Width, $img.Height);`,
+      `$sx = [int][Math]::Floor(($img.Width - $side) / 2);`,
+      `$sy = [int][Math]::Floor(($img.Height - $side) / 2);`,
+      `$bmp = New-Object System.Drawing.Bitmap(${targetSize}, ${targetSize});`,
+      '$g = [System.Drawing.Graphics]::FromImage($bmp);',
+      '$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic;',
+      '$g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality;',
+      '$g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality;',
+      `$g.DrawImage($img, (New-Object System.Drawing.Rectangle(0, 0, ${targetSize}, ${targetSize})), $sx, $sy, $side, $side, [System.Drawing.GraphicsUnit]::Pixel);`,
+      `$bmp.Save('${esc(tmpOut)}', [System.Drawing.Imaging.ImageFormat]::Png);`,
+      '$g.Dispose(); $bmp.Dispose(); $img.Dispose();',
+    ].join(' ')
+    try {
+      execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+        stdio: 'pipe',
+        timeout: 15000,
+      })
+      const outBuf = fs.readFileSync(tmpOut)
+      return {
+        dataUrl: `data:image/png;base64,${outBuf.toString('base64')}`,
+        bytes: outBuf.length,
+        sourceFile: resolved,
+      }
+    } finally {
+      if (fs.existsSync(tmpOut)) fs.rmSync(tmpOut, { force: true })
+    }
+  }
+
+  if (rawBuf.length <= MAX_CUSTOM_AVATAR_BYTES) {
+    const mime = mimeForExt(path.extname(resolved)) || 'image/png'
+    return {
+      dataUrl: `data:${mime};base64,${rawBuf.toString('base64')}`,
+      bytes: rawBuf.length,
+      sourceFile: resolved,
+    }
+  }
+  throw new Error('Image is larger than 512 KB. Resize it or use Upload Custom in the app.')
+}
+
+export function findLatestDownloadedImage({ downloadsDir = null, maxAgeMinutes = 60 } = {}) {
+  const dir = downloadsDir ? path.resolve(downloadsDir) : path.join(os.homedir(), 'Downloads')
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    throw new Error(`Downloads folder not found: ${dir}`)
+  }
+  const cutoff = Date.now() - Math.max(1, Number(maxAgeMinutes) || 60) * 60 * 1000
+  let newest = null
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    const ext = path.extname(entry.name).toLowerCase()
+    if (!mimeForExt(ext)) continue
+    const full = path.join(dir, entry.name)
+    let st
+    try {
+      st = fs.statSync(full)
+    } catch {
+      continue
+    }
+    if (st.mtimeMs < cutoff || st.size === 0) continue
+    if (!newest || st.mtimeMs > newest.mtimeMs) {
+      newest = { filePath: full, filename: entry.name, mtimeMs: st.mtimeMs, size: st.size }
+    }
+  }
+  if (!newest) {
+    throw new Error(`No recent PNG/JPG/WebP image found in Downloads (last ${maxAgeMinutes} min). Download your portrait from Google Flow first.`)
+  }
+  return newest
+}
+
+export function setBotAvatarFromFile(workspaceRoot, botId, absImagePath) {
+  const id = assertSafeLookupId(botId, 'bot')
+  const botsRoot = path.join(workspaceRoot, 'bots')
+  const botDir = resolveInside(botsRoot, id)
+  const manifestPath = path.join(botDir, 'bot.json')
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error(`Bot not found: ${id}`)
+  }
+  const resized = resizeImageFileToAvatarDataUrl(absImagePath, 256)
+  const filename = saveCustomBotAvatar(botDir, resized.dataUrl)
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  manifest.avatar = filename
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
+  return getBot(workspaceRoot, id, { includeSkillBodies: true })
 }
 
 const ALLOWED_TOOLKIT_KINDS = new Set(['tool', 'mcp', 'cli'])

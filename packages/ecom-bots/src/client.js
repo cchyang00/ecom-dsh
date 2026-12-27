@@ -279,6 +279,39 @@ window.__ModuleLoader__.load({
   object-fit: cover;
   display: block;
 }
+.eb-studio-box {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.22));
+  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.eb-studio-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.eb-studio-preview {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  flex-shrink: 0;
+  background: var(--dsw-alias-bg-layer-2, #e5e7eb);
+}
+.eb-studio-notice {
+  font-size: 12px;
+  color: var(--dsw-alias-state-success-primary, #059669);
+}
+.eb-studio-err {
+  font-size: 12px;
+  color: var(--dsw-alias-state-error-primary, #dc2626);
+}
 .eb-card-head {
   display: flex;
   align-items: center;
@@ -1126,7 +1159,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function BotFormModal({ mode, initialBot, availableSkills, availableWorkflows, presetAvatars, onClose, onSave }) {
+    function BotFormModal({ mode, initialBot, availableSkills, availableWorkflows, presetAvatars, onClose, onSave, onRpc, onStartAiPortrait }) {
       const isEdit = mode === 'edit' && Boolean(initialBot)
       const initPerms = (isEdit && initialBot.permissions) || {}
       const [name, setName] = React.useState(isEdit ? initialBot.name || '' : '')
@@ -1137,6 +1170,11 @@ window.__ModuleLoader__.load({
         (isEdit && initialBot.avatar) || (presetAvatars && presetAvatars[0] ? presetAvatars[0].id : 'preset:builder'),
       )
       const [customAvatarDataUrl, setCustomAvatarDataUrl] = React.useState('')
+      const [studioOpen, setStudioOpen] = React.useState(false)
+      const [portraitIdea, setPortraitIdea] = React.useState('')
+      const [studioBusy, setStudioBusy] = React.useState('')
+      const [studioNotice, setStudioNotice] = React.useState('')
+      const [studioErr, setStudioErr] = React.useState('')
       const [workflow, setWorkflow] = React.useState(isEdit ? initialBot.workflow || '' : '')
       const [selectedWorkflows, setSelectedWorkflows] = React.useState(
         isEdit && Array.isArray(initialBot.workflows) ? initialBot.workflows : [],
@@ -1169,6 +1207,65 @@ window.__ModuleLoader__.load({
       const toggleItem = (list, setList, value) => {
         if (list.includes(value)) setList(list.filter((x) => x !== value))
         else setList([...list, value])
+      }
+
+      const selectedPresetObj = Array.isArray(presetAvatars)
+        ? presetAvatars.find((av) => av.id === avatarChoice)
+        : null
+      const previewAvatarUrl =
+        customAvatarDataUrl ||
+        (selectedPresetObj && selectedPresetObj.dataUrl) ||
+        (isEdit && initialBot.avatarDataUrl) ||
+        ''
+
+      const buildLocalPrompt = () => {
+        const subject = portraitIdea.trim() || [name.trim() || 'specialist bot', tagline.trim()].filter(Boolean).join(', ')
+        return (
+          'Minimalist stylized 3D GrokBot-inspired mascot avatar portrait, square 1:1 profile framing, zero text, zero letters, zero logos, zero watermarks. ' +
+          'Subject: a cute, sleek tactile matte-vinyl 3D mascot droid representing "' + subject + '", primary color accent ' + (accent || '#5B6CFF') + ', distinct iconic silhouette centered with generous breathing room, smooth glossy dark visor face displaying two expressive glowing white capsule eyes. ' +
+          'Background: clean soft pastel studio radial gradient matching the primary accent color. ' +
+          'Style: Apple hardware toy studio render, soft diffused lighting, ultra crisp and readable at 48px thumbnail size.'
+        )
+      }
+
+      const handleCopyAndOpenFlow = async () => {
+        setStudioBusy('open')
+        setStudioErr('')
+        setStudioNotice('')
+        try {
+          const res = await onRpc('openPortraitStudio', {
+            name: name.trim(),
+            tagline: tagline.trim(),
+            accent,
+            customIdea: portraitIdea.trim(),
+          })
+          if (!res || !res.ok) throw new Error((res && res.error && res.error.message) || 'Could not open Google Flow')
+          const promptText = res.value.prompt || buildLocalPrompt()
+          if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(promptText).catch(() => {})
+          }
+          setStudioNotice('Prompt copied and Google Flow opened. Generate in Nano Banana 3 (1:1), click Download, then click Import Latest Download.')
+        } catch (error) {
+          setStudioErr(error instanceof Error ? error.message : String(error))
+        } finally {
+          setStudioBusy('')
+        }
+      }
+
+      const handleImportLatest = async () => {
+        setStudioBusy('import')
+        setStudioErr('')
+        setStudioNotice('')
+        try {
+          const res = await onRpc('importLatestDownload', { maxAgeMinutes: 60 })
+          if (!res || !res.ok) throw new Error((res && res.error && res.error.message) || 'No recent download found')
+          setCustomAvatarDataUrl(res.value.dataUrl)
+          setStudioNotice('Imported "' + res.value.filename + '" (resized to 256x256). Click Save Changes to apply.')
+        } catch (error) {
+          setStudioErr(error instanceof Error ? error.message : String(error))
+        } finally {
+          setStudioBusy('')
+        }
       }
 
       const handleSubmit = async (e) => {
@@ -1297,7 +1394,84 @@ window.__ModuleLoader__.load({
                         },
                       }),
                     ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'eb-btn eb-btn-sm' + (studioOpen ? ' eb-btn-primary' : ''),
+                        onClick: () => setStudioOpen(!studioOpen),
+                      },
+                      'Generate Portrait',
+                    ),
                   ),
+                  studioOpen
+                    ? h(
+                        'div',
+                        { className: 'eb-studio-box' },
+                        h(
+                          'div',
+                          { className: 'eb-studio-head' },
+                          previewAvatarUrl
+                            ? h('img', { src: previewAvatarUrl, alt: 'Portrait preview', className: 'eb-studio-preview' })
+                            : h('div', { className: 'eb-studio-preview' }),
+                          h(
+                            'div',
+                            { style: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 } },
+                            h('div', { style: { fontWeight: 650, fontSize: 12.5 } }, 'Custom Portrait Studio (Google Flow Nano Banana 3)'),
+                            h('input', {
+                              className: 'eb-input',
+                              placeholder: 'Describe mascot (e.g. sleek indigo owl droid with tiny glasses)',
+                              value: portraitIdea,
+                              onChange: (e) => setPortraitIdea(e.target.value),
+                            }),
+                          ),
+                        ),
+                        h(
+                          'div',
+                          { style: { display: 'flex', flexWrap: 'wrap', gap: 8 } },
+                          onStartAiPortrait
+                            ? h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'eb-btn eb-btn-primary eb-btn-sm',
+                                  onClick: () => {
+                                    onStartAiPortrait({
+                                      botId: isEdit ? initialBot.id : '',
+                                      botName: name.trim() || 'New Bot',
+                                      prompt: buildLocalPrompt(),
+                                    })
+                                    onClose()
+                                  },
+                                },
+                                'Generate with AI',
+                              )
+                            : null,
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'eb-btn eb-btn-sm',
+                              disabled: Boolean(studioBusy),
+                              onClick: handleCopyAndOpenFlow,
+                            },
+                            studioBusy === 'open' ? 'Opening...' : 'Copy Prompt & Open Flow',
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'eb-btn eb-btn-sm',
+                              disabled: Boolean(studioBusy),
+                              onClick: handleImportLatest,
+                            },
+                            studioBusy === 'import' ? 'Importing...' : 'Import Latest Download',
+                          ),
+                        ),
+                        studioNotice ? h('div', { className: 'eb-studio-notice' }, studioNotice) : null,
+                        studioErr ? h('div', { className: 'eb-studio-err' }, studioErr) : null,
+                      )
+                    : null,
                 )
               : null,
             h(
@@ -1678,6 +1852,21 @@ window.__ModuleLoader__.load({
           })
         }
 
+        const handleStartAiPortrait = ({ botId, botName, prompt }) => {
+          const builder = bots.find((b) => b.id === 'harness-builder')
+          const targetNote = botId ? 'bot "' + botId + '"' : 'the new bot "' + botName + '"'
+          ctx.uiWorkspace.startSession(undefined, {
+            agentPreset: (builder && builder.presetId) || 'bot-harness-builder',
+            prompt:
+              'Generate a custom GrokBot-style mascot portrait for ' + targetNote + ' using Google Flow (Nano Banana 3, 1:1 Profile, x1 output, 2K), download it, and attach it with `bot_set_avatar` (`importLatestDownload: true`).\n\nPrompt to use:\n' +
+              prompt,
+            whenDraftExists: 'append',
+          })
+        }
+
+        const handleBotsRpcCall = (endpoint, payload) =>
+          ctx.connection.rpc.call('/ecom-bots', endpoint, payload)
+
         const handleSaveBot = async (payload, botId) => {
           const endpoint = botId ? 'update' : 'create'
           const body = botId ? { botId, patch: payload } : payload
@@ -1981,6 +2170,8 @@ window.__ModuleLoader__.load({
                 presetAvatars,
                 onClose: () => setFormModal(null),
                 onSave: handleSaveBot,
+                onRpc: handleBotsRpcCall,
+                onStartAiPortrait: handleStartAiPortrait,
               })
             : null,
         )

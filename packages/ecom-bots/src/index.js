@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -15,15 +16,42 @@ import {
 import {
   buildBotPersonaPrefix,
   buildBotSubagentPrompt,
+  buildPortraitPrompt,
   createBot,
   deleteBot,
+  findLatestDownloadedImage,
   getBot,
   listAvailableSkills,
   listBots,
   listPresetAvatars,
   readBotSkill,
+  resizeImageFileToAvatarDataUrl,
+  setBotAvatarFromFile,
   updateBot,
 } from './store.js'
+
+const FLOW_STUDIO_URL = 'https://labs.google/fx/tools/flow'
+
+function openExternalUrl(url) {
+  if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return false
+  try {
+    if (process.platform === 'win32') {
+      const child = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      })
+      child.unref()
+      return true
+    }
+    const cmd = process.platform === 'darwin' ? 'open' : 'xdg-open'
+    const child = spawn(cmd, [url], { detached: true, stdio: 'ignore' })
+    child.unref()
+    return true
+  } catch {
+    return false
+  }
+}
 
 export const name = 'ecom-bots'
 
@@ -242,6 +270,35 @@ export async function handleBotsRpc(endpoint, payload, rootOverride, { ctx = nul
       return {
         ok: true,
         value: runBotValidation(root, { botId: body.botId, targetPath: body.targetPath || '' }),
+      }
+    }
+    if (endpoint === 'openPortraitStudio') {
+      const prompt = buildPortraitPrompt({
+        name: body.name,
+        tagline: body.tagline,
+        accent: body.accent,
+        customIdea: body.customIdea,
+      })
+      const opened = body.openBrowser === false ? false : openExternalUrl(FLOW_STUDIO_URL)
+      return {
+        ok: true,
+        value: { opened, url: FLOW_STUDIO_URL, prompt },
+      }
+    }
+    if (endpoint === 'importLatestDownload') {
+      const found = findLatestDownloadedImage({
+        downloadsDir: body.downloadsDir || null,
+        maxAgeMinutes: body.maxAgeMinutes || 60,
+      })
+      const resized = resizeImageFileToAvatarDataUrl(found.filePath, 256)
+      return {
+        ok: true,
+        value: {
+          dataUrl: resized.dataUrl,
+          filename: found.filename,
+          mtimeMs: found.mtimeMs,
+          bytes: resized.bytes,
+        },
       }
     }
     if (endpoint === 'create') {
@@ -479,6 +536,61 @@ function registerBotTools(tCtx, rootCtx) {
           botId: args.botId,
           targetPath: args.targetPath || '',
         })
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'bot_set_avatar',
+      description:
+        'Attach a custom character portrait or preset mascot avatar to a bot. Can apply a preset (builder, researcher, strategist, writer, operator, assistant), a local image path, or the newest downloaded image from ~/Downloads (after generating in Google Flow Nano Banana 3).',
+      parameters: {
+        botId: {
+          type: 'string',
+          required: true,
+          description: 'Target bot slug id (e.g. harness-builder).',
+        },
+        preset: {
+          type: 'string',
+          description: 'Optional preset avatar slug: builder, researcher, strategist, writer, operator, or assistant.',
+        },
+        sourcePath: {
+          type: 'string',
+          description: 'Optional local image path (PNG, JPEG, or WebP) to resize to 256x256 and save as bots/<id>/avatar.png.',
+        },
+        importLatestDownload: {
+          type: 'boolean',
+          description: 'When true, grabs the newest image downloaded in ~/Downloads and sets it as the bot portrait.',
+        },
+      },
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: true,
+        },
+        render: (_args, value) => [
+          {
+            type: 'text',
+            text: `Updated portrait for ${value.name} (\`${value.id}\`): ${value.avatar || 'preset'}.`,
+          },
+        ],
+      },
+      async execute(args, exec) {
+        const root = findBotsRoot(exec?.cwd)
+        if (args.preset) {
+          const slug = String(args.preset).trim().toLowerCase().replace(/^preset:/, '')
+          return updateBot(root, args.botId, { avatar: `preset:${slug}` })
+        }
+        let imgPath = args.sourcePath ? String(args.sourcePath).trim() : ''
+        if (!imgPath && args.importLatestDownload) {
+          const latest = findLatestDownloadedImage({ maxAgeMinutes: 60 })
+          imgPath = latest.filePath
+        }
+        if (!imgPath) {
+          throw new Error('Provide preset, sourcePath, or importLatestDownload: true.')
+        }
+        return setBotAvatarFromFile(root, args.botId, imgPath)
       },
     }),
   )
