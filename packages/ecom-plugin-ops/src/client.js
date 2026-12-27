@@ -890,21 +890,65 @@ window.__ModuleLoader__.load({
         const [remote, setRemote] = React.useState(null)
         const [updateInfo, setUpdateInfo] = React.useState(null)
         const [updating, setUpdating] = React.useState(false)
-        const [provider, setProvider] = React.useState('kimi-code')
+        const [installInfo, setInstallInfo] = React.useState({
+          repoUrl: 'https://github.com/cchyang00/ecom-dsh',
+          branch: 'main',
+          windowsCommand: 'irm https://raw.githubusercontent.com/cchyang00/ecom-dsh/main/scripts/quick-install.ps1 | iex',
+          macCommand: 'curl -fsSL https://raw.githubusercontent.com/cchyang00/ecom-dsh/main/scripts/quick-install.sh | bash',
+        })
+        const [copiedKey, setCopiedKey] = React.useState('')
+        const [provider, setProvider] = React.useState('openrouter')
         const [apiKey, setApiKey] = React.useState('')
         const [storeName, setStoreName] = React.useState('')
         const [prodName, setProdName] = React.useState('')
         const [msg, setMsg] = React.useState('')
 
+        const copyText = async (key, text) => {
+          let copied = false
+          try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+              await navigator.clipboard.writeText(text)
+              copied = true
+            }
+          } catch {
+            copied = false
+          }
+          if (!copied && typeof document !== 'undefined') {
+            try {
+              const ta = document.createElement('textarea')
+              ta.value = text
+              ta.style.position = 'fixed'
+              ta.style.opacity = '0'
+              document.body.appendChild(ta)
+              ta.select()
+              copied = document.execCommand('copy')
+              document.body.removeChild(ta)
+            } catch {
+              copied = false
+            }
+          }
+          if (copied) {
+            setCopiedKey(key)
+            setMsg('Copied to clipboard!')
+            setTimeout(() => setCopiedKey((cur) => (cur === key ? '' : cur)), 2000)
+          } else {
+            setMsg('Could not copy automatically. Select and copy the command manually.')
+          }
+        }
+
         const load = React.useCallback(async () => {
-          const [obRes, rmRes, upRes] = await Promise.all([
+          const [obRes, rmRes, upRes, inRes] = await Promise.all([
             ctx.connection.rpc.call('/ecom-ops', 'onboarding.status', {}),
             ctx.connection.rpc.call('/ecom-ops', 'remote.info', { port: 3080 }),
             ctx.connection.rpc.call('/ecom-ops', 'updater.check', { fetchRemote: false }).catch(() => null),
+            ctx.connection.rpc.call('/ecom-ops', 'updater.installInfo', {}).catch(() => null),
           ])
           if (obRes && obRes.ok) setStatus(obRes.value)
           if (rmRes && rmRes.ok) setRemote(rmRes.value)
           if (upRes && upRes.ok) setUpdateInfo(upRes.value)
+          if (inRes && inRes.ok && inRes.value && inRes.value.windowsCommand) {
+            setInstallInfo(inRes.value)
+          }
         }, [])
 
         const checkUpdatesNow = async () => {
@@ -1066,6 +1110,97 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'eo-card eo-card-white' },
+            h('strong', { style: { fontSize: 14.5 } }, 'Install on Another Computer (1-Line Copy)'),
+            h(
+              'p',
+              { className: 'eo-note', style: { marginTop: 0 } },
+              'Share this with family or another computer. Paste one command to auto-install Git, Node, pnpm, and launch the desktop app.',
+            ),
+            h(
+              'div',
+              { className: 'eo-field' },
+              h('label', { className: 'eo-label' }, 'Windows (PowerShell)'),
+              h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                h(
+                  'div',
+                  {
+                    className: 'eo-input eo-mono',
+                    style: { flex: 1, background: 'var(--dsw-alias-bg-layer-1, #f9fafb)', userSelect: 'all' },
+                  },
+                  installInfo.windowsCommand,
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'eo-btn eo-btn-primary eo-btn-sm',
+                    style: { flexShrink: 0 },
+                    onClick: () => copyText('win', installInfo.windowsCommand),
+                  },
+                  copiedKey === 'win' ? 'Copied!' : 'Copy',
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'eo-field' },
+              h('label', { className: 'eo-label' }, 'macOS / Linux (Terminal)'),
+              h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                h(
+                  'div',
+                  {
+                    className: 'eo-input eo-mono',
+                    style: { flex: 1, background: 'var(--dsw-alias-bg-layer-1, #f9fafb)', userSelect: 'all' },
+                  },
+                  installInfo.macCommand,
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'eo-btn eo-btn-sm',
+                    style: { flexShrink: 0 },
+                    onClick: () => copyText('mac', installInfo.macCommand),
+                  },
+                  copiedKey === 'mac' ? 'Copied!' : 'Copy',
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'eo-field' },
+              h('label', { className: 'eo-label' }, 'Public GitHub Repo'),
+              h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                h(
+                  'div',
+                  {
+                    className: 'eo-input eo-mono',
+                    style: { flex: 1, background: 'var(--dsw-alias-bg-layer-1, #f9fafb)', userSelect: 'all' },
+                  },
+                  installInfo.repoUrl,
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'eo-btn eo-btn-sm',
+                    style: { flexShrink: 0 },
+                    onClick: () => copyText('repo', installInfo.repoUrl),
+                  },
+                  copiedKey === 'repo' ? 'Copied!' : 'Copy Link',
+                ),
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'eo-card eo-card-white' },
             h(
               'div',
               { className: 'eo-row' },
@@ -1125,7 +1260,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'eo-wrap' },
-            h('div', { className: 'eo-head' }, h('div', null, h('h1', { className: 'eo-title' }, 'Setup & Remote QR'), h('p', { className: 'eo-sub' }, '4-step family onboarding plus instant local QR pairing to control your bots from your phone.'))),
+            h('div', { className: 'eo-head' }, h('div', null, h('h1', { className: 'eo-title' }, 'Setup, Install & Updates'), h('p', { className: 'eo-sub' }, 'Add your API key, install on another computer in one command, pair your phone, and pull GitHub updates.'))),
             h(Content),
           ),
         )
@@ -1222,7 +1357,7 @@ window.__ModuleLoader__.load({
           () =>
             ctx.slots.inject('settings.section', () =>
               ctx.slots.register(
-                { name: 'settings.section', id: 'ecom-remote-settings', label: 'Remote & Setup', order: 40 },
+                { name: 'settings.section', id: 'ecom-remote-settings', label: 'Setup, Install & Updates', order: 40 },
                 RemoteSettings,
               ),
             ),

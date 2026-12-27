@@ -1504,7 +1504,7 @@ try {
   }
   console.log('  OK: Built-in local TTS, mocked OpenAI TTS, and approval gating passed')
 
-  console.log('\n=== 22. In-App GitHub Updater & Double-Click Installers ===')
+  console.log('\n=== 22. In-App GitHub Updater & Quick Installers ===')
   const opsUp = await import(
     pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-ops', 'src', 'updater.js')).href
   )
@@ -1513,7 +1513,45 @@ try {
   assert.ok(upCheck.branch && upCheck.localCommit)
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'install.bat')))
   assert.ok(fs.existsSync(path.join(ROOT_DIR, 'install.command')))
-  console.log(`  OK: Updater (${upCheck.branch}@${upCheck.localCommit}) and double-click installers passed`)
+
+  const shareInfo = opsUp.getInstallShareInfo({ workspaceRoot: ROOT_DIR })
+  assert.equal(shareInfo.ok, true)
+  assert.ok(shareInfo.repoUrl.includes('github.com/cchyang00/ecom-dsh'))
+  assert.ok(shareInfo.windowsCommand.includes('scripts/quick-install.ps1'))
+  assert.ok(shareInfo.macCommand.includes('scripts/quick-install.sh'))
+
+  const rpcInstall = await opsIndex.handleOpsRpc('updater.installInfo', {}, { workspaceRoot: ROOT_DIR })
+  assert.equal(rpcInstall.ok, true)
+  assert.ok(rpcInstall.value.windowsCommand.includes('quick-install.ps1'))
+  assert.ok(rpcInstall.value.macCommand.includes('quick-install.sh'))
+
+  const psInstallerPath = path.join(ROOT_DIR, 'scripts', 'quick-install.ps1')
+  const shInstallerPath = path.join(ROOT_DIR, 'scripts', 'quick-install.sh')
+  assert.ok(fs.existsSync(psInstallerPath), 'expected scripts/quick-install.ps1')
+  assert.ok(fs.existsSync(shInstallerPath), 'expected scripts/quick-install.sh')
+  const psContent = fs.readFileSync(psInstallerPath, 'utf8')
+  const shContent = fs.readFileSync(shInstallerPath, 'utf8')
+  assert.ok(psContent.includes('https://github.com/cchyang00/ecom-dsh.git'))
+  assert.ok(shContent.includes('https://github.com/cchyang00/ecom-dsh.git'))
+  assert.ok(!/[\u2013\u2014]/.test(psContent), 'quick-install.ps1 must have zero em/en dashes')
+  assert.ok(!/[\u2013\u2014]/.test(shContent), 'quick-install.sh must have zero em/en dashes')
+  assert.ok(!shContent.includes('\r\n'), 'quick-install.sh must use LF line endings')
+
+  if (process.platform === 'win32') {
+    const { spawnSync: spawnPs } = await import('node:child_process')
+    const psCheck = spawnPs(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        `$t=$null;$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile('${psInstallerPath.replaceAll("'", "''")}',[ref]$t,[ref]$e);if($e.Count -gt 0){$e|ForEach-Object{Write-Error $_.Message};exit 1}`,
+      ],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    )
+    assert.equal(psCheck.status, 0, `quick-install.ps1 syntax error: ${psCheck.stderr || psCheck.stdout}`)
+  }
+  console.log(`  OK: Updater (${upCheck.branch}@${upCheck.localCommit}), quick-install scripts, and install share RPC passed`)
 
   console.log('\n=== 23. Private Multi-Layer Bots, Project Attachment & bot_team_run v2 ===')
   const layerTmp = path.join(opsTmp, 'layers')

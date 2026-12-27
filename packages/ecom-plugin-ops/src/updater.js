@@ -12,6 +12,43 @@ function runGit(cwd, args, timeout = 10_000) {
   })
 }
 
+const DEFAULT_REPO_URL = 'https://github.com/cchyang00/ecom-dsh'
+const DEFAULT_BRANCH = 'main'
+
+function normalizeGitHubRepoUrl(rawUrl) {
+  const s = String(rawUrl || '').trim()
+  if (!s) return DEFAULT_REPO_URL
+  const sshMatch = s.match(/^git@github\.com:([^/]+)\/(.+?)(?:\.git)?$/i)
+  if (sshMatch) return `https://github.com/${sshMatch[1]}/${sshMatch[2]}`
+  const httpsMatch = s.match(/^https?:\/\/github\.com\/([^/]+)\/(.+?)(?:\.git)?\/?$/i)
+  if (httpsMatch) return `https://github.com/${httpsMatch[1]}/${httpsMatch[2]}`
+  return s.replace(/\.git$/i, '').replace(/\/+$/, '') || DEFAULT_REPO_URL
+}
+
+export function getInstallShareInfo({ workspaceRoot = process.cwd() } = {}) {
+  const cwd = path.resolve(workspaceRoot)
+  const remoteRes = runGit(cwd, ['remote', 'get-url', 'origin'])
+  const branchRes = runGit(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'])
+
+  const repoUrl = normalizeGitHubRepoUrl(remoteRes.status === 0 ? remoteRes.stdout : DEFAULT_REPO_URL)
+  const rawBranch = branchRes.status === 0 ? (branchRes.stdout || '').trim() : ''
+  const branch = rawBranch && rawBranch !== 'HEAD' ? rawBranch : DEFAULT_BRANCH
+
+  const ghMatch = repoUrl.match(/^https:\/\/github\.com\/([^/]+)\/([^/]+)$/i)
+  const rawBase = ghMatch
+    ? `https://raw.githubusercontent.com/${ghMatch[1]}/${ghMatch[2]}/${branch}`
+    : `https://raw.githubusercontent.com/cchyang00/ecom-dsh/${branch}`
+
+  return {
+    ok: true,
+    repoUrl,
+    branch,
+    windowsCommand: `irm ${rawBase}/scripts/quick-install.ps1 | iex`,
+    macCommand: `curl -fsSL ${rawBase}/scripts/quick-install.sh | bash`,
+    updateCommand: 'pnpm run update',
+  }
+}
+
 export function checkForUpdates({ workspaceRoot = process.cwd(), fetchRemote = true } = {}) {
   const cwd = path.resolve(workspaceRoot)
   const branchRes = runGit(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'])
@@ -77,6 +114,7 @@ export function checkForUpdates({ workspaceRoot = process.cwd(), fetchRemote = t
     dirtyTrackedCount,
     incomingCommits,
     offline,
+    installInfo: getInstallShareInfo({ workspaceRoot: cwd }),
     checkedAt: new Date().toISOString(),
   }
 }

@@ -378,91 +378,8 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-/* In Bots mode, hide the Workspaces section so the left sidebar becomes a pure GrokBot roster. */
-html[data-ecom-side-mode='bots'] [data-slot='sidebar.workspaces'] {
-  display: none !important;
-}
-.eb-seg {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-  padding: 2px;
-  margin: 0 2px 8px;
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, 0.1));
-  box-sizing: border-box;
-}
-.eb-seg-btn {
-  padding: 5px 8px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary, #6b7280);
-  font-size: 12px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
-}
-.eb-seg-btn-on {
-  background: var(--dsw-alias-bg-base, #ffffff);
-  color: var(--dsw-alias-label-primary, #111827);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-.eb-scope-pill {
-  font-size: 9.5px;
-  font-weight: 650;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(99, 102, 241, 0.1);
-  color: #4f46e5;
-  flex-shrink: 0;
-}
-.eb-scope-pill-proj {
-  background: rgba(16, 185, 129, 0.12);
-  color: #047857;
-}
-.eb-attach-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 12500;
-  background: rgba(15, 23, 42, 0.42);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-.eb-attach-modal {
-  width: 100%;
-  max-width: 440px;
-  border-radius: 16px;
-  background: var(--dsw-alias-bg-base, #ffffff);
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.12));
-  box-shadow: 0 22px 54px rgba(0,0,0,0.22);
-  overflow: hidden;
-}
-.eb-attach-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
-  background: var(--dsw-alias-bg-layer-1, #f9fafb);
-  cursor: pointer;
-}
-/* Keep the left sidebar pure work: hide DSH's top panel nav rows and redundant big New Session box. */
+/* Keep the left sidebar pure work: hide DSH's top panel nav rows while keeping native New Session & Workspaces. */
 [data-sidebar-scrollport] > nav {
-  display: none !important;
-}
-[data-slot='sidebar.session.action'] {
-  display: block !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  flex: 1 1 100% !important;
-}
-[data-slot-children='sidebar.session.action'] {
   display: none !important;
 }
 /* Calm down secondary workspace toolbar icons until hover. */
@@ -500,127 +417,6 @@ html[data-ecom-side-mode='bots'] [data-slot='sidebar.workspaces'] {
   flex-direction: column !important;
   justify-content: center !important;
   padding: 6px 4px 8px !important;
-}
-.eb-side-root {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-.eb-side-section {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 2px 0 10px;
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-.eb-side-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 2px 4px 3px 8px;
-  width: 100%;
-  box-sizing: border-box;
-}
-.eb-side-label {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--dsw-alias-label-tertiary, #9ca3af);
-}
-.eb-side-plus {
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 7px;
-  border: none;
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary, #9ca3af);
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 1;
-  font-family: inherit;
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-.eb-side-plus:hover {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.1));
-  color: var(--dsw-alias-label-primary, #111827);
-}
-.eb-side-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 240px;
-  overflow-y: auto;
-}
-.eb-side-bot {
-  width: 100%;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 4px 8px;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  color: var(--dsw-alias-label-primary, #111827);
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-  transition: background 0.12s ease;
-  box-sizing: border-box;
-}
-.eb-side-bot:hover {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
-}
-.eb-side-bot-active {
-  background: rgba(77, 107, 254, 0.09);
-}
-.eb-side-bot-name {
-  font-size: 13px;
-  font-weight: 550;
-  line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-  flex: 1;
-}
-.eb-side-bot-sub {
-  font-size: 11.5px;
-  line-height: 1.25;
-  color: var(--dsw-alias-label-tertiary, #9ca3af);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.eb-side-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-}
-.eb-rail-bot {
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-  line-height: 0;
-}
-.eb-rail-bot-active {
-  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
 }
 .eb-row-avatar {
   width: 18px;
@@ -1991,315 +1787,6 @@ button[aria-label^='Context injection'] {
       )
     }
 
-    function normalizeProjKey(p) {
-      const s = String(p || '').replace(/\\/g, '/').replace(/\/+$/, '')
-      return s.toLowerCase()
-    }
-
-    function getActiveWorkspaceFromCtx(ctx) {
-      try {
-        const wsSvc = typeof ctx.get === 'function' ? ctx.get('workspaces') : null
-        const snap = wsSvc && wsSvc.list && typeof wsSvc.list.getSnapshot === 'function' ? wsSvc.list.getSnapshot() : null
-        const raw = snap && Array.isArray(snap.workspaces) ? snap.workspaces : snap && snap.byId ? Object.values(snap.byId) : []
-        if (!raw.length) return null
-        const first = raw[0]
-        const p = first.path || first.cwd || ''
-        const title = first.title || (p ? String(p).replace(/[/\\]+$/, '').split(/[/\\]/).pop() : 'Project')
-        return { workspaceId: first.workspaceId || first.id, path: p, title }
-      } catch {
-        return null
-      }
-    }
-
-    function AttachBotsModal({ project, bots, onClose, onToggleAttach, onBuildForProject }) {
-      const pKey = project && project.path ? normalizeProjKey(project.path) : ''
-      const rec = React.useMemo(() => {
-        if (!pKey) return { attachedBotIds: [] }
-        for (const [k, v] of Object.entries(cachedProjectsMap || {})) {
-          if (normalizeProjKey(v && v.projectPath ? v.projectPath : k) === pKey) return v
-        }
-        return { attachedBotIds: [] }
-      }, [pKey, bots])
-      const attachedSet = new Set(Array.isArray(rec.attachedBotIds) ? rec.attachedBotIds : [])
-
-      return h(
-        'div',
-        { className: 'eb-attach-backdrop', onClick: (e) => { if (e.target === e.currentTarget) onClose() } },
-        h(
-          'div',
-          { className: 'eb-attach-modal' },
-          h(
-            'div',
-            { className: 'eb-modal-head' },
-            h(
-              'div',
-              null,
-              h('div', { style: { fontWeight: 700, fontSize: 15 } }, 'Team for ' + ((project && project.title) || 'Project')),
-              h('div', { className: 'eb-tk-tools' }, 'Attach existing global bots, or build a project-only bot in chat.'),
-            ),
-            h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: onClose }, 'Done'),
-          ),
-          h(
-            'div',
-            { className: 'eb-modal-body', style: { display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340 } },
-            bots.map((bot) => {
-              const isProjOwned = bot.scope === 'project' && bot.projectPath && normalizeProjKey(bot.projectPath) === pKey
-              const checked = isProjOwned || attachedSet.has(bot.id) || (bot.id === 'harness-builder' && attachedSet.size === 0)
-              return h(
-                'label',
-                { key: bot.id, className: 'eb-attach-row' },
-                h(
-                  'div',
-                  { style: { display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 } },
-                  h(BotAvatar, { bot, size: 28, online: false, compact: true }),
-                  h(
-                    'div',
-                    { style: { minWidth: 0 } },
-                    h('div', { style: { fontSize: 13, fontWeight: 600 } }, bot.name),
-                    h('div', { className: 'eb-tk-tools' }, isProjOwned ? 'Project-only bot' : bot.scope === 'builtin' ? 'Built-in' : 'Global bot'),
-                  ),
-                ),
-                h('input', {
-                  type: 'checkbox',
-                  checked,
-                  disabled: isProjOwned,
-                  onChange: (e) => onToggleAttach(bot.id, e.target.checked),
-                }),
-              )
-            }),
-          ),
-          h(
-            'div',
-            { className: 'eb-modal-foot' },
-            h('span', { className: 'eb-tk-tools' }, 'Custom bots stay outside Git.'),
-            h('button', { type: 'button', className: 'eb-btn eb-btn-primary eb-btn-sm', onClick: onBuildForProject }, 'Build Bot in Chat'),
-          ),
-        ),
-      )
-    }
-
-    function createSidebarBotsPanel(ctx) {
-      return function SidebarBotsPanel({ wide }) {
-        const [bots, setBots] = React.useState(cachedBotsList)
-        const [activeBotId, setActiveBot] = React.useState(activeBotIdCache)
-        const [showAttach, setShowAttach] = React.useState(false)
-        const [activeProj, setActiveProj] = React.useState(() => getActiveWorkspaceFromCtx(ctx))
-        const [sideMode, setSideMode] = React.useState(() => {
-          try {
-            return typeof localStorage !== 'undefined' && localStorage.getItem('eb-side-mode') === 'bots'
-              ? 'bots'
-              : 'projects'
-          } catch {
-            return 'projects'
-          }
-        })
-
-        React.useEffect(() => {
-          if (typeof document !== 'undefined') {
-            document.documentElement.dataset.ecomSideMode = sideMode
-          }
-          try {
-            if (typeof localStorage !== 'undefined') localStorage.setItem('eb-side-mode', sideMode)
-          } catch { /* ignore */ }
-        }, [sideMode])
-
-        React.useEffect(() => {
-          void ensureBotsLoaded(ctx)
-          const off1 = subscribeBotsCache(setBots)
-          const off2 = subscribeActiveBotId(setActiveBot)
-          const pollWs = setInterval(() => {
-            const next = getActiveWorkspaceFromCtx(ctx)
-            if (next && (!activeProj || next.workspaceId !== activeProj.workspaceId)) {
-              setActiveProj(next)
-            }
-          }, 2500)
-          return () => {
-            off1()
-            off2()
-            clearInterval(pollWs)
-          }
-        }, [activeProj])
-
-        const openBot = (bot, useWorkspace) => {
-          setActiveBotId(bot.id)
-          const wsId = useWorkspace && activeProj ? activeProj.workspaceId : undefined
-          ctx.uiWorkspace.startSession(wsId, {
-            agentPreset: bot.presetId || 'bot-' + bot.id,
-          })
-        }
-
-        const startBuildInChat = (forProject) => {
-          setShowAttach(false)
-          const builder = bots.find((b) => b.id === 'harness-builder')
-          const presetId = (builder && builder.presetId) || 'bot-harness-builder'
-          const prompt = forProject && activeProj
-            ? 'Let us build a new specialist bot for project "' + activeProj.title + '" (path: ' + activeProj.path + '). Ask me the quick 5 questions, pull Composio skills once, and save it with scope: "project" and projectPath set to that folder.'
-            : GRILL_ME_PROMPT
-          setActiveBotId('harness-builder')
-          pendingAutoPrompt = { presetId, text: prompt, ts: Date.now() }
-          ctx.uiWorkspace.startSession(forProject && activeProj ? activeProj.workspaceId : undefined, {
-            agentPreset: presetId,
-            prompt,
-            whenDraftExists: 'replace',
-          })
-        }
-
-        const toggleAttach = async (botId, attached) => {
-          if (!activeProj || !activeProj.path) return
-          const res = await ctx.connection.rpc.call('/ecom-bots', 'project.attach', {
-            projectPath: activeProj.path,
-            botId,
-            attached,
-          })
-          if (res && res.ok) {
-            await ensureBotsLoaded(ctx, { force: true })
-          }
-        }
-
-        const visibleTeamBots = React.useMemo(() => {
-          if (sideMode === 'bots' || !activeProj || !activeProj.path) return bots
-          const pKey = normalizeProjKey(activeProj.path)
-          let attachedIds = []
-          for (const [k, v] of Object.entries(cachedProjectsMap || {})) {
-            if (normalizeProjKey(v && v.projectPath ? v.projectPath : k) === pKey) {
-              attachedIds = Array.isArray(v.attachedBotIds) ? v.attachedBotIds : []
-              break
-            }
-          }
-          const attachedSet = new Set(attachedIds)
-          const matched = bots.filter(
-            (b) => (b.scope === 'project' && b.projectPath && normalizeProjKey(b.projectPath) === pKey) || attachedSet.has(b.id),
-          )
-          if (matched.length > 0) return matched
-          const builder = bots.find((b) => b.id === 'harness-builder')
-          return builder ? [builder] : bots.slice(0, 1)
-        }, [bots, sideMode, activeProj])
-
-        if (!wide) {
-          return bots.length > 0
-            ? h(
-                'div',
-                { className: 'eb-side-rail' },
-                bots.slice(0, 6).map((bot) =>
-                  h(
-                    'button',
-                    {
-                      key: bot.id,
-                      type: 'button',
-                      title: bot.name,
-                      className: 'eb-rail-bot' + (activeBotId === bot.id ? ' eb-rail-bot-active' : ''),
-                      onClick: () => openBot(bot, sideMode === 'projects'),
-                    },
-                    h(BotAvatar, { bot, size: 28, online: false, compact: true }),
-                  ),
-                ),
-              )
-            : null
-        }
-
-        return h(
-          'div',
-          { className: 'eb-side-root' },
-          h(
-            'div',
-            { className: 'eb-seg', role: 'tablist', 'aria-label': 'Sidebar view' },
-            h(
-              'button',
-              {
-                type: 'button',
-                role: 'tab',
-                'aria-selected': sideMode === 'projects',
-                className: 'eb-seg-btn' + (sideMode === 'projects' ? ' eb-seg-btn-on' : ''),
-                onClick: () => setSideMode('projects'),
-              },
-              'Projects',
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
-                role: 'tab',
-                'aria-selected': sideMode === 'bots',
-                className: 'eb-seg-btn' + (sideMode === 'bots' ? ' eb-seg-btn-on' : ''),
-                onClick: () => setSideMode('bots'),
-              },
-              'Bots',
-            ),
-          ),
-          h(
-            'div',
-            { className: 'eb-side-section' },
-            h(
-              'div',
-              { className: 'eb-side-head' },
-              h(
-                'span',
-                { className: 'eb-side-label' },
-                sideMode === 'projects' ? (activeProj ? activeProj.title + ' Team' : 'Team') : 'All Bots',
-              ),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'eb-side-plus',
-                  title: sideMode === 'projects' ? 'Attach bots or build a bot for this project' : 'Build a new bot in chat',
-                  'aria-label': sideMode === 'projects' ? 'Attach bots' : 'Build a new bot',
-                  onClick: () => (sideMode === 'projects' ? setShowAttach(true) : startBuildInChat(false)),
-                },
-                '+',
-              ),
-            ),
-            h(
-              'div',
-              { className: 'eb-side-list' },
-              visibleTeamBots.map((bot) =>
-                h(
-                  'button',
-                  {
-                    key: bot.id,
-                    type: 'button',
-                    title: bot.tagline || bot.name,
-                    className: 'eb-side-bot' + (activeBotId === bot.id ? ' eb-side-bot-active' : ''),
-                    onClick: () => openBot(bot, sideMode === 'projects'),
-                  },
-                  h(BotAvatar, { bot, size: 26, online: false, compact: true }),
-                  h('span', { className: 'eb-side-bot-name' }, bot.name),
-                  sideMode === 'bots' && bot.scope !== 'builtin'
-                    ? h(
-                        'span',
-                        { className: 'eb-scope-pill' + (bot.scope === 'project' ? ' eb-scope-pill-proj' : '') },
-                        bot.scope === 'project' ? 'Project' : 'Global',
-                      )
-                    : null,
-                ),
-              ),
-              sideMode === 'bots'
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'eb-side-bot',
-                      style: { opacity: 0.78, marginTop: 4 },
-                      onClick: () => startBuildInChat(false),
-                    },
-                    h('span', { className: 'eb-side-bot-sub' }, '+ Build a custom bot in chat'),
-                  )
-                : null,
-            ),
-          ),
-          showAttach
-            ? h(AttachBotsModal, {
-                project: activeProj,
-                bots,
-                onClose: () => setShowAttach(false),
-                onToggleAttach: toggleAttach,
-                onBuildForProject: () => startBuildInChat(true),
-              })
-            : null,
-        )
-      }
-    }
-
     function createSessionRowBotAvatar(sCtx) {
       return function SessionRowBotAvatar({ sessionId }) {
         const [bots, setBots] = React.useState(cachedBotsList)
@@ -2384,27 +1871,14 @@ button[aria-label^='Context injection'] {
 
         const items = [
           {
-            label: 'Manage Bots',
-            desc: 'Edit mascots, skills, and safety rules',
-            onClick: () => goPanel(PANEL_ID),
-          },
-          {
-            label: 'Create a Bot',
-            desc: '3-step visual builder',
-            onClick: () => {
-              setOpen(false)
-              requestOpenCreateModal(ctx)
-            },
-          },
-          {
-            label: 'Store Workspaces (SSOT)',
-            desc: 'Manage stores, products & SSOT.md',
-            onClick: () => goPanel('ecom-stores'),
-          },
-          {
             label: 'Creative Studio',
             desc: 'Review clips, Approve/Reroll & 9:16 finish',
             onClick: () => goPanel('ecom-creative-studio'),
+          },
+          {
+            label: 'Store Workspaces (SSOT)',
+            desc: 'Switch stores, products & edit SSOT.md',
+            onClick: () => goPanel('ecom-stores'),
           },
           {
             label: 'Routines',
@@ -2417,22 +1891,19 @@ button[aria-label^='Context injection'] {
             onClick: () => goPanel('ecom-safety'),
           },
           {
-            label: 'Setup & Remote QR',
-            desc: '4-step setup & phone QR pairing',
+            label: 'Setup, Install & Updates',
+            desc: 'API keys, 1-line install, phone QR & updates',
             onClick: () => goPanel('ecom-onboarding'),
           },
           {
-            label: 'New Plain Chat',
-            desc: 'Start without a specific bot',
-            onClick: () => {
-              setOpen(false)
-              ctx.uiWorkspace.startSession()
-            },
+            label: 'Plugins',
+            desc: 'Connected apps, browser & creative tools',
+            onClick: () => goPanel('plugins'),
           },
           {
-            label: 'Plugins',
-            desc: 'Connected apps and tools',
-            onClick: () => goPanel('plugins'),
+            label: 'Specialists (Optional)',
+            desc: 'Optional custom bots & team playbooks',
+            onClick: () => goPanel(PANEL_ID),
           },
         ]
 
@@ -2444,7 +1915,7 @@ button[aria-label^='Context injection'] {
             {
               ref: btnRef,
               type: 'button',
-              title: 'Manage bots, creative studio, routines, and approvals',
+              title: 'Creative Studio, workspaces, routines, approvals, setup, and optional specialists',
               className: 'eb-more-btn' + (wide ? '' : ' eb-more-btn-rail'),
               onClick: toggle,
             },
@@ -3346,7 +2817,7 @@ button[aria-label^='Context injection'] {
             h(
               'div',
               { className: 'eb-header' },
-              h('div', null, h('h1', { className: 'eb-title' }, 'Bots'), h('p', { className: 'eb-subtitle' }, 'Pick a bot to chat, or create a new one in seconds.')),
+              h('div', null, h('h1', { className: 'eb-title' }, 'Specialists (Optional)'), h('p', { className: 'eb-subtitle' }, 'Your normal chats already have all ecom tools. Build optional specialists here for repeatable roles or parallel teams.')),
               h(
                 'div',
                 { className: 'eb-controls' },
@@ -3409,9 +2880,11 @@ button[aria-label^='Context injection'] {
                         h('button', { type: 'button', className: 'eb-btn eb-btn-primary eb-btn-sm', style: { flex: 1 }, onClick: () => handleChat(bot) }, 'Chat'),
                         h('button', { type: 'button', className: 'eb-btn eb-btn-sm', onClick: () => openEditor(bot) }, 'Edit'),
                         h('button', { type: 'button', className: 'eb-btn eb-btn-sm', onClick: () => openInspector(bot.id, 'overview') }, 'Inspect'),
-                        confirmDeleteId === bot.id
-                          ? h(React.Fragment, null, h('button', { type: 'button', className: 'eb-btn eb-btn-danger eb-btn-sm', onClick: () => handleDelete(bot.id) }, 'Yes'), h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: () => setConfirmDeleteId(null) }, 'No'))
-                          : h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', title: 'Delete bot', onClick: () => setConfirmDeleteId(bot.id) }, 'Delete'),
+                        bot.scope === 'builtin'
+                          ? null
+                          : confirmDeleteId === bot.id
+                            ? h(React.Fragment, null, h('button', { type: 'button', className: 'eb-btn eb-btn-danger eb-btn-sm', onClick: () => handleDelete(bot.id) }, 'Yes'), h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', onClick: () => setConfirmDeleteId(null) }, 'No'))
+                            : h('button', { type: 'button', className: 'eb-btn eb-btn-quiet eb-btn-sm', title: 'Delete bot', onClick: () => setConfirmDeleteId(bot.id) }, 'Delete'),
                       ),
                     )
                   }),
@@ -3435,6 +2908,13 @@ button[aria-label^='Context injection'] {
     const inject = ['slots', 'connection', 'uiWorkspace']
 
     function apply(ctx) {
+      if (typeof document !== 'undefined' && document.documentElement) {
+        try { document.documentElement.removeAttribute('data-ecom-side-mode') } catch { /* ignore */ }
+      }
+      try {
+        if (typeof localStorage !== 'undefined') localStorage.removeItem('eb-side-mode')
+      } catch { /* ignore */ }
+
       if (typeof ctx.effect === 'function') {
         ctx.effect(() => ensureStyles(), 'ecom-bots: styles')
       } else {
@@ -3444,7 +2924,6 @@ button[aria-label^='Context injection'] {
       void ensureBotsLoaded(ctx)
 
       const BotsPage = createBotsPage(ctx)
-      const SidebarBotsPanel = createSidebarBotsPanel(ctx)
       const SidebarBottomMore = createSidebarBottomMore(ctx)
 
       ctx.effect(
@@ -3452,20 +2931,7 @@ button[aria-label^='Context injection'] {
         'ecom-bots: main page',
       )
 
-      // Pure-work GrokBot left sidebar: bots list on top, New Session right below.
-      try {
-        ctx.effect(
-          () =>
-            ctx.slots.inject('sidebar.session.action', () =>
-              ctx.slots.register({ name: 'sidebar.session.action', id: 'ecom-sidebar-bots', order: 5 }, SidebarBotsPanel),
-            ),
-          'ecom-bots: sidebar bots list',
-        )
-      } catch {
-        // Non-fatal fallback if slot changes in future DSH builds.
-      }
-
-      // Bottom-left More menu consolidating Manage Bots, Create a Bot, Plugins, and Automations.
+      // Bottom-left Manage menu consolidating Creative Studio, Workspaces, Routines, Approvals, Setup, Plugins, and optional Specialists.
       try {
         ctx.effect(
           () =>

@@ -23,7 +23,7 @@ import {
   saveRoutine,
   toggleRoutine,
 } from './routines.js'
-import { applyUpdates, checkForUpdates } from './updater.js'
+import { applyUpdates, checkForUpdates, getInstallShareInfo } from './updater.js'
 import {
   buildActiveWorkspacePrompt,
   createStoreProduct,
@@ -346,6 +346,11 @@ export async function handleOpsRpc(endpoint, payload, opts = {}) {
         return { ok: true, value: markOnboarding({ dismissed: true, stateFile }) }
       case 'remote.info':
         return { ok: true, value: getRemoteAccessInfo({ workspaceRoot, port: body.port || 3080 }) }
+      case 'updater.installInfo':
+        return {
+          ok: true,
+          value: getInstallShareInfo({ workspaceRoot }),
+        }
       case 'updater.check':
         return {
           ok: true,
