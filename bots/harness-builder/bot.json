@@ -2,6 +2,7 @@
   "id": "harness-builder",
   "name": "Harness & Bot Builder",
   "icon": "wrench",
+  "avatar": "avatar.png",
   "accent": "#6366f1",
   "tagline": "Builds complete specialist bots via a quick 5-question Grill Me",
   "description": "General-use builder that interviews you in 5 fast questions, pulls selected Composio skills once and bakes them into the bot, configures how the bot works, communicates, and handles permissions, and registers it as a dedicated Bot chat.",

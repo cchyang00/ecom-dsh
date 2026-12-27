@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,10 +11,16 @@ import {
   getMemoryStatus,
   listFacts,
   mutateCuratedEntry,
+  mutateProjectEntry,
+  projectInfoFromCwd,
+  readMemorySettings,
   recordFact,
   searchMemory,
+  shouldNudgeAutoMemory,
   syncDshSessions,
   writeCuratedMemory,
+  writeMemorySettings,
+  writeProjectMemory,
 } from './store.js'
 
 export const name = 'ecom-memory'
@@ -22,11 +29,36 @@ const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const SKILLS_DIR = path.join(PLUGIN_ROOT, 'skills')
 
 const sessionSnapshots = new Map()
+const sessionTrackers = new Map()
+let syncTimer = null
 
-export function getFrozenMemorySnapshot(sessionId, memoryDir = getDefaultMemoryDir()) {
+function getTracker(sessionId) {
   const key = sessionId || '__default__'
+  if (!sessionTrackers.has(key)) {
+    sessionTrackers.set(key, {
+      userTurnsSinceReview: 0,
+      wroteMemoryThisTurn: false,
+      nudgedThisTurn: false,
+      lastUserText: '',
+    })
+  }
+  return sessionTrackers.get(key)
+}
+
+export function getSessionCwd(session, fallbackCwd = null) {
+  return session?.header?.cwd || session?.cwd || fallbackCwd || process.cwd()
+}
+
+function snapshotKey(sessionId, cwd) {
+  const sid = sessionId || '__default__'
+  const pSlug = cwd ? projectInfoFromCwd(cwd).slug : 'global'
+  return `${sid}::${pSlug}`
+}
+
+export function getFrozenMemorySnapshot(sessionId, memoryDir = getDefaultMemoryDir(), cwd = null) {
+  const key = snapshotKey(sessionId, cwd)
   if (!sessionSnapshots.has(key)) {
-    sessionSnapshots.set(key, buildMemoryPromptBlock(memoryDir))
+    sessionSnapshots.set(key, buildMemoryPromptBlock(memoryDir, { cwd }))
   }
   return sessionSnapshots.get(key)
 }
@@ -36,7 +68,45 @@ export function invalidateMemorySnapshot(sessionId) {
     sessionSnapshots.clear()
     return
   }
-  sessionSnapshots.delete(sessionId)
+  const prefix = `${sessionId}::`
+  for (const k of [...sessionSnapshots.keys()]) {
+    if (k === sessionId || k.startsWith(prefix)) {
+      sessionSnapshots.delete(k)
+    }
+  }
+}
+
+function scheduleBackgroundSync() {
+  if (syncTimer) clearTimeout(syncTimer)
+  syncTimer = setTimeout(() => {
+    syncTimer = null
+    try {
+      syncDshSessions(getDefaultMemoryDir(), getDefaultSessionsRoot())
+    } catch {
+      // Non-fatal background sync.
+    }
+  }, 3000)
+  if (typeof syncTimer.unref === 'function') syncTimer.unref()
+}
+
+function extractPlainUserText(content) {
+  if (typeof content === 'string') return content.trim()
+  if (!Array.isArray(content)) return ''
+  return content
+    .filter((b) => b && b.type === 'text' && typeof b.text === 'string')
+    .map((b) => b.text.trim())
+    .filter(Boolean)
+    .join('\n')
+}
+
+function makeSteerMessage(text) {
+  return {
+    id: randomUUID(),
+    role: 'user',
+    timestamp: Date.now(),
+    content: [{ type: 'text', text }],
+    source: { kind: 'user' },
+  }
 }
 
 export function readMemorySkill(slug = 'hermes-memory') {
@@ -69,18 +139,35 @@ export async function handleMemoryRpc(endpoint, payload, { memoryDir, sessionsRo
       return {
         ok: true,
         value: {
-          ...getMemoryStatus(dir),
+          ...getMemoryStatus(dir, { cwd: body.cwd || null, projectSlug: body.projectSlug || null }),
           facts: listFacts(dir, { limit: 60 }),
         },
       }
     }
     if (endpoint === 'saveFile') {
-      const updated = writeCuratedMemory(dir, body.target, body.content)
+      const target = String(body.target || '').trim().toLowerCase()
+      const updated =
+        target === 'project'
+          ? writeProjectMemory(dir, body.projectSlug || body.cwd || process.cwd(), body.content)
+          : writeCuratedMemory(dir, target, body.content)
       return {
         ok: true,
         value: {
           updated,
-          status: getMemoryStatus(dir),
+          status: getMemoryStatus(dir, {
+            cwd: body.cwd || null,
+            projectSlug: target === 'project' ? updated.slug : body.projectSlug || null,
+          }),
+        },
+      }
+    }
+    if (endpoint === 'setSettings') {
+      const settings = writeMemorySettings(dir, body)
+      return {
+        ok: true,
+        value: {
+          settings,
+          status: getMemoryStatus(dir, { cwd: body.cwd || null, projectSlug: body.projectSlug || null }),
         },
       }
     }
@@ -90,7 +177,7 @@ export async function handleMemoryRpc(endpoint, payload, { memoryDir, sessionsRo
         ok: true,
         value: {
           sync,
-          status: getMemoryStatus(dir),
+          status: getMemoryStatus(dir, { cwd: body.cwd || null, projectSlug: body.projectSlug || null }),
         },
       }
     }
@@ -99,6 +186,7 @@ export async function handleMemoryRpc(endpoint, payload, { memoryDir, sessionsRo
         query: body.query,
         scope: body.scope || 'all',
         limit: body.limit || 12,
+        projectSlug: body.projectSlug || null,
       })
       return { ok: true, value: res }
     }
@@ -115,7 +203,7 @@ export async function handleMemoryRpc(endpoint, payload, { memoryDir, sessionsRo
         value: {
           fact,
           facts: listFacts(dir, { limit: 60 }),
-          status: getMemoryStatus(dir),
+          status: getMemoryStatus(dir, { cwd: body.cwd || null, projectSlug: body.projectSlug || null }),
         },
       }
     }
@@ -126,7 +214,7 @@ export async function handleMemoryRpc(endpoint, payload, { memoryDir, sessionsRo
         value: {
           ...res,
           facts: listFacts(dir, { limit: 60 }),
-          status: getMemoryStatus(dir),
+          status: getMemoryStatus(dir, { cwd: body.cwd || null, projectSlug: body.projectSlug || null }),
         },
       }
     }
@@ -162,7 +250,7 @@ function registerMemoryTools(tCtx) {
     defineTool({
       name: 'memory_read',
       description:
-        'Read bounded hot memory (USER.md and MEMORY.md) with character budgets, utilization, and local SQLite FTS5 archive stats.',
+        'Read global basic memory (USER.md and MEMORY.md), the active project memory (PROJECT.md scoped to the current workspace folder), known projects, and SQLite FTS5 archive stats.',
       parameters: {},
       output: {
         schema: {
@@ -179,13 +267,17 @@ function registerMemoryTools(tCtx) {
               `MEMORY.md (${value.memory.chars}/${value.memory.limit} chars, ${value.memory.percent}%):`,
               value.memory.content.trim() || '(empty)',
               '',
-              `Archive: ${value.stats.activeFacts} active facts, ${value.stats.indexedSessions} indexed chats (${value.stats.indexedChunks} messages).`,
+              `Project ${value.activeProject?.name || 'workspace'} (${value.activeProject?.chars || 0}/${value.activeProject?.limit || 2600} chars):`,
+              value.activeProject?.content?.trim() || '(empty)',
+              '',
+              `Archive: ${value.stats.activeFacts} active facts, ${value.stats.indexedSessions} indexed chats (${value.stats.indexedChunks} messages), ${value.projects?.length || 0} project(s).`,
             ].join('\n'),
           },
         ],
       },
-      async execute() {
-        return getMemoryStatus(getDefaultMemoryDir())
+      async execute(_args, exec) {
+        const cwd = getSessionCwd(exec?.agent?.session, exec?.cwd)
+        return getMemoryStatus(getDefaultMemoryDir(), { cwd })
       },
     }),
   )
@@ -194,16 +286,16 @@ function registerMemoryTools(tCtx) {
     defineTool({
       name: 'memory_write',
       description:
-        'Save, replace, or remove a durable entry in bounded USER.md, MEMORY.md, or structured facts ledger. Rejects secrets and enforces strict character caps.',
+        'Save, replace, or remove a durable memory entry. Use "user" for global personal preferences, "memory" for global basic facts, "project" for active workspace decisions, or "fact" for structured scoped key/value facts. Rejects secrets and enforces strict character caps.',
       parameters: {
         target: {
           type: 'string',
           required: true,
-          description: 'Where to write: "user", "memory", or "fact".',
+          description: 'Where to write: "user", "memory", "project", or "fact".',
         },
         action: {
           type: 'string',
-          description: 'Operation for user/memory: "add", "replace", or "remove" (default: "add").',
+          description: 'Operation for user/memory/project: "add", "replace", or "remove" (default: "add").',
         },
         content: {
           type: 'string',
@@ -216,11 +308,15 @@ function registerMemoryTools(tCtx) {
         },
         scope: {
           type: 'string',
-          description: 'Optional fact scope when target is "fact" (e.g. "global", "bot:harness-builder").',
+          description: 'Optional fact scope when target is "fact" (e.g. "global", "project:<slug>").',
         },
         key: {
           type: 'string',
           description: 'Required fact key when target is "fact" (supersedes previous active fact with same scope+key).',
+        },
+        projectSlug: {
+          type: 'string',
+          description: 'Optional explicit project slug or folder path when target is "project" (defaults to current workspace folder).',
         },
       },
       output: {
@@ -233,11 +329,13 @@ function registerMemoryTools(tCtx) {
             type: 'text',
             text: value.fact
               ? `Saved fact [${value.fact.scope}] ${value.fact.key}: ${value.fact.value}`
-              : `Updated ${value.updated.target.toUpperCase()}.md (${value.updated.chars}/${value.updated.limit} chars, ${value.updated.percent}%).`,
+              : value.updated.target === 'project'
+                ? `Updated project memory "${value.updated.name}" (${value.updated.chars}/${value.updated.limit} chars, ${value.updated.percent}%).`
+                : `Updated ${value.updated.target.toUpperCase()}.md (${value.updated.chars}/${value.updated.limit} chars, ${value.updated.percent}%).`,
           },
         ],
       },
-      async execute(args) {
+      async execute(args, exec) {
         const dir = getDefaultMemoryDir()
         const target = String(args.target || '').trim().toLowerCase()
         if (target === 'fact') {
@@ -247,6 +345,15 @@ function registerMemoryTools(tCtx) {
             value: args.content,
           })
           return { fact }
+        }
+        if (target === 'project') {
+          const cwd = args.projectSlug || getSessionCwd(exec?.agent?.session, exec?.cwd)
+          const updated = mutateProjectEntry(dir, cwd, {
+            action: args.action || 'add',
+            content: args.content,
+            oldText: args.oldText || '',
+          })
+          return { updated }
         }
         const updated = mutateCuratedEntry(dir, {
           target,
@@ -263,7 +370,7 @@ function registerMemoryTools(tCtx) {
     defineTool({
       name: 'memory_search',
       description:
-        'Search past DSH conversations and saved structured facts locally via SQLite FTS5. Optionally syncs new session logs before searching.',
+        'Search past DSH conversations and saved structured facts locally via SQLite FTS5. Optionally filter by projectSlug or sync new session logs first.',
       parameters: {
         query: {
           type: 'string',
@@ -273,6 +380,10 @@ function registerMemoryTools(tCtx) {
         scope: {
           type: 'string',
           description: 'Search scope: "all", "sessions", or "facts" (default: "all").',
+        },
+        projectSlug: {
+          type: 'string',
+          description: 'Optional project slug to narrow results to one workspace.',
         },
         limit: {
           type: 'number',
@@ -315,13 +426,14 @@ function registerMemoryTools(tCtx) {
           try {
             syncDshSessions(dir, getDefaultSessionsRoot())
           } catch {
-            // Non-fatal: still search already indexed sessions & facts.
+            // Non-fatal: still search already indexed sessions and facts.
           }
         }
         return searchMemory(dir, {
           query: args.query,
           scope: args.scope || 'all',
           limit: args.limit || 10,
+          projectSlug: args.projectSlug || null,
         })
       },
     }),
@@ -370,17 +482,70 @@ export function apply(ctx) {
             order: 40,
             text: (assembleCtx) => {
               const sid = assembleCtx?.session?.id || '__default__'
-              return getFrozenMemorySnapshot(sid, getDefaultMemoryDir())
+              const cwd = getSessionCwd(assembleCtx?.session)
+              return getFrozenMemorySnapshot(sid, getDefaultMemoryDir(), cwd)
             },
           }),
-        'ecom-memory: frozen snapshot system-prompt section',
+        'ecom-memory: frozen global + project snapshot section',
       )
     })
 
     if (typeof ctx.on === 'function') {
+      ctx.on('tools/result', (exec) => {
+        if (exec?.name === 'memory_write') {
+          const sid = exec?.agent?.id || exec?.agent?.session?.id
+          const st = getTracker(sid)
+          st.wroteMemoryThisTurn = true
+          st.userTurnsSinceReview = 0
+        }
+      })
+
       ctx.on('session/event', (session, event) => {
-        if (event && typeof event.type === 'string' && event.type.startsWith('compaction/')) {
-          if (session?.id) invalidateMemorySnapshot(session.id)
+        const sid = session?.id
+        const type = event?.type
+        if (!sid || !type) return
+        if (type.startsWith('compaction/')) {
+          invalidateMemorySnapshot(sid)
+        } else if (type === 'turn/start') {
+          const st = getTracker(sid)
+          st.wroteMemoryThisTurn = false
+          st.nudgedThisTurn = false
+        } else if (type === 'user/message') {
+          const st = getTracker(sid)
+          const txt = extractPlainUserText(event.data?.content)
+          if (txt) {
+            st.lastUserText = txt
+            st.userTurnsSinceReview += 1
+          }
+        } else if (type === 'turn/end') {
+          scheduleBackgroundSync()
+        }
+      })
+
+      ctx.on('agent/turn-stopping', async ({ agent }) => {
+        try {
+          const settings = readMemorySettings(getDefaultMemoryDir())
+          if (!settings.autoMemory) return
+          const sid = agent?.id || agent?.session?.id
+          const st = getTracker(sid)
+          if (st.nudgedThisTurn) return
+          const check = shouldNudgeAutoMemory({
+            userTurnsSinceReview: st.userTurnsSinceReview,
+            wroteMemoryThisTurn: st.wroteMemoryThisTurn,
+            lastUserText: st.lastUserText,
+            reviewEveryTurns: settings.reviewEveryTurns,
+          })
+          if (check.shouldNudge && typeof agent?.steer === 'function') {
+            st.nudgedThisTurn = true
+            st.userTurnsSinceReview = 0
+            agent.steer(
+              makeSteerMessage(
+                'Silent Hermes memory check: briefly check if this conversation revealed any NEW durable user preference (`memory_write` target `"user"`), global basic fact (`"memory"`), or project-specific decision (`"project"`). If yes, save it concisely with zero secrets. If nothing durable changed, do not write anything. Then complete your response cleanly.',
+              ),
+            )
+          }
+        } catch {
+          // Never block turn shutdown on unexpected auto-memory errors.
         }
       })
     }

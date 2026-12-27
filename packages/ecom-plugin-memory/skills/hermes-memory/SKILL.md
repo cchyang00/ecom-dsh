@@ -1,25 +1,30 @@
 ---
 name: hermes-memory
-description: Store durable user preferences and harness facts in bounded USER.md and MEMORY.md files, and search past sessions with local SQLite FTS5.
+description: Naturally capture durable global preferences, global basic facts, and workspace-specific project memories across conversations with local SQLite FTS5 search.
 ---
 
-# Hermes-Style Memory (`memory_read`, `memory_write`, `memory_search`, `memory_sync_sessions`)
+# Hermes-Style Natural Memory (`USER.md` + `MEMORY.md` + `PROJECT.md`)
 
-Your memory has two fast layers designed to stay lean, accurate, and cache-friendly:
+Memory happens naturally during normal conversations. You do not wait for the user to remember to save things.
 
-1. **Bounded Hot Memory (`USER.md` 1,500 chars, `MEMORY.md` 2,600 chars)**
-   - Frozen at session start so prompt KV caching stays fast across turns.
-   - `USER.md`: who the user is, communication style, formatting rules, standing preferences.
-   - `MEMORY.md`: environment facts, repo conventions, verified lessons, tool gotchas.
-   - When near the character cap, **replace or condense** older entries instead of piling on noise.
-2. **Local SQLite FTS5 Archive (`state.db`)**
-   - `facts`: structured durable facts with `scope` and `key` (supersedes old values cleanly).
-   - `session_chunks`: indexed text from past DSH chats so `memory_search` finds earlier decisions in milliseconds without bloating context.
+## 3 Clean Scopes
+
+1. **Global User Profile (`target: "user"`, `USER.md`, max 1,500 chars)**
+   - Who the user is, communication tone, formatting rules, and standing personal preferences that apply everywhere.
+2. **Global Basic Memory (`target: "memory"`, `MEMORY.md`, max 2,600 chars)**
+   - Durable tool facts, cross-project habits, and harness conventions shared across all workspaces.
+3. **Project-Specific Memory (`target: "project"`, `PROJECT.md`, max 2,600 chars)**
+   - Automatically scoped to the active workspace folder (`cwd`).
+   - Store architecture decisions, project goals, naming conventions, and repo-specific setup rules here so they never pollute other projects.
+
+## Local SQLite FTS5 Archive (`state.db`)
+
+- Past chats are automatically indexed in the background after turns end.
+- Call `memory_search` to recall earlier decisions or filter with `projectSlug`.
 
 ## Exact Rules
 
-1. **Zero secrets:** Never save API keys, tokens, passwords, cookies, or private keys. `memory_write` mechanically rejects them.
-2. **Verify before saving:** Record confirmed facts and real preferences, not guesses or one-off chatter.
-3. **Search before asking again:** Call `memory_search` if the user references an earlier chat, decision, or setup detail.
-4. **Stay compact:** Keep bullets to 1 short sentence. Replace outdated lines rather than appending duplicates.
-5. **Respect `/learn`:** When running `/learn`, use `memory_write` for personal preferences (`user`) or durable harness facts (`memory`), and use Bots/Skills/Composio for full multi-step workflows.
+1. **Capture naturally, skip noise:** Silently call `memory_write` when a lasting preference, fact, or project decision comes up. Skip temporary chatter and one-off guesses.
+2. **Zero secrets:** Never store API keys, tokens, passwords, cookies, or private keys. `memory_write` mechanically rejects them.
+3. **Keep entries sharp:** Write 1 short sentence per bullet. Use `action: "replace"` to condense older lines when near a character limit.
+4. **Frozen session snapshots:** Hot memory loads once per session for fast KV caching and refreshes on new chats or compaction.

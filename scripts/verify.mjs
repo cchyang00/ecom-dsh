@@ -150,6 +150,12 @@ assert.ok(builder.skills.some((s) => s.name === 'bot-skill-creator' && s.found),
 assert.ok(builder.skills.some((s) => s.name === 'learn' && s.found), 'expected learn skill resolved')
 assert.ok(builder.skills.some((s) => s.name === 'dsh-plugin-author' && s.found), 'expected dsh-plugin-author skill resolved')
 assert.ok(builder.toolkits.length >= 2, 'expected harness-builder toolkits')
+assert.ok(builder.avatarDataUrl && builder.avatarDataUrl.startsWith('data:image/png;base64,'), 'expected harness-builder avatarDataUrl')
+const presetAvatars = botsStore.listPresetAvatars({ refresh: true })
+assert.ok(presetAvatars.length === 6, `expected 6 preset avatars, got ${presetAvatars.length}`)
+for (const slug of ['builder', 'researcher', 'strategist', 'writer', 'operator', 'assistant']) {
+  assert.ok(presetAvatars.some((a) => a.slug === slug && a.dataUrl.startsWith('data:image/png;base64,')), `expected preset avatar ${slug}`)
+}
 
 const botsMod = await import(pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-bots', 'src', 'index.js')).href)
 assert.equal(botsMod.name, 'ecom-bots')
@@ -655,17 +661,39 @@ try {
   )
 
   // Frozen per-session snapshot stays stable mid-session, refreshes on invalidate
-  const snap1 = memMod.getFrozenMemorySnapshot('sess-a', memTmp)
+  const snap1 = memMod.getFrozenMemorySnapshot('sess-a', memTmp, path.join(memTmp, 'proj-alpha'))
   memStore.mutateCuratedEntry(memTmp, {
     target: 'memory',
     action: 'add',
     content: 'Composio uses 1-click OAuth.',
   })
-  const snap2 = memMod.getFrozenMemorySnapshot('sess-a', memTmp)
+  const snap2 = memMod.getFrozenMemorySnapshot('sess-a', memTmp, path.join(memTmp, 'proj-alpha'))
   assert.equal(snap1, snap2, 'snapshot must remain frozen during session for KV cache')
   memMod.invalidateMemorySnapshot('sess-a')
-  const snap3 = memMod.getFrozenMemorySnapshot('sess-a', memTmp)
+  const snap3 = memMod.getFrozenMemorySnapshot('sess-a', memTmp, path.join(memTmp, 'proj-alpha'))
   assert.ok(snap3.includes('Composio uses 1-click OAuth.'), 'invalidated snapshot must refresh')
+  assert.ok(snap3.includes('Natural Memory Capture'), 'expected Hermes natural memory directive')
+
+  // Project-specific memory isolation by workspace cwd
+  const projA = path.join(memTmp, 'proj-alpha')
+  const projB = path.join(memTmp, 'proj-beta')
+  memStore.mutateProjectEntry(memTmp, projA, { action: 'add', content: 'Alpha uses Postgres.' })
+  memStore.mutateProjectEntry(memTmp, projB, { action: 'add', content: 'Beta uses SQLite.' })
+  const blockA = memStore.buildMemoryPromptBlock(memTmp, { cwd: projA })
+  const blockB = memStore.buildMemoryPromptBlock(memTmp, { cwd: projB })
+  assert.ok(blockA.includes('Alpha uses Postgres.') && !blockA.includes('Beta uses SQLite.'), 'project A must stay isolated')
+  assert.ok(blockB.includes('Beta uses SQLite.') && !blockB.includes('Alpha uses Postgres.'), 'project B must stay isolated')
+  assert.ok(blockA.includes('Composio uses 1-click OAuth.'), 'global basic memory must appear in every project')
+  assert.equal(memStore.listProjects(memTmp).length, 2)
+
+  // Auto-memory settings + natural nudge triggers
+  const savedSettings = memStore.writeMemorySettings(memTmp, { autoMemory: false, reviewEveryTurns: 4 })
+  assert.equal(savedSettings.autoMemory, false)
+  assert.equal(savedSettings.reviewEveryTurns, 4)
+  assert.equal(memStore.shouldNudgeAutoMemory({ lastUserText: 'Always keep my summaries under 3 bullets.' }).shouldNudge, true)
+  assert.equal(memStore.shouldNudgeAutoMemory({ userTurnsSinceReview: 4, reviewEveryTurns: 4 }).shouldNudge, true)
+  assert.equal(memStore.shouldNudgeAutoMemory({ userTurnsSinceReview: 4, wroteMemoryThisTurn: true }).shouldNudge, false)
+  assert.equal(memStore.shouldNudgeAutoMemory({ userTurnsSinceReview: 1, lastUserText: 'Thanks!' }).shouldNudge, false)
 
   // Fact ledger + supersede + FTS5 search
   memStore.recordFact(memTmp, { scope: 'global', key: 'compaction-target', value: '500k' })

@@ -1,5 +1,112 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const PRESET_AVATARS_DIR = path.join(PACKAGE_ROOT, 'assets', 'avatars')
+const MAX_CUSTOM_AVATAR_BYTES = 512 * 1024
+const AVATAR_LABELS = {
+  builder: 'Builder',
+  researcher: 'Researcher',
+  strategist: 'Strategist',
+  writer: 'Writer',
+  operator: 'Operator',
+  assistant: 'Assistant',
+}
+let cachedPresetAvatars = null
+
+function mimeForExt(ext) {
+  const e = String(ext || '').toLowerCase()
+  if (e === '.png') return 'image/png'
+  if (e === '.jpg' || e === '.jpeg') return 'image/jpeg'
+  if (e === '.webp') return 'image/webp'
+  return null
+}
+
+function fileToDataUrl(absPath) {
+  try {
+    if (!fs.existsSync(absPath) || !fs.statSync(absPath).isFile()) return null
+    const mime = mimeForExt(path.extname(absPath))
+    if (!mime) return null
+    const b64 = fs.readFileSync(absPath).toString('base64')
+    return `data:${mime};base64,${b64}`
+  } catch {
+    return null
+  }
+}
+
+export function listPresetAvatars({ refresh = false } = {}) {
+  if (cachedPresetAvatars && !refresh) return cachedPresetAvatars
+  if (!fs.existsSync(PRESET_AVATARS_DIR) || !fs.statSync(PRESET_AVATARS_DIR).isDirectory()) {
+    return []
+  }
+  const order = ['builder', 'researcher', 'strategist', 'writer', 'operator', 'assistant']
+  const items = []
+  for (const entry of fs.readdirSync(PRESET_AVATARS_DIR).sort()) {
+    const ext = path.extname(entry).toLowerCase()
+    if (!mimeForExt(ext)) continue
+    const slug = path.basename(entry, ext).toLowerCase()
+    const dataUrl = fileToDataUrl(path.join(PRESET_AVATARS_DIR, entry))
+    if (!dataUrl) continue
+    items.push({
+      id: `preset:${slug}`,
+      slug,
+      label: AVATAR_LABELS[slug] || slug.charAt(0).toUpperCase() + slug.slice(1),
+      dataUrl,
+    })
+  }
+  items.sort((a, b) => {
+    const ia = order.indexOf(a.slug)
+    const ib = order.indexOf(b.slug)
+    return (ia >= 0 ? ia : 99) - (ib >= 0 ? ib : 99) || a.slug.localeCompare(b.slug)
+  })
+  cachedPresetAvatars = items
+  return items
+}
+
+export function resolveBotAvatarDataUrl(botDir, avatarSpec) {
+  const spec = String(avatarSpec ?? '').trim()
+  if (spec.startsWith('preset:')) {
+    const slug = spec.slice(7).trim().toLowerCase().replace(/[^a-z0-9-]+/g, '')
+    if (slug) {
+      const hit = listPresetAvatars().find((a) => a.slug === slug)
+      if (hit) return hit.dataUrl
+    }
+  }
+  if (spec && !spec.includes('..') && !path.isAbsolute(spec)) {
+    try {
+      const customPath = resolveInside(botDir, spec)
+      const url = fileToDataUrl(customPath)
+      if (url) return url
+    } catch {
+      // fall through
+    }
+  }
+  for (const candidate of ['avatar.png', 'avatar.webp', 'avatar.jpg']) {
+    const url = fileToDataUrl(path.join(botDir, candidate))
+    if (url) return url
+  }
+  return null
+}
+
+export function saveCustomBotAvatar(botDir, dataUrl) {
+  const m = String(dataUrl ?? '').match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=\s]+)$/)
+  if (!m) {
+    throw new Error('Custom avatar must be a PNG, JPEG, or WebP data URL.')
+  }
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1]
+  const buf = Buffer.from(m[2].replace(/\s+/g, ''), 'base64')
+  if (buf.length === 0 || buf.length > MAX_CUSTOM_AVATAR_BYTES) {
+    throw new Error('Custom avatar must be smaller than 512 KB.')
+  }
+  for (const old of ['avatar.png', 'avatar.jpg', 'avatar.webp']) {
+    const p = path.join(botDir, old)
+    if (fs.existsSync(p)) fs.rmSync(p, { force: true })
+  }
+  const filename = `avatar.${ext}`
+  fs.writeFileSync(path.join(botDir, filename), buf)
+  return filename
+}
 
 const ALLOWED_TOOLKIT_KINDS = new Set(['tool', 'mcp', 'cli'])
 const ALLOWED_PERMISSION_MODES = new Set(['read-only', 'workspace-write', 'full-with-confirm'])
@@ -393,11 +500,16 @@ function hydrateBot(workspaceRoot, botDir, raw, { includeSkillBodies = false } =
       }).filter(Boolean))]
     : []
 
+  const avatar = String(raw.avatar ?? '').trim()
+  const avatarDataUrl = resolveBotAvatarDataUrl(botDir, avatar)
+
   return {
     id,
     presetId: `bot-${id}`,
     name: String(raw.name ?? id).trim() || id,
     icon: String(raw.icon ?? DEFAULT_ICON).trim() || DEFAULT_ICON,
+    avatar,
+    avatarDataUrl,
     accent: String(raw.accent ?? DEFAULT_ACCENT).trim() || DEFAULT_ACCENT,
     tagline: String(raw.tagline ?? '').trim(),
     description: String(raw.description ?? '').trim(),
@@ -619,10 +731,16 @@ export function createBot(workspaceRoot, spec = {}) {
     ? [...new Set(spec.workflows.map((w) => sanitizeSlug(w)).filter(Boolean))]
     : []
 
+  let avatar = String(spec.avatar ?? '').trim()
+  if (spec.avatarDataUrl && String(spec.avatarDataUrl).startsWith('data:image/')) {
+    avatar = saveCustomBotAvatar(botDir, spec.avatarDataUrl)
+  }
+
   const manifest = {
     id,
     name,
     icon: String(spec.icon ?? DEFAULT_ICON).trim() || DEFAULT_ICON,
+    avatar,
     accent: String(spec.accent ?? DEFAULT_ACCENT).trim() || DEFAULT_ACCENT,
     tagline: String(spec.tagline ?? '').trim(),
     description: String(spec.description ?? '').trim(),
@@ -654,6 +772,7 @@ export function updateBot(workspaceRoot, botId, patch = {}) {
   const allowed = [
     'name',
     'icon',
+    'avatar',
     'accent',
     'tagline',
     'description',
@@ -701,6 +820,15 @@ export function updateBot(workspaceRoot, botId, patch = {}) {
     writeBakedSkills(botDir, patch.bakedSkills, skillList, seenSkills, composioSourcesMap)
     next.skills = skillList
     next.composioSources = [...composioSourcesMap.values()]
+  }
+  if (patch.avatarDataUrl && String(patch.avatarDataUrl).startsWith('data:image/')) {
+    next.avatar = saveCustomBotAvatar(botDir, patch.avatarDataUrl)
+  } else if (typeof patch.avatar === 'string' && patch.avatar.startsWith('preset:')) {
+    for (const old of ['avatar.png', 'avatar.jpg', 'avatar.webp']) {
+      const p = path.join(botDir, old)
+      if (fs.existsSync(p)) fs.rmSync(p, { force: true })
+    }
+    next.avatar = patch.avatar.trim()
   }
 
   fs.writeFileSync(manifestPath, JSON.stringify(next, null, 2) + '\n', 'utf8')

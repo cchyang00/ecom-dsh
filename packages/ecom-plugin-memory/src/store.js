@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -6,9 +7,18 @@ import { DatabaseSync } from 'node:sqlite'
 
 export const USER_CHAR_LIMIT = 1500
 export const MEMORY_CHAR_LIMIT = 2600
+export const PROJECT_CHAR_LIMIT = 2600
 const MAX_CHUNKS_PER_SESSION = 200
 const MAX_CHUNK_CHARS = 1500
 const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
+
+const DEFAULT_SETTINGS = {
+  autoMemory: true,
+  reviewEveryTurns: 6,
+}
+
+const MEMORY_CUE_RE =
+  /\b(always|never|from now on|remember that|i prefer|my preference|call me|my name is|for this project|in this project|in this repo|we always|make sure you)\b/i
 
 const SECRET_PATTERNS = [
   { label: 'API key (sk-...)', re: /\bsk-[a-zA-Z0-9_-]{16,}/ },
@@ -52,7 +62,31 @@ export function redactSecrets(text) {
   return out
 }
 
-function fileInfoForTarget(memoryDir, target) {
+function sanitizeSlug(raw) {
+  const cleaned = String(raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return cleaned || 'workspace'
+}
+
+export function projectInfoFromCwd(cwd) {
+  const raw = String(cwd || process.cwd()).trim()
+  const resolved = path.resolve(raw)
+  const normalized = resolved.replaceAll('\\', '/').toLowerCase()
+  const baseName = path.basename(resolved) || 'workspace'
+  const hash = crypto.createHash('sha256').update(normalized).digest('hex').slice(0, 6)
+  const slug = `${sanitizeSlug(baseName)}-${hash}`
+  return {
+    slug,
+    name: baseName,
+    cwd: resolved,
+  }
+}
+
+function fileInfoForTarget(target) {
   const key = String(target ?? '').trim().toLowerCase()
   if (key === 'user') {
     return { target: 'user', filename: 'USER.md', limit: USER_CHAR_LIMIT }
@@ -60,7 +94,7 @@ function fileInfoForTarget(memoryDir, target) {
   if (key === 'memory') {
     return { target: 'memory', filename: 'MEMORY.md', limit: MEMORY_CHAR_LIMIT }
   }
-  throw new Error(`Invalid memory target: ${JSON.stringify(target)}. Use "user" or "memory".`)
+  throw new Error(`Invalid memory target: ${JSON.stringify(target)}. Use "user", "memory", or "project".`)
 }
 
 function ensureMemoryDir(memoryDir) {
@@ -77,7 +111,7 @@ function atomicWriteFile(filePath, content) {
   fs.renameSync(tmpPath, filePath)
 }
 
-function formatBudgetInfo(target, content, limit) {
+function formatBudgetInfo(target, content, limit, extras = {}) {
   const normalized = String(content ?? '')
   const chars = normalized.length
   const percent = limit > 0 ? Math.min(100, Math.round((chars / limit) * 100)) : 0
@@ -88,7 +122,42 @@ function formatBudgetInfo(target, content, limit) {
     limit,
     percent,
     remaining: Math.max(0, limit - chars),
+    ...extras,
   }
+}
+
+export function readMemorySettings(memoryDir) {
+  const dir = ensureMemoryDir(memoryDir)
+  const settingsPath = path.join(dir, 'settings.json')
+  if (!fs.existsSync(settingsPath)) {
+    return { ...DEFAULT_SETTINGS }
+  }
+  try {
+    const raw = JSON.parse(fs.readFileSync(settingsPath, 'utf8'))
+    return {
+      autoMemory: typeof raw.autoMemory === 'boolean' ? raw.autoMemory : DEFAULT_SETTINGS.autoMemory,
+      reviewEveryTurns:
+        Number.isFinite(Number(raw.reviewEveryTurns)) && Number(raw.reviewEveryTurns) >= 1
+          ? Math.min(30, Math.round(Number(raw.reviewEveryTurns)))
+          : DEFAULT_SETTINGS.reviewEveryTurns,
+    }
+  } catch {
+    return { ...DEFAULT_SETTINGS }
+  }
+}
+
+export function writeMemorySettings(memoryDir, patch = {}) {
+  const dir = ensureMemoryDir(memoryDir)
+  const current = readMemorySettings(dir)
+  const next = {
+    autoMemory: typeof patch.autoMemory === 'boolean' ? patch.autoMemory : current.autoMemory,
+    reviewEveryTurns:
+      patch.reviewEveryTurns !== undefined && Number.isFinite(Number(patch.reviewEveryTurns))
+        ? Math.max(1, Math.min(30, Math.round(Number(patch.reviewEveryTurns))))
+        : current.reviewEveryTurns,
+  }
+  atomicWriteFile(path.join(dir, 'settings.json'), JSON.stringify(next, null, 2) + '\n')
+  return next
 }
 
 export function ensureCuratedFiles(memoryDir) {
@@ -100,6 +169,172 @@ export function ensureCuratedFiles(memoryDir) {
     }
   }
   return dir
+}
+
+function resolveProjectDir(memoryDir, cwdOrSlug) {
+  const dir = ensureMemoryDir(memoryDir)
+  const projectsRoot = path.join(dir, 'projects')
+  fs.mkdirSync(projectsRoot, { recursive: true })
+  const raw = String(cwdOrSlug || process.cwd()).trim()
+  // Direct slug lookup if folder already exists and input has no path separators.
+  if (raw && !raw.includes('/') && !raw.includes('\\') && !raw.includes(':')) {
+    const directSlug = sanitizeSlug(raw)
+    const directDir = path.join(projectsRoot, directSlug)
+    if (fs.existsSync(directDir)) {
+      const metaPath = path.join(directDir, 'meta.json')
+      let meta = { slug: directSlug, name: directSlug, cwd: '' }
+      if (fs.existsSync(metaPath)) {
+        try {
+          meta = { ...meta, ...JSON.parse(fs.readFileSync(metaPath, 'utf8')) }
+        } catch {
+          // ignore malformed meta
+        }
+      }
+      return { projectsRoot, projectDir: directDir, meta }
+    }
+  }
+  const info = projectInfoFromCwd(raw)
+  const projectDir = path.join(projectsRoot, info.slug)
+  return { projectsRoot, projectDir, meta: info }
+}
+
+export function ensureProjectMemory(memoryDir, cwdOrSlug) {
+  const { projectDir, meta } = resolveProjectDir(memoryDir, cwdOrSlug)
+  fs.mkdirSync(projectDir, { recursive: true })
+  const filePath = path.join(projectDir, 'PROJECT.md')
+  const metaPath = path.join(projectDir, 'meta.json')
+  if (!fs.existsSync(filePath)) {
+    atomicWriteFile(filePath, '')
+  }
+  let storedMeta = meta
+  if (fs.existsSync(metaPath)) {
+    try {
+      storedMeta = { ...meta, ...JSON.parse(fs.readFileSync(metaPath, 'utf8')) }
+    } catch {
+      storedMeta = meta
+    }
+  } else {
+    storedMeta = { ...meta, updatedAt: new Date().toISOString() }
+    atomicWriteFile(metaPath, JSON.stringify(storedMeta, null, 2) + '\n')
+  }
+  return { projectDir, filePath, metaPath, meta: storedMeta }
+}
+
+export function readProjectMemory(memoryDir, cwdOrSlug) {
+  const { filePath, meta } = ensureProjectMemory(memoryDir, cwdOrSlug)
+  const content = fs.readFileSync(filePath, 'utf8')
+  return formatBudgetInfo('project', content, PROJECT_CHAR_LIMIT, {
+    slug: meta.slug,
+    name: meta.name,
+    cwd: meta.cwd || '',
+    updatedAt: meta.updatedAt || '',
+  })
+}
+
+export function writeProjectMemory(memoryDir, cwdOrSlug, rawContent) {
+  const { filePath, metaPath, meta } = ensureProjectMemory(memoryDir, cwdOrSlug)
+  const content = String(rawContent ?? '').replace(/\r\n/g, '\n').trimEnd()
+  const finalContent = content ? `${content}\n` : ''
+  assertNoSecrets(finalContent)
+  if (finalContent.length > PROJECT_CHAR_LIMIT) {
+    throw new Error(
+      `PROJECT.md limit exceeded (${finalContent.length} / ${PROJECT_CHAR_LIMIT} chars) for project "${meta.name}". Condense or remove an older entry first.`,
+    )
+  }
+  atomicWriteFile(filePath, finalContent)
+  const nextMeta = { ...meta, updatedAt: new Date().toISOString() }
+  atomicWriteFile(metaPath, JSON.stringify(nextMeta, null, 2) + '\n')
+  return formatBudgetInfo('project', finalContent, PROJECT_CHAR_LIMIT, {
+    slug: nextMeta.slug,
+    name: nextMeta.name,
+    cwd: nextMeta.cwd || '',
+    updatedAt: nextMeta.updatedAt,
+  })
+}
+
+function applyEntryMutation(currentText, filename, { action = 'add', content = '', oldText = '' } = {}) {
+  const current = String(currentText ?? '').replace(/\r\n/g, '\n')
+  const act = String(action || 'add').trim().toLowerCase()
+  const cleanContent = String(content ?? '').trim()
+  const cleanOld = String(oldText ?? '').trim()
+
+  if (act === 'add') {
+    if (!cleanContent) {
+      throw new Error('Content is required when adding a memory entry.')
+    }
+    assertNoSecrets(cleanContent)
+    const entry = cleanContent.startsWith('- ') ? cleanContent : `- ${cleanContent}`
+    const existingLines = current.trim() ? current.trimEnd().split('\n') : []
+    if (existingLines.some((l) => l.trim() === entry.trim())) {
+      return current
+    }
+    return [...existingLines, entry].join('\n')
+  }
+
+  if (act === 'replace') {
+    if (!cleanOld || !cleanContent) {
+      throw new Error('Both oldText and content are required when replacing a memory entry.')
+    }
+    assertNoSecrets(cleanContent)
+    if (!current.includes(cleanOld)) {
+      throw new Error(`Could not find matching text in ${filename}: ${JSON.stringify(cleanOld.slice(0, 60))}`)
+    }
+    return current.replace(cleanOld, cleanContent)
+  }
+
+  if (act === 'remove') {
+    const matchTarget = cleanOld || cleanContent
+    if (!matchTarget) {
+      throw new Error('oldText or content is required when removing a memory entry.')
+    }
+    const lines = current.split('\n')
+    const filtered = lines.filter((line) => !line.includes(matchTarget))
+    if (filtered.length === lines.length) {
+      throw new Error(`Could not find matching entry in ${filename} to remove.`)
+    }
+    return filtered.join('\n').trim()
+  }
+
+  throw new Error(`Unsupported memory action: ${JSON.stringify(action)}. Use "add", "replace", or "remove".`)
+}
+
+export function mutateProjectEntry(memoryDir, cwdOrSlug, mutation = {}) {
+  const { filePath, meta } = ensureProjectMemory(memoryDir, cwdOrSlug)
+  const current = fs.readFileSync(filePath, 'utf8')
+  const next = applyEntryMutation(current, `PROJECT.md (${meta.name})`, mutation)
+  return writeProjectMemory(memoryDir, cwdOrSlug, next)
+}
+
+export function listProjects(memoryDir) {
+  const dir = ensureMemoryDir(memoryDir)
+  const projectsRoot = path.join(dir, 'projects')
+  if (!fs.existsSync(projectsRoot)) return []
+  const items = []
+  for (const entry of fs.readdirSync(projectsRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const projectDir = path.join(projectsRoot, entry.name)
+    const filePath = path.join(projectDir, 'PROJECT.md')
+    const metaPath = path.join(projectDir, 'meta.json')
+    let meta = { slug: entry.name, name: entry.name, cwd: '', updatedAt: '' }
+    if (fs.existsSync(metaPath)) {
+      try {
+        meta = { ...meta, ...JSON.parse(fs.readFileSync(metaPath, 'utf8')) }
+      } catch {
+        // ignore malformed meta
+      }
+    }
+    const content = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : ''
+    items.push({
+      slug: meta.slug || entry.name,
+      name: meta.name || entry.name,
+      cwd: meta.cwd || '',
+      updatedAt: meta.updatedAt || '',
+      chars: content.length,
+      limit: PROJECT_CHAR_LIMIT,
+      percent: Math.min(100, Math.round((content.length / PROJECT_CHAR_LIMIT) * 100)),
+    })
+  }
+  return items.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
 }
 
 export function readCuratedMemory(memoryDir) {
@@ -115,7 +350,7 @@ export function readCuratedMemory(memoryDir) {
 
 export function writeCuratedMemory(memoryDir, target, rawContent) {
   const dir = ensureCuratedFiles(memoryDir)
-  const info = fileInfoForTarget(dir, target)
+  const info = fileInfoForTarget(target)
   const content = String(rawContent ?? '').replace(/\r\n/g, '\n').trimEnd()
   const finalContent = content ? `${content}\n` : ''
   assertNoSecrets(finalContent)
@@ -131,77 +366,76 @@ export function writeCuratedMemory(memoryDir, target, rawContent) {
 
 export function mutateCuratedEntry(memoryDir, { target, action = 'add', content = '', oldText = '' } = {}) {
   const dir = ensureCuratedFiles(memoryDir)
-  const info = fileInfoForTarget(dir, target)
+  const info = fileInfoForTarget(target)
   const filePath = path.join(dir, info.filename)
-  const current = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n')
-  const act = String(action || 'add').trim().toLowerCase()
-  const cleanContent = String(content ?? '').trim()
-  const cleanOld = String(oldText ?? '').trim()
-
-  if (act === 'add') {
-    if (!cleanContent) {
-      throw new Error('Content is required when adding a memory entry.')
-    }
-    assertNoSecrets(cleanContent)
-    const entry = cleanContent.startsWith('- ') ? cleanContent : `- ${cleanContent}`
-    const existingLines = current.trim() ? current.trimEnd().split('\n') : []
-    if (existingLines.some((l) => l.trim() === entry.trim())) {
-      return formatBudgetInfo(info.target, current, info.limit)
-    }
-    const next = [...existingLines, entry].join('\n')
-    return writeCuratedMemory(dir, info.target, next)
-  }
-
-  if (act === 'replace') {
-    if (!cleanOld || !cleanContent) {
-      throw new Error('Both oldText and content are required when replacing a memory entry.')
-    }
-    assertNoSecrets(cleanContent)
-    if (!current.includes(cleanOld)) {
-      throw new Error(`Could not find matching text in ${info.filename}: ${JSON.stringify(cleanOld.slice(0, 60))}`)
-    }
-    const next = current.replace(cleanOld, cleanContent)
-    return writeCuratedMemory(dir, info.target, next)
-  }
-
-  if (act === 'remove') {
-    const matchTarget = cleanOld || cleanContent
-    if (!matchTarget) {
-      throw new Error('oldText or content is required when removing a memory entry.')
-    }
-    const lines = current.split('\n')
-    const filtered = lines.filter((line) => !line.includes(matchTarget))
-    if (filtered.length === lines.length) {
-      throw new Error(`Could not find matching entry in ${info.filename} to remove.`)
-    }
-    return writeCuratedMemory(dir, info.target, filtered.join('\n').trim())
-  }
-
-  throw new Error(`Unsupported memory action: ${JSON.stringify(action)}. Use "add", "replace", or "remove".`)
+  const current = fs.readFileSync(filePath, 'utf8')
+  const next = applyEntryMutation(current, info.filename, { action, content, oldText })
+  return writeCuratedMemory(dir, info.target, next)
 }
 
-export function buildMemoryPromptBlock(memoryDir) {
+export function shouldNudgeAutoMemory({
+  userTurnsSinceReview = 0,
+  wroteMemoryThisTurn = false,
+  lastUserText = '',
+  reviewEveryTurns = DEFAULT_SETTINGS.reviewEveryTurns,
+} = {}) {
+  if (wroteMemoryThisTurn) {
+    return { shouldNudge: false, reason: 'already-wrote' }
+  }
+  const text = String(lastUserText || '').trim()
+  if (text.length >= 16 && MEMORY_CUE_RE.test(text)) {
+    return { shouldNudge: true, reason: 'preference-or-decision' }
+  }
+  if (Number(userTurnsSinceReview) >= Number(reviewEveryTurns || DEFAULT_SETTINGS.reviewEveryTurns)) {
+    return { shouldNudge: true, reason: 'periodic-review' }
+  }
+  return { shouldNudge: false, reason: 'none' }
+}
+
+export function buildMemoryPromptBlock(memoryDir, { cwd = null, autoMemory = null } = {}) {
   const data = readCuratedMemory(memoryDir)
+  const settings = readMemorySettings(memoryDir)
+  const autoOn = typeof autoMemory === 'boolean' ? autoMemory : settings.autoMemory
+  const project = cwd ? readProjectMemory(memoryDir, cwd) : null
+
+  const parts = [
+    '## Persistent Memory (Global Basic + Active Project, Frozen Session Snapshot)',
+  ]
+
   const userText = data.user.content.trim()
   const memoryText = data.memory.content.trim()
-  if (!userText && !memoryText) {
-    return [
-      '## Persistent Memory (`memory_read`, `memory_write`, `memory_search`, `memory_sync_sessions`)',
-      `Hot memory is ready (USER.md 0/${USER_CHAR_LIMIT} chars, MEMORY.md 0/${MEMORY_CHAR_LIMIT} chars). Save lasting preferences with \`memory_write\` and recall past chats with \`memory_search\`.`,
-    ].join('\n')
-  }
-  const parts = [
-    '## Persistent Memory (`USER.md` + `MEMORY.md`, Frozen Session Snapshot)',
-  ]
+  const projectText = project ? project.content.trim() : ''
+
   if (userText) {
-    parts.push(`### USER.md (${data.user.chars}/${data.user.limit} chars)`)
+    parts.push(`### Global User Profile: USER.md (${data.user.chars}/${data.user.limit} chars)`)
     parts.push(userText)
   }
   if (memoryText) {
-    parts.push(`### MEMORY.md (${data.memory.chars}/${data.memory.limit} chars)`)
+    parts.push(`### Global Basic Memory: MEMORY.md (${data.memory.chars}/${data.memory.limit} chars)`)
     parts.push(memoryText)
   }
-  parts.push('Use `memory_search` to recall past chats and saved facts without bloating context. Use `memory_write` to save durable updates.')
+  if (project) {
+    parts.push(`### Project Memory: ${project.name} (${project.chars}/${project.limit} chars, scope \`${project.slug}\`)`)
+    if (projectText) {
+      parts.push(projectText)
+    } else {
+      parts.push('(No project-specific notes saved yet.)')
+    }
+  }
+
+  parts.push(
+    autoOn
+      ? [
+          '### Natural Memory Capture (Automatic)',
+          'Learn naturally during conversations without interrupting or asking permission for obvious durable details:',
+          '- Standing personal preferences, tone, or habits -> `memory_write(target: "user")`',
+          '- Global facts, tools, or rules useful across every project -> `memory_write(target: "memory")`',
+          `- Architecture, goals, decisions, or quirks specific to **${project ? project.name : 'the current workspace'}** -> \`memory_write(target: "project")\``,
+          '- Never save secrets, tokens, passwords, or one-off chatter. Condense with `replace` when near a cap.',
+        ].join('\n')
+      : 'Use `memory_search` to recall past chats and `memory_write` only when asked to save a note.',
+  )
+
   return parts.join('\n')
 }
 
@@ -563,10 +797,11 @@ export function sanitizeFtsQuery(rawQuery) {
   return tokens.map((t) => `"${t.replace(/"/g, '')}"`).join(' ')
 }
 
-export function searchMemory(memoryDir, { query, scope = 'all', limit = 10 } = {}) {
+export function searchMemory(memoryDir, { query, scope = 'all', limit = 10, projectSlug = null } = {}) {
   const ftsQuery = sanitizeFtsQuery(query)
   const safeLimit = Math.max(1, Math.min(50, Number(limit) || 10))
   const mode = String(scope || 'all').trim().toLowerCase()
+  const filterSlug = projectSlug ? sanitizeSlug(projectSlug) : null
   if (!ftsQuery) {
     return { query: String(query ?? ''), facts: [], sessions: [] }
   }
@@ -586,14 +821,16 @@ export function searchMemory(memoryDir, { query, scope = 'all', limit = 10 } = {
           LIMIT ?
         `)
         .all(ftsQuery, safeLimit)
-      facts = rows.map((r) => ({
-        id: r.id,
-        scope: r.scope,
-        key: r.fact_key,
-        value: r.value,
-        snippet: r.snippet || r.value,
-        updatedAt: r.updated_at,
-      }))
+      facts = rows
+        .filter((r) => !filterSlug || r.scope === `project:${filterSlug}` || r.scope === filterSlug)
+        .map((r) => ({
+          id: r.id,
+          scope: r.scope,
+          key: r.fact_key,
+          value: r.value,
+          snippet: r.snippet || r.value,
+          updatedAt: r.updated_at,
+        }))
     }
 
     if (mode === 'all' || mode === 'sessions') {
@@ -604,21 +841,26 @@ export function searchMemory(memoryDir, { query, scope = 'all', limit = 10 } = {
                  session_chunks_fts.title,
                  snippet(session_chunks_fts, 3, '', '', '...', 24) AS snippet,
                  s.preset_id,
+                 s.cwd,
                  s.created_at
           FROM session_chunks_fts
           LEFT JOIN indexed_sessions s ON s.session_id = session_chunks_fts.session_id
           WHERE session_chunks_fts MATCH ?
           LIMIT ?
         `)
-        .all(ftsQuery, safeLimit)
-      sessions = rows.map((r) => ({
-        sessionId: r.session_id,
-        role: r.role,
-        title: r.title || r.session_id,
-        presetId: r.preset_id || '',
-        snippet: r.snippet || '',
-        createdAt: r.created_at || '',
-      }))
+        .all(ftsQuery, filterSlug ? safeLimit * 3 : safeLimit)
+      sessions = rows
+        .filter((r) => !filterSlug || (r.cwd && projectInfoFromCwd(r.cwd).slug === filterSlug))
+        .slice(0, safeLimit)
+        .map((r) => ({
+          sessionId: r.session_id,
+          role: r.role,
+          title: r.title || r.session_id,
+          presetId: r.preset_id || '',
+          cwd: r.cwd || '',
+          snippet: r.snippet || '',
+          createdAt: r.created_at || '',
+        }))
     }
 
     return { query: String(query ?? ''), facts, sessions }
@@ -638,11 +880,18 @@ export function getMemoryStats(memoryDir) {
   })
 }
 
-export function getMemoryStatus(memoryDir) {
+export function getMemoryStatus(memoryDir, { cwd = null, projectSlug = null } = {}) {
   const curated = readCuratedMemory(memoryDir)
+  const settings = readMemorySettings(curated.memoryDir)
   const stats = getMemoryStats(curated.memoryDir)
+  const targetProject = projectSlug || cwd || process.cwd()
+  const activeProject = readProjectMemory(curated.memoryDir, targetProject)
+  const projects = listProjects(curated.memoryDir)
   return {
     ...curated,
+    settings,
+    activeProject,
+    projects,
     stats,
   }
 }

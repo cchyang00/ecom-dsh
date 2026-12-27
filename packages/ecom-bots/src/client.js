@@ -195,15 +195,89 @@ window.__ModuleLoader__.load({
 .eb-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  border-radius: var(--dsw-radius-xl, 16px);
+  gap: 12px;
+  padding: 0 0 18px;
+  overflow: hidden;
+  border-radius: 18px;
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
   background: var(--dsw-alias-bg-layer-1, #f8f9fa);
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 .eb-card:hover {
-  border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3));
+  border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.34));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.06);
+}
+.eb-card-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.12));
+}
+.eb-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 18px;
+  flex: 1;
+}
+.eb-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.eb-avatar-img {
+  display: block;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+}
+.eb-avatar-online {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #10b981;
+  border: 2px solid #ffffff;
+}
+.eb-avatar-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.eb-avatar-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  font-size: 10.5px;
+  font-weight: 550;
+  font-family: inherit;
+}
+.eb-avatar-opt:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
+}
+.eb-avatar-opt-active {
+  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
+  color: var(--dsw-alias-label-primary, #111827);
+  background: rgba(77, 107, 254, 0.08);
+}
+.eb-avatar-opt img {
+  width: 52px;
+  height: 52px;
+  border-radius: 11px;
+  object-fit: cover;
+  display: block;
 }
 .eb-card-head {
   display: flex;
@@ -311,7 +385,7 @@ window.__ModuleLoader__.load({
 .eb-kind-tool { color: var(--dsw-alias-brand-primary, #4d6bfe); }
 .eb-card-foot {
   margin-top: auto;
-  padding-top: 12px;
+  padding: 12px 18px 0;
   border-top: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
   display: flex;
   flex-wrap: wrap;
@@ -675,6 +749,42 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function BotAvatar({ bot, size, online }) {
+      const sz = size || 60
+      if (bot && bot.avatarDataUrl) {
+        return h(
+          'div',
+          { className: 'eb-avatar-wrap' },
+          h('img', {
+            src: bot.avatarDataUrl,
+            alt: bot.name || 'Bot avatar',
+            className: 'eb-avatar-img',
+            style: { width: sz, height: sz, borderRadius: Math.round(sz * 0.26) },
+          }),
+          online ? h('span', { className: 'eb-avatar-online' }) : null,
+        )
+      }
+      return h(
+        'div',
+        { className: 'eb-avatar-wrap' },
+        h(
+          'div',
+          {
+            className: 'eb-badge',
+            style: {
+              background: (bot && bot.accent) || 'var(--dsw-alias-brand-primary, #4d6bfe)',
+              width: sz,
+              height: sz,
+              fontSize: Math.round(sz * 0.34),
+              borderRadius: Math.round(sz * 0.26),
+            },
+          },
+          initialsOf(bot && bot.name),
+        ),
+        online ? h('span', { className: 'eb-avatar-online' }) : null,
+      )
+    }
+
     function InspectorModal({ bot, initialTab, onClose, onChat, onEdit, onValidate }) {
       const [tab, setTab] = React.useState(initialTab || 'overview')
       const [validating, setValidating] = React.useState(false)
@@ -723,20 +833,7 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { style: { display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 } },
-              h(
-                'div',
-                {
-                  className: 'eb-badge',
-                  style: {
-                    background: bot.accent || 'var(--dsw-alias-brand-primary, #4d6bfe)',
-                    width: 34,
-                    height: 34,
-                    fontSize: 13,
-                    borderRadius: 10,
-                  },
-                },
-                initialsOf(bot.name),
-              ),
+              h(BotAvatar, { bot, size: 46, online: true }),
               h(
                 'div',
                 { style: { minWidth: 0 } },
@@ -1029,13 +1126,17 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function BotFormModal({ mode, initialBot, availableSkills, availableWorkflows, onClose, onSave }) {
+    function BotFormModal({ mode, initialBot, availableSkills, availableWorkflows, presetAvatars, onClose, onSave }) {
       const isEdit = mode === 'edit' && Boolean(initialBot)
       const initPerms = (isEdit && initialBot.permissions) || {}
       const [name, setName] = React.useState(isEdit ? initialBot.name || '' : '')
       const [tagline, setTagline] = React.useState(isEdit ? initialBot.tagline || '' : '')
       const [description, setDescription] = React.useState(isEdit ? initialBot.description || '' : '')
       const [accent, setAccent] = React.useState((isEdit && initialBot.accent) || ACCENT_PRESETS[0])
+      const [avatarChoice, setAvatarChoice] = React.useState(
+        (isEdit && initialBot.avatar) || (presetAvatars && presetAvatars[0] ? presetAvatars[0].id : 'preset:builder'),
+      )
+      const [customAvatarDataUrl, setCustomAvatarDataUrl] = React.useState('')
       const [workflow, setWorkflow] = React.useState(isEdit ? initialBot.workflow || '' : '')
       const [selectedWorkflows, setSelectedWorkflows] = React.useState(
         isEdit && Array.isArray(initialBot.workflows) ? initialBot.workflows : [],
@@ -1084,6 +1185,8 @@ window.__ModuleLoader__.load({
             tagline: tagline.trim() || 'Specialist assistant bot',
             description: description.trim(),
             accent,
+            avatar: customAvatarDataUrl ? undefined : avatarChoice,
+            ...(customAvatarDataUrl ? { avatarDataUrl: customAvatarDataUrl } : {}),
             workflow: workflow.trim(),
             workflows: selectedWorkflows,
             communicationStyle: communicationStyle.trim(),
@@ -1137,6 +1240,66 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'eb-modal-body' },
             err ? h('div', { className: 'eb-error' }, err) : null,
+            presetAvatars && presetAvatars.length > 0
+              ? h(
+                  'div',
+                  { className: 'eb-field' },
+                  h('label', null, 'Bot Character Picture'),
+                  h(
+                    'div',
+                    { className: 'eb-avatar-grid' },
+                    presetAvatars.map((av) =>
+                      h(
+                        'button',
+                        {
+                          key: av.id,
+                          type: 'button',
+                          className:
+                            'eb-avatar-opt' +
+                            (!customAvatarDataUrl && avatarChoice === av.id ? ' eb-avatar-opt-active' : ''),
+                          onClick: () => {
+                            setCustomAvatarDataUrl('')
+                            setAvatarChoice(av.id)
+                          },
+                        },
+                        h('img', { src: av.dataUrl, alt: av.label }),
+                        h('span', null, av.label),
+                      ),
+                    ),
+                    h(
+                      'label',
+                      { className: 'eb-btn eb-btn-sm', style: { cursor: 'pointer', marginLeft: 4 } },
+                      customAvatarDataUrl ? 'Uploaded' : 'Upload Custom',
+                      h('input', {
+                        type: 'file',
+                        accept: 'image/png,image/jpeg,image/webp',
+                        style: { display: 'none' },
+                        onChange: (e) => {
+                          const file = e.target.files && e.target.files[0]
+                          if (!file) return
+                          const reader = new FileReader()
+                          reader.onload = () => {
+                            const img = new Image()
+                            img.onload = () => {
+                              const canvas = document.createElement('canvas')
+                              canvas.width = 256
+                              canvas.height = 256
+                              const ctx2d = canvas.getContext('2d')
+                              const scale = Math.max(256 / img.width, 256 / img.height)
+                              const w = img.width * scale
+                              const hgt = img.height * scale
+                              ctx2d.drawImage(img, (256 - w) / 2, (256 - hgt) / 2, w, hgt)
+                              setCustomAvatarDataUrl(canvas.toDataURL('image/png'))
+                            }
+                            img.src = String(reader.result || '')
+                          }
+                          reader.readAsDataURL(file)
+                        },
+                      }),
+                    ),
+                  ),
+                )
+              : null,
             h(
               'div',
               { className: 'eb-row-2' },
@@ -1405,6 +1568,7 @@ window.__ModuleLoader__.load({
       return function BotsPage() {
         const [bots, setBots] = React.useState([])
         const [availableSkills, setAvailableSkills] = React.useState([])
+        const [presetAvatars, setPresetAvatars] = React.useState([])
         const [availableWorkflows, setAvailableWorkflows] = React.useState([])
         const [readiness, setReadiness] = React.useState(null)
         const [hideReadiness, setHideReadiness] = React.useState(() => {
@@ -1435,6 +1599,7 @@ window.__ModuleLoader__.load({
             }
             setBots(Array.isArray(res.value.bots) ? res.value.bots : [])
             setAvailableSkills(Array.isArray(res.value.availableSkills) ? res.value.availableSkills : [])
+            setPresetAvatars(Array.isArray(res.value.presetAvatars) ? res.value.presetAvatars : [])
             if (readyRes && readyRes.ok) setReadiness(readyRes.value)
             if (wfRes && wfRes.ok && Array.isArray(wfRes.value.workflows)) {
               setAvailableWorkflows(wfRes.value.workflows)
@@ -1661,15 +1826,16 @@ window.__ModuleLoader__.load({
                         { key: bot.id, className: 'eb-card' },
                         h(
                           'div',
-                          { className: 'eb-card-head' },
-                          h(
-                            'div',
-                            {
-                              className: 'eb-badge',
-                              style: { background: bot.accent || 'var(--dsw-alias-brand-primary, #4d6bfe)' },
+                          {
+                            className: 'eb-card-hero',
+                            style: {
+                              background:
+                                'linear-gradient(135deg, ' +
+                                (bot.accent || '#6366f1') +
+                                '1F 0%, transparent 72%)',
                             },
-                            initialsOf(bot.name),
-                          ),
+                          },
+                          h(BotAvatar, { bot, size: 62, online: true }),
                           h(
                             'div',
                             { className: 'eb-card-meta' },
@@ -1677,7 +1843,7 @@ window.__ModuleLoader__.load({
                             bot.tagline ? h('p', { className: 'eb-card-tagline' }, bot.tagline) : null,
                             h(
                               'div',
-                              { className: 'eb-sub-meta', style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+                              { className: 'eb-sub-meta', style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 5 } },
                               h('span', { className: 'eb-dot', style: { background: permissionColor(perms.mode) } }),
                               h('span', null, permissionLabel(perms.mode)),
                               h('span', null, '· 350k'),
@@ -1686,8 +1852,11 @@ window.__ModuleLoader__.load({
                         ),
                         h(
                           'div',
-                          null,
-                          h('div', { className: 'eb-section-label' }, 'Baked-In Skills'),
+                          { className: 'eb-card-body' },
+                          h(
+                            'div',
+                            null,
+                            h('div', { className: 'eb-section-label' }, 'Baked-In Skills'),
                           skills.length === 0
                             ? h('span', { className: 'eb-tk-tools' }, 'None attached')
                             : h(
@@ -1764,6 +1933,7 @@ window.__ModuleLoader__.load({
                                 ),
                               ),
                         ),
+                        ),
                         h(
                           'div',
                           { className: 'eb-card-foot' },
@@ -1808,6 +1978,7 @@ window.__ModuleLoader__.load({
                 initialBot: formModal.bot,
                 availableSkills,
                 availableWorkflows,
+                presetAvatars,
                 onClose: () => setFormModal(null),
                 onSave: handleSaveBot,
               })

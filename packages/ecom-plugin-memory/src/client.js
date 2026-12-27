@@ -26,11 +26,6 @@ window.__ModuleLoader__.load({
         justify-content: space-between;
         gap: 12px;
       }
-      .em-title-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
       .em-title {
         font-size: 18px;
         font-weight: 650;
@@ -58,6 +53,47 @@ window.__ModuleLoader__.load({
         border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
         background: var(--dsw-alias-bg-layer-2, #f3f4f6);
       }
+      .em-pill-toggle {
+        cursor: pointer;
+        background: var(--dsw-alias-bg-base, #ffffff);
+      }
+      .em-pill-on {
+        color: var(--dsw-alias-state-success-primary, #059669);
+        border-color: rgba(16,185,129,0.35);
+        background: rgba(16,185,129,0.08);
+      }
+      .em-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        display: inline-block;
+      }
+      .em-seg {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 12px;
+        background: var(--dsw-alias-bg-layer-2, #f3f4f6);
+        border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08));
+        align-self: flex-start;
+      }
+      .em-seg-btn {
+        border: none;
+        background: transparent;
+        color: var(--dsw-alias-label-secondary, #6b7280);
+        padding: 6px 14px;
+        border-radius: 9px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .em-seg-active {
+        background: var(--dsw-alias-bg-base, #ffffff);
+        color: var(--dsw-alias-label-primary, #111827);
+        box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      }
       .em-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -74,6 +110,7 @@ window.__ModuleLoader__.load({
       }
       .em-card-head {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
@@ -294,8 +331,11 @@ window.__ModuleLoader__.load({
     function createMemorySection(ctx) {
       return function MemorySection() {
         const [data, setData] = React.useState(null)
+        const [tab, setTab] = React.useState('global')
+        const [selectedProject, setSelectedProject] = React.useState('')
         const [userText, setUserText] = React.useState('')
         const [memoryText, setMemoryText] = React.useState('')
+        const [projectText, setProjectText] = React.useState('')
         const [loading, setLoading] = React.useState(true)
         const [busy, setBusy] = React.useState('')
         const [error, setError] = React.useState('')
@@ -308,16 +348,22 @@ window.__ModuleLoader__.load({
         const [factValue, setFactValue] = React.useState('')
         const [skillModal, setSkillModal] = React.useState(null)
 
-        const loadStatus = React.useCallback(async () => {
+        const loadStatus = React.useCallback(async (projectSlug = null) => {
           setLoading(true)
           try {
-            const res = await ctx.connection.rpc.call('/ecom-memory', 'status', {})
+            const res = await ctx.connection.rpc.call('/ecom-memory', 'status', {
+              ...(projectSlug ? { projectSlug } : {}),
+            })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to load memory status')
             }
             setData(res.value)
             setUserText((res.value.user && res.value.user.content) || '')
             setMemoryText((res.value.memory && res.value.memory.content) || '')
+            if (res.value.activeProject) {
+              setSelectedProject(res.value.activeProject.slug || '')
+              setProjectText(res.value.activeProject.content || '')
+            }
             setError('')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
@@ -330,17 +376,46 @@ window.__ModuleLoader__.load({
           loadStatus()
         }, [loadStatus])
 
+        const handleToggleAutoMemory = async () => {
+          const current = Boolean(data && data.settings && data.settings.autoMemory)
+          setBusy('toggle')
+          setError('')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-memory', 'setSettings', {
+              autoMemory: !current,
+              projectSlug: selectedProject || null,
+            })
+            if (!res || !res.ok) {
+              throw new Error((res && res.error && res.error.message) || 'Failed to update setting')
+            }
+            setData((prev) => ({ ...(prev || {}), ...res.value.status }))
+            setNotice(!current ? 'Auto-memory enabled. Bots learn naturally during chats.' : 'Auto-memory paused.')
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err))
+          } finally {
+            setBusy('')
+          }
+        }
+
         const saveFile = async (target, content) => {
           setBusy('save-' + target)
           setError('')
           setNotice('')
           try {
-            const res = await ctx.connection.rpc.call('/ecom-memory', 'saveFile', { target, content })
+            const res = await ctx.connection.rpc.call('/ecom-memory', 'saveFile', {
+              target,
+              content,
+              ...(target === 'project' && selectedProject ? { projectSlug: selectedProject } : {}),
+            })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to save memory file')
             }
             setData((prev) => ({ ...(prev || {}), ...res.value.status }))
-            setNotice(target.toUpperCase() + '.md saved. New chats and post-compaction turns will load it.')
+            setNotice(
+              target === 'project'
+                ? 'Project memory saved for ' + (res.value.updated.name || selectedProject) + '.'
+                : target.toUpperCase() + '.md saved.',
+            )
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -353,7 +428,9 @@ window.__ModuleLoader__.load({
           setError('')
           setNotice('')
           try {
-            const res = await ctx.connection.rpc.call('/ecom-memory', 'syncSessions', {})
+            const res = await ctx.connection.rpc.call('/ecom-memory', 'syncSessions', {
+              projectSlug: selectedProject || null,
+            })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to sync past chats')
             }
@@ -377,6 +454,7 @@ window.__ModuleLoader__.load({
               query: searchQuery.trim(),
               scope: searchScope,
               limit: 12,
+              ...(tab === 'project' && selectedProject ? { projectSlug: selectedProject } : {}),
             })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Search failed')
@@ -400,6 +478,7 @@ window.__ModuleLoader__.load({
               scope: factScope.trim() || 'global',
               key: factKey.trim(),
               value: factValue.trim(),
+              projectSlug: selectedProject || null,
             })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to save fact')
@@ -419,7 +498,10 @@ window.__ModuleLoader__.load({
           setBusy('arch-' + id)
           setError('')
           try {
-            const res = await ctx.connection.rpc.call('/ecom-memory', 'archiveFact', { id })
+            const res = await ctx.connection.rpc.call('/ecom-memory', 'archiveFact', {
+              id,
+              projectSlug: selectedProject || null,
+            })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to archive fact')
             }
@@ -436,12 +518,17 @@ window.__ModuleLoader__.load({
           if (res && res.ok) setSkillModal(res.value)
         }
 
+        const autoOn = data && data.settings ? Boolean(data.settings.autoMemory) : true
         const userLimit = (data && data.user && data.user.limit) || 1500
         const memLimit = (data && data.memory && data.memory.limit) || 2600
+        const projLimit = (data && data.activeProject && data.activeProject.limit) || 2600
         const userPct = Math.min(100, Math.round((userText.length / userLimit) * 100))
         const memPct = Math.min(100, Math.round((memoryText.length / memLimit) * 100))
+        const projPct = Math.min(100, Math.round((projectText.length / projLimit) * 100))
         const stats = (data && data.stats) || { activeFacts: 0, indexedSessions: 0, indexedChunks: 0 }
         const facts = (data && Array.isArray(data.facts) ? data.facts : []) || []
+        const projects = (data && Array.isArray(data.projects) ? data.projects : []) || []
+        const activeProj = (data && data.activeProject) || { name: 'workspace', cwd: '' }
 
         return h(
           'div',
@@ -453,11 +540,23 @@ window.__ModuleLoader__.load({
               'div',
               null,
               h('h2', { className: 'em-title' }, 'Memory'),
-              h('p', { className: 'em-sub' }, 'Hermes-style bounded hot memory + local SQLite FTS5 search. Stored outside git.'),
+              h('p', { className: 'em-sub' }, 'Learns naturally during chats. Split into Global Basic and Project-Specific memory.'),
             ),
             h(
               'div',
               { className: 'em-row' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'em-pill em-pill-toggle' + (autoOn ? ' em-pill-on' : ''),
+                  disabled: busy === 'toggle',
+                  onClick: handleToggleAutoMemory,
+                  title: 'Toggle automatic memory learning during conversations',
+                },
+                h('span', { className: 'em-dot', style: { background: autoOn ? '#059669' : '#9ca3af' } }),
+                'Auto-Memory: ' + (autoOn ? 'ON' : 'OFF'),
+              ),
               h('button', { type: 'button', className: 'em-btn', onClick: openSkill }, 'Playbook'),
               h(
                 'button',
@@ -467,110 +566,197 @@ window.__ModuleLoader__.load({
                   disabled: busy === 'sync',
                   onClick: handleSync,
                 },
-                busy === 'sync' ? 'Syncing...' : 'Sync Past Chats',
+                busy === 'sync' ? 'Syncing...' : 'Sync Chats',
               ),
             ),
           ),
           h(
             'div',
             { className: 'em-stats' },
-            h('span', { className: 'em-pill' }, 'USER.md ' + userText.length + ' / ' + userLimit),
-            h('span', { className: 'em-pill' }, 'MEMORY.md ' + memoryText.length + ' / ' + memLimit),
+            h('span', { className: 'em-pill' }, 'Global ' + (userText.length + memoryText.length) + ' / ' + (userLimit + memLimit)),
+            h('span', { className: 'em-pill' }, projects.length + ' Project' + (projects.length === 1 ? '' : 's')),
             h('span', { className: 'em-pill' }, stats.indexedSessions + ' Indexed Chats'),
-            h('span', { className: 'em-pill' }, stats.activeFacts + ' Active Facts'),
+            h('span', { className: 'em-pill' }, stats.activeFacts + ' Facts'),
+          ),
+          h(
+            'div',
+            { className: 'em-seg' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'em-seg-btn' + (tab === 'global' ? ' em-seg-active' : ''),
+                onClick: () => setTab('global'),
+              },
+              'Global Basic',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'em-seg-btn' + (tab === 'project' ? ' em-seg-active' : ''),
+                onClick: () => setTab('project'),
+              },
+              'Project Memory (' + activeProj.name + ')',
+            ),
           ),
           error ? h('div', { className: 'em-banner em-banner-error' }, error) : null,
           notice ? h('div', { className: 'em-banner em-banner-ok' }, notice) : null,
           loading
             ? h('div', { className: 'em-card' }, h('p', { className: 'em-meta' }, 'Loading memory...'))
-            : h(
-                'div',
-                { className: 'em-grid' },
-                h(
+            : tab === 'global'
+              ? h(
+                  'div',
+                  { className: 'em-grid' },
+                  h(
+                    'div',
+                    { className: 'em-card' },
+                    h(
+                      'div',
+                      { className: 'em-card-head' },
+                      h('h3', { className: 'em-card-title' }, 'User Profile (USER.md)'),
+                      h('span', { className: 'em-meta' }, userText.length + ' / ' + userLimit + ' chars'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'em-meter-track' },
+                      h('div', {
+                        className: 'em-meter-fill',
+                        style: { width: userPct + '%', background: meterColor(userPct) },
+                      }),
+                    ),
+                    h('textarea', {
+                      className: 'em-textarea',
+                      rows: 6,
+                      placeholder: '- Keep replies short and direct.\n- No em dashes.',
+                      value: userText,
+                      onChange: (e) => setUserText(e.target.value),
+                    }),
+                    h(
+                      'div',
+                      { className: 'em-row', style: { justifyContent: 'space-between' } },
+                      h('span', { className: 'em-meta' }, 'Applies across all projects.'),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'em-btn em-btn-primary',
+                          disabled: busy === 'save-user' || userText.length > userLimit,
+                          onClick: () => saveFile('user', userText),
+                        },
+                        busy === 'save-user' ? 'Saving...' : 'Save USER.md',
+                      ),
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'em-card' },
+                    h(
+                      'div',
+                      { className: 'em-card-head' },
+                      h('h3', { className: 'em-card-title' }, 'Global Facts (MEMORY.md)'),
+                      h('span', { className: 'em-meta' }, memoryText.length + ' / ' + memLimit + ' chars'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'em-meter-track' },
+                      h('div', {
+                        className: 'em-meter-fill',
+                        style: { width: memPct + '%', background: meterColor(memPct) },
+                      }),
+                    ),
+                    h('textarea', {
+                      className: 'em-textarea',
+                      rows: 6,
+                      placeholder: '- Composio uses 1-click OAuth.\n- Verify changes with pnpm run verify.',
+                      value: memoryText,
+                      onChange: (e) => setMemoryText(e.target.value),
+                    }),
+                    h(
+                      'div',
+                      { className: 'em-row', style: { justifyContent: 'space-between' } },
+                      h('span', { className: 'em-meta' }, 'Blocks secrets automatically.'),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'em-btn em-btn-primary',
+                          disabled: busy === 'save-memory' || memoryText.length > memLimit,
+                          onClick: () => saveFile('memory', memoryText),
+                        },
+                        busy === 'save-memory' ? 'Saving...' : 'Save MEMORY.md',
+                      ),
+                    ),
+                  ),
+                )
+              : h(
                   'div',
                   { className: 'em-card' },
                   h(
                     'div',
                     { className: 'em-card-head' },
-                    h('h3', { className: 'em-card-title' }, 'User Profile (USER.md)'),
-                    h('span', { className: 'em-meta' }, userText.length + ' / ' + userLimit + ' chars'),
+                    h(
+                      'div',
+                      null,
+                      h('h3', { className: 'em-card-title' }, 'Project Memory: ' + activeProj.name),
+                      activeProj.cwd ? h('p', { className: 'em-meta' }, activeProj.cwd) : null,
+                    ),
+                    projects.length > 0
+                      ? h(
+                          'select',
+                          {
+                            className: 'em-select',
+                            style: { width: 220 },
+                            value: selectedProject,
+                            onChange: (e) => loadStatus(e.target.value),
+                          },
+                          projects.map((p) =>
+                            h('option', { key: p.slug, value: p.slug }, p.name + ' (' + p.chars + ' chars)'),
+                          ),
+                        )
+                      : null,
+                  ),
+                  h(
+                    'div',
+                    { className: 'em-card-head' },
+                    h('span', { className: 'em-meta' }, 'Only loaded when chatting inside this project folder.'),
+                    h('span', { className: 'em-meta' }, projectText.length + ' / ' + projLimit + ' chars'),
                   ),
                   h(
                     'div',
                     { className: 'em-meter-track' },
                     h('div', {
                       className: 'em-meter-fill',
-                      style: { width: userPct + '%', background: meterColor(userPct) },
+                      style: { width: projPct + '%', background: meterColor(projPct) },
                     }),
                   ),
                   h('textarea', {
                     className: 'em-textarea',
-                    rows: 6,
-                    placeholder: '- Keep replies short and direct.\n- No em dashes.',
-                    value: userText,
-                    onChange: (e) => setUserText(e.target.value),
+                    rows: 7,
+                    placeholder: '- Architecture decisions for this repo\n- Naming rules and project goals',
+                    value: projectText,
+                    onChange: (e) => setProjectText(e.target.value),
                   }),
                   h(
                     'div',
                     { className: 'em-row', style: { justifyContent: 'space-between' } },
-                    h('span', { className: 'em-meta' }, 'Frozen snapshot per chat for fast KV cache.'),
+                    h('span', { className: 'em-meta' }, 'Updated automatically as you work in this folder.'),
                     h(
                       'button',
                       {
                         type: 'button',
                         className: 'em-btn em-btn-primary',
-                        disabled: busy === 'save-user' || userText.length > userLimit,
-                        onClick: () => saveFile('user', userText),
+                        disabled: busy === 'save-project' || projectText.length > projLimit,
+                        onClick: () => saveFile('project', projectText),
                       },
-                      busy === 'save-user' ? 'Saving...' : 'Save USER.md',
+                      busy === 'save-project' ? 'Saving...' : 'Save PROJECT.md',
                     ),
                   ),
                 ),
-                h(
-                  'div',
-                  { className: 'em-card' },
-                  h(
-                    'div',
-                    { className: 'em-card-head' },
-                    h('h3', { className: 'em-card-title' }, 'Harness Memory (MEMORY.md)'),
-                    h('span', { className: 'em-meta' }, memoryText.length + ' / ' + memLimit + ' chars'),
-                  ),
-                  h(
-                    'div',
-                    { className: 'em-meter-track' },
-                    h('div', {
-                      className: 'em-meter-fill',
-                      style: { width: memPct + '%', background: meterColor(memPct) },
-                    }),
-                  ),
-                  h('textarea', {
-                    className: 'em-textarea',
-                    rows: 6,
-                    placeholder: '- Composio uses 1-click OAuth.\n- Verify changes with pnpm run verify.',
-                    value: memoryText,
-                    onChange: (e) => setMemoryText(e.target.value),
-                  }),
-                  h(
-                    'div',
-                    { className: 'em-row', style: { justifyContent: 'space-between' } },
-                    h('span', { className: 'em-meta' }, 'Auto-blocks secrets and over-limit writes.'),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'em-btn em-btn-primary',
-                        disabled: busy === 'save-memory' || memoryText.length > memLimit,
-                        onClick: () => saveFile('memory', memoryText),
-                      },
-                      busy === 'save-memory' ? 'Saving...' : 'Save MEMORY.md',
-                    ),
-                  ),
-                ),
-              ),
           h(
             'div',
             { className: 'em-card' },
-            h('h3', { className: 'em-card-title' }, 'Search Past Chats & Facts (FTS5)'),
+            h('h3', { className: 'em-card-title' }, tab === 'project' ? 'Search This Project & Facts (FTS5)' : 'Search Past Chats & Facts (FTS5)'),
             h(
               'form',
               { className: 'em-row', onSubmit: handleSearch, style: { flexWrap: 'nowrap' } },
@@ -649,7 +835,7 @@ window.__ModuleLoader__.load({
               { className: 'em-row', onSubmit: handleAddFact, style: { flexWrap: 'nowrap' } },
               h('input', {
                 className: 'em-input',
-                style: { width: 110, flexShrink: 0 },
+                style: { width: 120, flexShrink: 0 },
                 placeholder: 'scope',
                 value: factScope,
                 onChange: (e) => setFactScope(e.target.value),

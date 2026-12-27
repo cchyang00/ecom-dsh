@@ -20,6 +20,7 @@ import {
   getBot,
   listAvailableSkills,
   listBots,
+  listPresetAvatars,
   readBotSkill,
   updateBot,
 } from './store.js'
@@ -209,6 +210,7 @@ export async function handleBotsRpc(endpoint, payload, rootOverride, { ctx = nul
         value: {
           bots: listBots(root),
           availableSkills: listAvailableSkills(root),
+          presetAvatars: listPresetAvatars(),
         },
       }
     }
@@ -587,6 +589,7 @@ function registerBotTools(tCtx, rootCtx) {
         tagline: { type: 'string', required: true, description: 'Short 1-line role summary.' },
         description: { type: 'string', description: 'Longer description of what this bot owns.' },
         accent: { type: 'string', description: 'Optional hex accent color (e.g. #6366f1).' },
+        avatar: { type: 'string', description: 'Preset avatar id (preset:builder|researcher|strategist|writer|operator|assistant) or relative avatar filename.' },
         workflow: { type: 'string', description: 'Step-by-step description of how this bot works.' },
         workflows: { type: 'array', items: { type: 'string' }, description: 'Attached mind-map workflow slug ids.' },
         communicationStyle: {
@@ -636,6 +639,7 @@ function registerBotTools(tCtx, rootCtx) {
           tagline: args.tagline,
           description: args.description,
           accent: args.accent,
+          avatar: args.avatar,
           workflow: args.workflow,
           workflows: args.workflows,
           communicationStyle: args.communicationStyle,
@@ -666,6 +670,7 @@ function registerBotTools(tCtx, rootCtx) {
         tagline: { type: 'string' },
         description: { type: 'string' },
         accent: { type: 'string' },
+        avatar: { type: 'string', description: 'Preset avatar id (preset:builder|researcher|strategist|writer|operator|assistant) or relative filename.' },
         workflow: { type: 'string' },
         workflows: { type: 'array', items: { type: 'string' } },
         communicationStyle: { type: 'string' },
