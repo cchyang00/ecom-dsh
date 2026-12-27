@@ -22,7 +22,9 @@
   "composioSources": [],
   "agentPreset": "standard",
   "defaultModel": null,
-  "skills": [],
+  "skills": [
+    "bot-self-improve"
+  ],
   "toolkits": [
     {
       "id": "composio",

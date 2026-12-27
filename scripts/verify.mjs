@@ -46,6 +46,8 @@ const needles = [
   'credentialKey: mcp-client/composio',
   'ecom-browser',
   'ecom-browser-skills',
+  'ecom-creative',
+  'ecom-creative-skills',
   'ecom-computer-use',
   'ecom-computer-use-skills',
   'ecom-memory',
@@ -90,7 +92,7 @@ const bundleEntry = path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'src'
 const mod = await import(pathToFileURL(bundleEntry).href)
 assert.equal(mod.name, 'ecom-core')
 
-let registeredCmd = null
+const registeredCmds = new Map()
 let corePrompt = null
 mod.apply({
   inject(deps, fn) {
@@ -98,7 +100,7 @@ mod.apply({
       fn({
         commands: {
           register(cmd) {
-            registeredCmd = cmd
+            registeredCmds.set(cmd.name, cmd)
           },
         },
       })
@@ -117,11 +119,14 @@ mod.apply({
   },
 })
 
-assert.ok(registeredCmd && registeredCmd.name === 'learn', 'expected /learn command to register')
+const learnCmd = registeredCmds.get('learn')
+const teamworkCmd = registeredCmds.get('teamwork')
+assert.ok(learnCmd && learnCmd.name === 'learn', 'expected /learn command to register')
+assert.ok(teamworkCmd && teamworkCmd.name === 'teamwork', 'expected /teamwork command to register')
 assert.ok(corePrompt && corePrompt.name === 'ecom-core', 'expected ecom-core systemPrompt section')
 
 const followups = []
-const cmdRes = registeredCmd.handler({
+const cmdRes = learnCmd.handler({
   rawInput: 'save our OAuth convention',
   attachments: [],
   agent: {
@@ -135,28 +140,52 @@ assert.equal(followups.length, 1)
 assert.equal(followups[0].role, 'user')
 assert.ok(followups[0].content[0].text.includes('save our OAuth convention'))
 
-for (const coreSkill of ['bot-skill-creator', 'workflow-creator', 'learn', 'dsh-plugin-author']) {
+const twFollowups = []
+const twRes = teamworkCmd.handler({
+  rawInput: 'audit 3 competitors in parallel',
+  attachments: [],
+  agent: {
+    followup(msg) {
+      twFollowups.push(msg)
+    },
+  },
+})
+assert.equal(twRes.kind, 'success')
+assert.equal(twFollowups.length, 1)
+assert.ok(twFollowups[0].content[0].text.includes('subagent-teamwork'))
+
+for (const coreSkill of ['bot-skill-creator', 'workflow-creator', 'subagent-teamwork', 'bot-self-improve', 'learn', 'dsh-plugin-author']) {
   const skPath = path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', coreSkill, 'SKILL.md')
   assert.ok(fs.existsSync(skPath), `expected core skill ${coreSkill}`)
 }
 assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'workflow-creator', 'rules.json')))
 assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'workflow-creator', 'references', 'workflow-blueprint.md')))
-console.log('  OK: /learn slash command + bot-skill-creator, workflow-creator, learn, and dsh-plugin-author skills passed')
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'subagent-teamwork', 'rules.json')))
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'subagent-teamwork', 'references', 'teamwork-playbook.md')))
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'bot-self-improve', 'rules.json')))
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'bot-self-improve', 'references', 'recursive-loop.md')))
+assert.ok(mod.buildTeamworkPrompt('audit competitors').includes('subagent-teamwork'))
+console.log('  OK: /learn + /teamwork commands + core skills (incl. subagent-teamwork & bot-self-improve) passed')
 
 console.log('\n=== 6. Bot Hub & RPC smoke test ===')
 const botsStore = await import(pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-bots', 'src', 'store.js')).href)
 const starterBots = botsStore.listBots(ROOT_DIR)
 const builder = starterBots.find((b) => b.id === 'harness-builder')
+const scout = starterBots.find((b) => b.id === 'research-scout')
 assert.ok(builder, 'expected harness-builder starter bot under bots/')
+assert.ok(scout, 'expected research-scout starter bot under bots/')
 assert.ok(builder.skills.some((s) => s.name === 'bot-skill-creator' && s.found), 'expected bot-skill-creator skill resolved')
 assert.ok(builder.skills.some((s) => s.name === 'workflow-creator' && s.found && s.hardEnforced), 'expected workflow-creator skill resolved and hard-enforced')
+assert.ok(builder.skills.some((s) => s.name === 'subagent-teamwork' && s.found && s.hardEnforced), 'expected subagent-teamwork skill resolved and hard-enforced')
+assert.ok(builder.skills.some((s) => s.name === 'bot-self-improve' && s.found), 'expected bot-self-improve on harness-builder')
+assert.ok(scout.skills.some((s) => s.name === 'bot-self-improve' && s.found), 'expected bot-self-improve on research-scout')
 assert.ok(builder.skills.some((s) => s.name === 'learn' && s.found), 'expected learn skill resolved')
 assert.ok(builder.skills.some((s) => s.name === 'dsh-plugin-author' && s.found), 'expected dsh-plugin-author skill resolved')
 assert.ok(builder.toolkits.length >= 2, 'expected harness-builder toolkits')
 assert.ok(builder.avatarDataUrl && builder.avatarDataUrl.startsWith('data:image/png;base64,'), 'expected harness-builder avatarDataUrl')
 const presetAvatars = botsStore.listPresetAvatars({ refresh: true })
-assert.ok(presetAvatars.length === 6, `expected 6 preset avatars, got ${presetAvatars.length}`)
-for (const slug of ['builder', 'researcher', 'strategist', 'writer', 'operator', 'assistant']) {
+assert.ok(presetAvatars.length === 12, `expected 12 preset avatars, got ${presetAvatars.length}`)
+for (const slug of ['builder', 'researcher', 'strategist', 'writer', 'operator', 'assistant', 'cocoa', 'astro', 'pixel', 'pebble', 'clover', 'cloud']) {
   assert.ok(presetAvatars.some((a) => a.slug === slug && a.dataUrl.startsWith('data:image/png;base64,')), `expected preset avatar ${slug}`)
 }
 
@@ -368,8 +397,16 @@ try {
   assert.equal(rpcDel.ok, true)
   assert.equal(rpcDel.value.deleted, true)
 
-  // Simple preset portrait auto-picking & switching checks
+  // Simple preset portrait auto-picking, uniqueness & switching checks
   assert.equal(created.avatar, 'preset:writer', 'expected Test Copy Bot to auto-pick preset:writer')
+  assert.ok(created.skills.some((s) => s.name === 'bot-self-improve'), 'expected new bots to auto-attach bot-self-improve')
+  const secondWriterAvatar = botsStore.pickPresetAvatar({
+    name: 'Ad Copy Bot Two',
+    tagline: 'Writes scripts',
+    existingAvatars: ['preset:writer'],
+  })
+  assert.notEqual(secondWriterAvatar, 'preset:writer', 'must assign a unique unused avatar when role default is already taken')
+  assert.ok(secondWriterAvatar.startsWith('preset:'), 'expected valid preset avatar slug')
   assert.equal(botsStore.pickPresetAvatar({ name: 'Competitor Scout', tagline: 'Finds trends' }), 'preset:researcher')
   assert.equal(botsStore.pickPresetAvatar({ name: 'Media Buyer', tagline: 'Scales ads' }), 'preset:strategist')
   assert.equal(botsStore.pickPresetAvatar({ name: 'Support Agent', tagline: 'Handles tickets' }), 'preset:operator')
@@ -422,6 +459,7 @@ for (const expectedBundle of [
   './packages/ecom-bots',
   './packages/ecom-plugin-composio',
   './packages/ecom-plugin-browser',
+  './packages/ecom-plugin-creative',
   './packages/ecom-plugin-computer-use',
   './packages/ecom-plugin-memory',
   './packages/ecom-workflows',
@@ -846,6 +884,14 @@ guardMod.observeToolResult({
   result: { ok: true },
   state: gState,
 })
+const stw = builderFull.skills.find((s) => s.name === 'subagent-teamwork')
+assert.ok(stw && stw.hardEnforced && stw.hasRules, 'expected subagent-teamwork to be hard-enforced')
+guardMod.observeToolResult({
+  toolName: 'read_file',
+  args: { Path: stw.skillDir + '/references/teamwork-playbook.md' },
+  result: { ok: true },
+  state: gState,
+})
 
 // Must DENY banned placeholder and em dash patterns
 const denyTodo = guardMod.evaluatePreToolGuard({
@@ -909,5 +955,131 @@ const realVal = guardMod.runBotValidation(ROOT_DIR, { botId: 'harness-builder' }
 assert.equal(realVal.ok, true, `expected harness-builder validation pass, got: ${JSON.stringify(realVal.checks.filter((c) => !c.ok))}`)
 assert.ok(realVal.ranScripts.length >= 1, 'expected validate-bot.mjs to execute')
 console.log(`  OK: Hard skill guard, turn-stopping revalidation, and real validate-bot.mjs passed (${realVal.passed}/${realVal.total} checks)`)
+
+console.log('\n=== 14. Google Flow Creative Engine plugin tests ===')
+const creativeStore = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-creative', 'src', 'store.js')).href
+)
+const creativeMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-creative', 'src', 'index.js')).href
+)
+assert.equal(creativeMod.name, 'ecom-creative')
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-plugin-creative', 'skills', 'google-flow-creative', 'SKILL.md')))
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-plugin-creative', 'skills', 'google-flow-creative', 'references', 'flow-browser-playbook.md')))
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-plugin-creative', 'skills', 'google-flow-creative', 'rules.json')))
+
+const crTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-creative-test-'))
+const crWs = path.join(crTmp, 'ws')
+const crDl = path.join(crTmp, 'downloads')
+const crTemp = path.join(crTmp, 'temp-upload')
+const crState = path.join(crTmp, 'state.json')
+fs.mkdirSync(crWs, { recursive: true })
+fs.mkdirSync(crDl, { recursive: true })
+fs.mkdirSync(crTemp, { recursive: true })
+
+try {
+  // Real PNG header + minimal bytes (magic-byte sniff passes) and fake text file (rejected)
+  const validPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52])
+  const validMp4 = Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0x00, 0x00, 0x02, 0x00])
+  const srcImg = path.join(crWs, 'ref-product.png')
+  const srcBad = path.join(crWs, 'not-media.png')
+  fs.writeFileSync(srcImg, validPng)
+  fs.writeFileSync(srcBad, 'hello not an image', 'utf8')
+
+  const staged = creativeStore.stageUploadToTemp({ sourcePath: srcImg, workspaceRoot: crWs, tempDir: crTemp })
+  assert.equal(staged.ok, true)
+  assert.equal(staged.kind, 'image')
+  assert.ok(fs.existsSync(staged.tempPath))
+  assert.throws(() => creativeStore.stageUploadToTemp({ sourcePath: srcBad, workspaceRoot: crWs, tempDir: crTemp }), /not a valid image/i)
+
+  const cleaned = creativeStore.cleanupTempUploads({ tempPath: staged.tempPath, tempDir: crTemp })
+  assert.equal(cleaned.removedCount, 1)
+  assert.ok(!fs.existsSync(staged.tempPath))
+
+  // Downloads ingest test (PNG + MP4)
+  const dlImg = path.join(crDl, 'flow-still.png')
+  const dlVid = path.join(crDl, 'flow-clip.mp4')
+  fs.writeFileSync(dlImg, validPng)
+  fs.writeFileSync(dlVid, validMp4)
+  const ingImg = await creativeStore.ingestDownloads({
+    workspaceRoot: crWs,
+    folder: 'creatives/images',
+    kind: 'image',
+    downloadsDir: crDl,
+    move: true,
+    waitForActiveDownloads: false,
+  })
+  assert.equal(ingImg.ingestedCount, 1)
+  assert.ok(!fs.existsSync(dlImg), 'expected move=true to remove PNG from Downloads')
+  const ingVid = await creativeStore.ingestDownloads({
+    workspaceRoot: crWs,
+    folder: 'creatives/videos',
+    kind: 'video',
+    prefix: 'hook-01',
+    downloadsDir: crDl,
+    move: true,
+    waitForActiveDownloads: false,
+  })
+  assert.equal(ingVid.ingestedCount, 1)
+  assert.ok(ingVid.ingested[0].relPath.endsWith('hook-01.mp4'))
+  assert.ok(!fs.existsSync(dlVid), 'expected move=true to remove MP4 from Downloads')
+
+  // Cooldown governor tests (spacing, batch cap, unusual_activity lockout, clear)
+  const t0 = 1_700_000_000_000
+  assert.equal(creativeStore.checkCooldown({ stateFile: crState, now: t0 }).allowed, true)
+  creativeStore.logCooldownEvent({ stateFile: crState, event: 'video_draft', now: t0 })
+  const spaced = creativeStore.checkCooldown({ stateFile: crState, now: t0 + 10_000 })
+  assert.equal(spaced.allowed, false)
+  assert.equal(spaced.waitSeconds, 20)
+  for (let i = 1; i < 6; i += 1) {
+    creativeStore.logCooldownEvent({ stateFile: crState, event: 'video_draft', now: t0 + i * 40_000 })
+  }
+  const capped = creativeStore.checkCooldown({ stateFile: crState, now: t0 + 300_000 })
+  assert.equal(capped.allowed, false)
+  assert.equal(capped.batchClipsUsed, 6)
+  creativeStore.logCooldownEvent({ stateFile: crState, event: 'unusual_activity', note: 'test-lock', now: t0 + 400_000 })
+  const locked = creativeStore.checkCooldown({ stateFile: crState, now: t0 + 410_000 })
+  assert.equal(locked.lockoutActive, true)
+  creativeStore.logCooldownEvent({ stateFile: crState, event: 'clear_lockout', now: t0 + 420_000 })
+  creativeStore.logCooldownEvent({ stateFile: crState, event: 'batch_reset', now: t0 + 420_000 })
+  assert.equal(creativeStore.checkCooldown({ stateFile: crState, now: t0 + 421_000 }).allowed, true)
+
+  // Tool registration + systemPrompt + RPC checks
+  const crTools = new Map()
+  let crPrompt = null
+  creativeMod.apply({
+    inject(deps, fn) {
+      if (deps.includes('tools')) fn({ tools: { register: (t) => crTools.set(t.name, t) } })
+      if (deps.includes('systemPrompt')) {
+        fn({
+          effect: (s) => s(),
+          systemPrompt: {
+            section: (def) => {
+              crPrompt = def
+              return () => {}
+            },
+          },
+        })
+      }
+    },
+  })
+  for (const tn of [
+    'creative_flow_status',
+    'creative_flow_open',
+    'creative_stage_upload',
+    'creative_cleanup_temp',
+    'creative_ingest_downloads',
+    'creative_flow_cooldown',
+  ]) {
+    assert.ok(crTools.has(tn), `expected creative tool ${tn}`)
+  }
+  assert.ok(crPrompt && crPrompt.name === 'ecom-creative')
+  const crSkillRpc = await creativeMod.handleCreativeRpc('skill', {}, { stateFile: crState, tempDir: crTemp, downloadsDir: crDl })
+  assert.equal(crSkillRpc.ok, true)
+  assert.ok(crSkillRpc.value.content.includes('creative_stage_upload'))
+  console.log('  OK: Google Flow Creative Engine (temp upload, Downloads ingest, cooldowns, 6 tools, RPC) passed')
+} finally {
+  await fsp.rm(crTmp, { recursive: true, force: true })
+}
 
 console.log('\nAll verification checks passed.')

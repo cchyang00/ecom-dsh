@@ -6,13 +6,33 @@ const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const PRESET_AVATARS_DIR = path.join(PACKAGE_ROOT, 'assets', 'avatars')
 const MAX_CUSTOM_AVATAR_BYTES = 512 * 1024
 const AVATAR_LABELS = {
-  builder: 'Builder',
-  researcher: 'Researcher',
-  strategist: 'Strategist',
-  writer: 'Writer',
-  operator: 'Operator',
-  assistant: 'Assistant',
+  builder: 'Spark',
+  researcher: 'Pip',
+  strategist: 'Sunny',
+  writer: 'Boba',
+  operator: 'Sprout',
+  assistant: 'Mochi',
+  cocoa: 'Cocoa',
+  astro: 'Astro',
+  pixel: 'Pixel',
+  pebble: 'Pebble',
+  clover: 'Clover',
+  cloud: 'Cloud',
 }
+const AVATAR_ORDER = [
+  'builder',
+  'researcher',
+  'strategist',
+  'writer',
+  'operator',
+  'assistant',
+  'cocoa',
+  'astro',
+  'pixel',
+  'pebble',
+  'clover',
+  'cloud',
+]
 let cachedPresetAvatars = null
 
 function mimeForExt(ext) {
@@ -40,7 +60,7 @@ export function listPresetAvatars({ refresh = false } = {}) {
   if (!fs.existsSync(PRESET_AVATARS_DIR) || !fs.statSync(PRESET_AVATARS_DIR).isDirectory()) {
     return []
   }
-  const order = ['builder', 'researcher', 'strategist', 'writer', 'operator', 'assistant']
+  const order = AVATAR_ORDER
   const items = []
   for (const entry of fs.readdirSync(PRESET_AVATARS_DIR).sort()) {
     const ext = path.extname(entry).toLowerCase()
@@ -108,14 +128,37 @@ export function saveCustomBotAvatar(botDir, dataUrl) {
   return filename
 }
 
-export function pickPresetAvatar({ name = '', tagline = '', description = '' } = {}) {
+export function pickPresetAvatar({ name = '', tagline = '', description = '', existingAvatars = [] } = {}) {
   const hay = `${name} ${tagline} ${description}`.toLowerCase()
-  if (/(research|scout|find|search|scrape|trend|spy|audit|analy)/.test(hay)) return 'preset:researcher'
-  if (/(strateg|plan|growth|ads|media|buy|scale|finance|pricing|launch|funnel)/.test(hay)) return 'preset:strategist'
-  if (/(write|copy|script|content|email|blog|story|hook|creative|draft)/.test(hay)) return 'preset:writer'
-  if (/(ops|operator|support|ticket|order|fulfill|ship|track|qa|validat|check|admin)/.test(hay)) return 'preset:operator'
-  if (/(build|code|dev|harness|plugin|tool|workflow|engineer|architect|setup)/.test(hay)) return 'preset:builder'
-  return 'preset:assistant'
+  let preferred = 'preset:assistant'
+  if (/(research|scout|find|search|scrape|trend|spy|audit|analy)/.test(hay)) preferred = 'preset:researcher'
+  else if (/(strateg|plan|growth|ads|media|buy|scale|finance|pricing|launch|funnel)/.test(hay)) preferred = 'preset:strategist'
+  else if (/(write|copy|script|content|email|blog|story|hook|creative|draft)/.test(hay)) preferred = 'preset:writer'
+  else if (/(ops|operator|support|ticket|order|fulfill|ship|track|qa|validat|check|admin)/.test(hay)) preferred = 'preset:operator'
+  else if (/(build|code|dev|harness|plugin|tool|workflow|engineer|architect|setup)/.test(hay)) preferred = 'preset:builder'
+  else if (/(audio|music|voice|podcast|chat|cozy|cafe|brand)/.test(hay)) preferred = 'preset:cocoa'
+  else if (/(space|future|vision|ai|model|data|lab)/.test(hay)) preferred = 'preset:astro'
+  else if (/(design|pixel|video|social|thumb|art|visual|creative)/.test(hay)) preferred = 'preset:pixel'
+  else if (/(travel|ship|log|delivery|map|route|explore)/.test(hay)) preferred = 'preset:pebble'
+  else if (/(grow|health|care|seo|garden|organic|eco)/.test(hay)) preferred = 'preset:clover'
+  else if (/(cloud|note|memory|sync|calm|inbox|remind)/.test(hay)) preferred = 'preset:cloud'
+
+  const used = new Set(
+    (Array.isArray(existingAvatars) ? existingAvatars : [])
+      .map((a) => String(a ?? '').trim().toLowerCase())
+      .filter((a) => a.startsWith('preset:')),
+  )
+  if (!used.has(preferred)) return preferred
+
+  const unused = AVATAR_ORDER.map((slug) => `preset:${slug}`).filter((p) => !used.has(p))
+  if (unused.length === 0) return preferred
+
+  let hash = 0
+  const seed = `${name}|${tagline}|${description}`
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
+  }
+  return unused[hash % unused.length]
 }
 
 const ALLOWED_TOOLKIT_KINDS = new Set(['tool', 'mcp', 'cli'])
@@ -727,6 +770,11 @@ export function createBot(workspaceRoot, spec = {}) {
     }
   }
 
+  if (spec.disableSelfImprove !== true && !seenSkills.has('bot-self-improve')) {
+    seenSkills.add('bot-self-improve')
+    skillList.push('bot-self-improve')
+  }
+
   const composioSourcesMap = new Map()
   for (const src of normalizeComposioSources(spec.composioSources)) {
     composioSourcesMap.set(src.slug, src)
@@ -745,7 +793,16 @@ export function createBot(workspaceRoot, spec = {}) {
   if (spec.avatarDataUrl && String(spec.avatarDataUrl).startsWith('data:image/')) {
     avatar = saveCustomBotAvatar(botDir, spec.avatarDataUrl)
   } else if (!avatar) {
-    avatar = pickPresetAvatar({ name, tagline: spec.tagline, description: spec.description })
+    const existingAvatars = listBots(workspaceRoot)
+      .filter((b) => b.id !== id)
+      .map((b) => b.avatar)
+      .filter(Boolean)
+    avatar = pickPresetAvatar({
+      name,
+      tagline: spec.tagline,
+      description: spec.description,
+      existingAvatars,
+    })
   }
 
   const manifest = {
@@ -823,6 +880,7 @@ export function updateBot(workspaceRoot, botId, patch = {}) {
 
   const skillList = Array.isArray(next.skills) ? [...next.skills] : []
   const seenSkills = new Set(skillList.map((s) => sanitizeSlug(s)))
+
   const composioSourcesMap = new Map()
   for (const src of normalizeComposioSources(next.composioSources)) {
     composioSourcesMap.set(src.slug, src)
@@ -881,6 +939,10 @@ export function buildBotPersonaPrefix(bot, { compiledWorkflows = [] } = {}) {
     '## Teamwork & Clear Updates',
     '- You can call teammate specialist bots simultaneously in parallel using `bot_team_run` (or `bot_run`) whenever parallel help speeds up a task, then combine their answers cleanly.',
     '- Write progress updates and final answers in plain, non-technical worker language unless the user explicitly asks for code or technical details.',
+    '',
+    '## Recursive Self-Improvement (`bot-self-improve`)',
+    '- Learn from doing: when corrected or after discovering a sharper workflow, follow `bot-self-improve` to capture durable lessons via `memory_write` and refine your skills/workflow surgically over time.',
+    '- Always run `bot_validate` after editing a bot manifest or skill. If your mode is read-only, propose the exact short upgrade and ask first.',
   )
 
   const perms = normalizePermissions(bot.permissions)

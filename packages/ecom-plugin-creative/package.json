@@ -1,0 +1,39 @@
+{
+  "name": "ecom-dsh-creative",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Official Creative Engine plugin: Google Flow and Google Vids browser-use image/video generation via Persistent Browser (CDP 9355), temp upload staging, Downloads ingest, cooldown governor, and extensible API-credit engine slot.",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "skills",
+    "cordis.patch.yml",
+    "icon.svg"
+  ],
+  "engines": {
+    "dsh": ">=0.3.0-rc.1 <0.5.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
+    }
+  }
+}

@@ -27,6 +27,8 @@
   "skills": [
     "bot-skill-creator",
     "workflow-creator",
+    "subagent-teamwork",
+    "bot-self-improve",
     "learn",
     "dsh-plugin-author"
   ],

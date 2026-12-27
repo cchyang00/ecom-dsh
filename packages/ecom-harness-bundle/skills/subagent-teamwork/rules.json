@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "requireReadReferences": ["references/teamwork-playbook.md"],
+  "requireValidatorPassBeforeDone": false,
+  "bannedPatterns": [
+    { "pattern": "\\u2014|\\u2013", "reason": "No em dashes or en dashes in teamwork skill files" },
+    { "pattern": "\\b(TODO|FIXME|TBD|PLACEHOLDER)\\b", "reason": "No unfinished placeholders in teamwork playbooks" }
+  ]
+}
