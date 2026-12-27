@@ -351,25 +351,19 @@ try {
   assert.equal(rpcDel.ok, true)
   assert.equal(rpcDel.value.deleted, true)
 
-  // Portrait studio prompt & latest download import checks
-  const pPrompt = botsStore.buildPortraitPrompt({ name: 'Atlas', tagline: 'Maps competitors', accent: '#0ea5e9' })
-  assert.ok(pPrompt.includes('GrokBot') && pPrompt.includes('1:1') && !/[\u2014\u2013]/.test(pPrompt))
-  const dlTmp = path.join(botTmp, 'downloads')
-  fs.mkdirSync(dlTmp, { recursive: true })
-  const srcAvatar = path.join(ROOT_DIR, 'packages', 'ecom-bots', 'assets', 'avatars', 'researcher.png')
-  const dlAvatar = path.join(dlTmp, 'custom-nb3-test.png')
-  fs.copyFileSync(srcAvatar, dlAvatar)
-  const latestDl = botsStore.findLatestDownloadedImage({ downloadsDir: dlTmp, maxAgeMinutes: 60 })
-  assert.equal(latestDl.filename, 'custom-nb3-test.png')
-  const rpcImport = await botsMod.handleBotsRpc('importLatestDownload', { downloadsDir: dlTmp }, botTmp)
-  assert.equal(rpcImport.ok, true)
-  assert.ok(rpcImport.value.dataUrl.startsWith('data:image/png;base64,'))
-  const avUpdated = botsStore.setBotAvatarFromFile(botTmp, 'test-copy-bot', dlAvatar)
-  assert.equal(avUpdated.avatar, 'avatar.png')
-  assert.ok(avUpdated.avatarDataUrl.startsWith('data:image/png;base64,'))
+  // Simple preset portrait auto-picking & switching checks
+  assert.equal(created.avatar, 'preset:writer', 'expected Test Copy Bot to auto-pick preset:writer')
+  assert.equal(botsStore.pickPresetAvatar({ name: 'Competitor Scout', tagline: 'Finds trends' }), 'preset:researcher')
+  assert.equal(botsStore.pickPresetAvatar({ name: 'Media Buyer', tagline: 'Scales ads' }), 'preset:strategist')
+  assert.equal(botsStore.pickPresetAvatar({ name: 'Support Agent', tagline: 'Handles tickets' }), 'preset:operator')
+  assert.equal(botsStore.pickPresetAvatar({ name: 'Plugin Dev', tagline: 'Builds harness tools' }), 'preset:builder')
+  assert.equal(botsStore.pickPresetAvatar({ name: 'Helper', tagline: 'General Q&A' }), 'preset:assistant')
+  const switchedAvatar = await botTools.get('bot_set_avatar').execute({ botId: 'test-copy-bot', preset: 'researcher' })
+  assert.equal(switchedAvatar.avatar, 'preset:researcher')
+  assert.ok(switchedAvatar.avatarDataUrl.startsWith('data:image/png;base64,'))
 
   console.log(
-    '  OK: harness-builder resolved, 7 bot tools + portrait studio + systemPrompt + /ecom-bots RPC passed',
+    '  OK: harness-builder resolved, 7 bot tools + preset portrait picker + systemPrompt + /ecom-bots RPC passed',
   )
 } finally {
   process.chdir(prevCwd)

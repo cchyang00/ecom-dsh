@@ -33,7 +33,7 @@ Keep it friendly and crisp (use `ask_user_question` or 5 numbered choices):
 ## Step 4: Create the Bot + Hard-Enforced Skill Package
 
 1. Call `bot_create` (or `bot_update`) including:
-   - `avatar` (pick one of the 6 GrokBot-style studio portraits: `preset:builder`, `preset:researcher`, `preset:strategist`, `preset:writer`, `preset:operator`, or `preset:assistant`, or generate a custom Nano Banana 3 portrait in Google Flow and attach it with `bot_set_avatar`)
+   - `avatar` (pick one from the built-in portrait list: `preset:builder`, `preset:researcher`, `preset:strategist`, `preset:writer`, `preset:operator`, or `preset:assistant`; if omitted, `bot_create` auto-picks the closest match)
    - `workflow`, `communicationStyle`, `permissions`, `toolkits`, `workflows` (optional)
    - `bakedSkills` or `starterSkill` with `rules` (`rules.json`), `references` (`references/*.md`), and `validators` (`validators/*.mjs`)
 2. If the job spans multiple tools (e.g. Browser -> Bot -> Validator -> Approval -> Composio), also save a mind-map workflow via `workflow_save` and attach its slug in `workflows`.
