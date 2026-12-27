@@ -327,7 +327,7 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-/* Keep the left sidebar pure work: hide DSH's top panel nav rows (moved to bottom-left Bots & Plugins). */
+/* Keep the left sidebar pure work: hide DSH's top panel nav rows and redundant big New Session box. */
 [data-sidebar-scrollport] > nav {
   display: none !important;
 }
@@ -338,14 +338,43 @@ window.__ModuleLoader__.load({
   flex: 1 1 100% !important;
 }
 [data-slot-children='sidebar.session.action'] {
+  display: none !important;
+}
+/* Calm down secondary workspace toolbar icons until hover. */
+[data-sidebar-scrollport] button[aria-label='Search sessions'],
+[data-sidebar-scrollport] button[aria-label='View options'],
+[data-sidebar-scrollport] button[aria-label='Add workspace'] {
+  opacity: 0.55;
+  transition: opacity 0.14s ease;
+}
+[data-sidebar-scrollport] button[aria-label='Search sessions']:hover,
+[data-sidebar-scrollport] button[aria-label='View options']:hover,
+[data-sidebar-scrollport] button[aria-label='Add workspace']:hover {
+  opacity: 1;
+}
+/* Single-row bottom footer combining Manage and More neatly side by side. */
+[class*='_footArea']:has([data-slot='sidebar.footer.action']) {
   display: flex !important;
-  width: 100% !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 4px !important;
+  padding: 6px 8px 8px !important;
+}
+[class*='_footArea']:has([data-slot='sidebar.footer.action']) > [class*='_footerActions'] {
+  flex: 0 0 auto !important;
+  width: auto !important;
   min-width: 0 !important;
 }
-[data-slot-children='sidebar.session.action'] > * {
-  flex: 1 1 auto !important;
-  width: 100% !important;
+[class*='_footArea']:has([data-slot='sidebar.footer.action']) > [class*='_settingsArea'] {
+  flex: 0 0 auto !important;
+  width: auto !important;
   min-width: 0 !important;
+}
+[class*='_collapsed'] [class*='_footArea']:has([data-slot='sidebar.footer.action']) {
+  flex-direction: column !important;
+  justify-content: center !important;
+  padding: 6px 4px 8px !important;
 }
 .eb-side-root {
   display: flex;
@@ -359,8 +388,8 @@ window.__ModuleLoader__.load({
 .eb-side-section {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 2px 0 6px;
+  gap: 3px;
+  padding: 2px 0 10px;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -370,7 +399,7 @@ window.__ModuleLoader__.load({
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 2px 4px 2px 8px;
+  padding: 2px 4px 3px 8px;
   width: 100%;
   box-sizing: border-box;
 }
@@ -381,45 +410,49 @@ window.__ModuleLoader__.load({
   text-transform: uppercase;
   color: var(--dsw-alias-label-tertiary, #9ca3af);
 }
-.eb-side-new {
+.eb-side-plus {
+  width: 22px;
+  height: 22px;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 2.5px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
-  background: var(--dsw-alias-bg-layer-1, #f8f9fa);
-  color: var(--dsw-alias-label-primary, #111827);
-  font-size: 11px;
-  font-weight: 600;
+  justify-content: center;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
   font-family: inherit;
   cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
 }
-.eb-side-new:hover {
-  border-color: var(--dsw-alias-brand-primary, #4d6bfe);
-  color: var(--dsw-alias-brand-primary, #4d6bfe);
+.eb-side-plus:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.1));
+  color: var(--dsw-alias-label-primary, #111827);
 }
 .eb-side-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 230px;
+  max-height: 240px;
   overflow-y: auto;
 }
 .eb-side-bot {
   width: 100%;
+  height: 36px;
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 6px 8px;
-  border-radius: 11px;
-  border: 1px solid transparent;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: none;
   background: transparent;
   color: var(--dsw-alias-label-primary, #111827);
   text-align: left;
   font-family: inherit;
   cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease;
   box-sizing: border-box;
 }
 .eb-side-bot:hover {
@@ -427,32 +460,24 @@ window.__ModuleLoader__.load({
 }
 .eb-side-bot-active {
   background: rgba(77, 107, 254, 0.09);
-  border-color: rgba(77, 107, 254, 0.22);
-}
-.eb-side-bot-meta {
-  min-width: 0;
-  flex: 1;
 }
 .eb-side-bot-name {
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 550;
   line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
 }
 .eb-side-bot-sub {
-  font-size: 10.5px;
+  font-size: 11.5px;
   line-height: 1.25;
   color: var(--dsw-alias-label-tertiary, #9ca3af);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.eb-side-divider {
-  height: 1px;
-  margin: 4px 6px 6px;
-  background: var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.14));
 }
 .eb-side-rail {
   display: flex;
@@ -473,34 +498,37 @@ window.__ModuleLoader__.load({
   border-color: var(--dsw-alias-brand-primary, #4d6bfe);
 }
 .eb-row-avatar {
-  width: 17px;
-  height: 17px;
-  border-radius: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
   object-fit: cover;
   vertical-align: middle;
   margin-right: 5px;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 .eb-more-wrap {
   position: relative;
-  width: 100%;
+  width: auto;
 }
 .eb-more-btn {
-  width: 100%;
-  display: flex;
+  width: auto;
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 10px;
-  border-radius: 10px;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 9px;
   border: none;
   background: transparent;
   color: var(--dsw-alias-label-secondary, #6b7280);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 550;
   font-family: inherit;
   cursor: pointer;
   box-sizing: border-box;
+  white-space: nowrap;
 }
 .eb-more-btn:hover {
   background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
@@ -515,7 +543,7 @@ window.__ModuleLoader__.load({
 .eb-more-menu {
   position: fixed;
   z-index: 12000;
-  min-width: 210px;
+  min-width: 215px;
   padding: 6px;
   border-radius: 14px;
   border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
@@ -550,6 +578,147 @@ window.__ModuleLoader__.load({
 .eb-more-item-desc {
   font-size: 11px;
   color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+
+/* Adorable animated kawaii GrokBot mascots */
+.eb-mascot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(30, 27, 46, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+  will-change: transform;
+}
+.eb-mascot-compact {
+  box-shadow: 0 1px 3px rgba(30, 27, 46, 0.1);
+}
+.eb-mascot svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.eb-mascot-body {
+  transform-origin: 50px 76px;
+  animation: eb-mascot-float 3.6s ease-in-out infinite;
+}
+.eb-mascot-acc {
+  transform-origin: 50px 28px;
+  animation: eb-mascot-acc 3.4s ease-in-out infinite;
+}
+.eb-mascot-eyes-open {
+  transform-origin: 50px 55px;
+  animation: eb-mascot-blink 4.8s ease-in-out infinite;
+  transition: opacity 0.16s ease;
+}
+.eb-mascot-eyes-happy {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.eb-mascot-cheeks {
+  opacity: 0.72;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  transform-origin: 50px 63px;
+}
+.eb-mascot-sparkles {
+  opacity: 0;
+  transform-origin: 50px 30px;
+  transform: scale(0.7);
+  transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.eb-mascot:hover,
+.eb-side-bot:hover .eb-mascot,
+.eb-card:hover .eb-mascot,
+.eb-avatar-opt:hover .eb-mascot,
+.eb-dock-card:hover .eb-mascot {
+  transform: translateY(-2px) rotate(-3deg) scale(1.06);
+  box-shadow: 0 8px 20px rgba(30, 27, 46, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.eb-mascot:hover .eb-mascot-eyes-open,
+.eb-side-bot:hover .eb-mascot-eyes-open,
+.eb-card:hover .eb-mascot-eyes-open,
+.eb-avatar-opt:hover .eb-mascot-eyes-open,
+.eb-dock-card:hover .eb-mascot-eyes-open,
+.eb-mascot-working .eb-mascot-eyes-open {
+  opacity: 0;
+}
+.eb-mascot:hover .eb-mascot-eyes-happy,
+.eb-side-bot:hover .eb-mascot-eyes-happy,
+.eb-card:hover .eb-mascot-eyes-happy,
+.eb-avatar-opt:hover .eb-mascot-eyes-happy,
+.eb-dock-card:hover .eb-mascot-eyes-happy,
+.eb-mascot-working .eb-mascot-eyes-happy {
+  opacity: 1;
+}
+.eb-mascot:hover .eb-mascot-cheeks,
+.eb-side-bot:hover .eb-mascot-cheeks,
+.eb-card:hover .eb-mascot-cheeks,
+.eb-avatar-opt:hover .eb-mascot-cheeks,
+.eb-dock-card:hover .eb-mascot-cheeks,
+.eb-mascot-working .eb-mascot-cheeks {
+  opacity: 0.96;
+  transform: scale(1.12);
+}
+.eb-mascot:hover .eb-mascot-sparkles,
+.eb-side-bot:hover .eb-mascot-sparkles,
+.eb-card:hover .eb-mascot-sparkles,
+.eb-avatar-opt:hover .eb-mascot-sparkles,
+.eb-dock-card:hover .eb-mascot-sparkles,
+.eb-mascot-working .eb-mascot-sparkles {
+  opacity: 1;
+  transform: scale(1);
+  animation: eb-mascot-sparkle 1.3s ease-in-out infinite;
+}
+.eb-mascot-working .eb-mascot-body {
+  animation: eb-mascot-work 0.85s ease-in-out infinite;
+}
+.eb-mascot-d0 .eb-mascot-body { animation-delay: 0s; }
+.eb-mascot-d1 .eb-mascot-body { animation-delay: -0.9s; }
+.eb-mascot-d2 .eb-mascot-body { animation-delay: -1.7s; }
+.eb-mascot-d3 .eb-mascot-body { animation-delay: -2.4s; }
+.eb-mascot-d4 .eb-mascot-body { animation-delay: -3.1s; }
+.eb-mascot-d5 .eb-mascot-body { animation-delay: -0.5s; }
+.eb-mascot-d0 .eb-mascot-eyes-open { animation-delay: 0s; }
+.eb-mascot-d1 .eb-mascot-eyes-open { animation-delay: 1.1s; }
+.eb-mascot-d2 .eb-mascot-eyes-open { animation-delay: 2.3s; }
+.eb-mascot-d3 .eb-mascot-eyes-open { animation-delay: 0.6s; }
+.eb-mascot-d4 .eb-mascot-eyes-open { animation-delay: 3.1s; }
+.eb-mascot-d5 .eb-mascot-eyes-open { animation-delay: 1.8s; }
+.eb-mascot-d0 .eb-mascot-acc { animation-delay: 0s; }
+.eb-mascot-d1 .eb-mascot-acc { animation-delay: -0.7s; }
+.eb-mascot-d2 .eb-mascot-acc { animation-delay: -1.4s; }
+.eb-mascot-d3 .eb-mascot-acc { animation-delay: -2.1s; }
+.eb-mascot-d4 .eb-mascot-acc { animation-delay: -0.4s; }
+.eb-mascot-d5 .eb-mascot-acc { animation-delay: -1.1s; }
+@keyframes eb-mascot-float {
+  0%, 100% { transform: translateY(0px) scale(1, 1); }
+  50% { transform: translateY(-2.4px) scale(1.025, 0.98); }
+}
+@keyframes eb-mascot-work {
+  0%, 100% { transform: translateY(0px) scale(1.03, 0.96); }
+  45% { transform: translateY(-5px) scale(0.97, 1.04); }
+}
+@keyframes eb-mascot-blink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.12); }
+}
+@keyframes eb-mascot-acc {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes eb-mascot-sparkle {
+  0%, 100% { transform: scale(0.92) rotate(0deg); }
+  50% { transform: scale(1.12) rotate(10deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eb-mascot-body,
+  .eb-mascot-acc,
+  .eb-mascot-eyes-open,
+  .eb-mascot-sparkles {
+    animation: none !important;
+  }
 }
 
 /* Worker-friendly tool activity cards */
@@ -1272,40 +1441,298 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function BotAvatar({ bot, size, online }) {
+    const MASCOT_THEMES = {
+      builder: {
+        delayCls: 'eb-mascot-d0',
+        bgTop: '#eef0ff',
+        bgBot: '#d6dcff',
+        bodyTop: '#f7f7ff',
+        bodyBot: '#d9ddff',
+        cheek: '#ff9fb8',
+        acc: '#fbbf24',
+        accDark: '#d97706',
+        stem: '#8b95ff',
+      },
+      researcher: {
+        delayCls: 'eb-mascot-d1',
+        bgTop: '#e6f7ff',
+        bgBot: '#c6ecff',
+        bodyTop: '#f4fbff',
+        bodyBot: '#c9ecff',
+        cheek: '#ffa2b8',
+        acc: '#7dd3fc',
+        accDark: '#38bdf8',
+        innerEar: '#ffffff',
+      },
+      writer: {
+        delayCls: 'eb-mascot-d2',
+        bgTop: '#fff0eb',
+        bgBot: '#ffd7c9',
+        bodyTop: '#fff9f5',
+        bodyBot: '#ffe0d4',
+        cheek: '#ff8da6',
+        acc: '#fb7185',
+        accDark: '#e11d48',
+      },
+      strategist: {
+        delayCls: 'eb-mascot-d3',
+        bgTop: '#fff9e6',
+        bgBot: '#ffe9b0',
+        bodyTop: '#fffdf4',
+        bodyBot: '#ffefbf',
+        cheek: '#ff9ca6',
+        acc: '#fbbf24',
+        accDark: '#f59e0b',
+      },
+      operator: {
+        delayCls: 'eb-mascot-d4',
+        bgTop: '#e8fbf1',
+        bgBot: '#c3f2dc',
+        bodyTop: '#f3fdf7',
+        bodyBot: '#c9f3dc',
+        cheek: '#ffa0b2',
+        acc: '#4ade80',
+        accDark: '#16a34a',
+      },
+      assistant: {
+        delayCls: 'eb-mascot-d5',
+        bgTop: '#ffedf5',
+        bgBot: '#ffd0e6',
+        bodyTop: '#fff7fb',
+        bodyBot: '#ffd7e9',
+        cheek: '#ff8fb3',
+        acc: '#f9a8d4',
+        accDark: '#ec4899',
+        innerEar: '#fff0f6',
+      },
+    }
+
+    function presetSlugFromBot(bot) {
+      if (!bot) return null
+      const av = String(bot.avatar || '').trim().toLowerCase()
+      if (av.startsWith('preset:')) {
+        const s = av.slice(7).trim()
+        if (MASCOT_THEMES[s]) return s
+      }
+      if (av === 'avatar.png' && bot.id === 'harness-builder') return 'builder'
+      if (bot.id && MASCOT_THEMES[String(bot.id).toLowerCase()]) return String(bot.id).toLowerCase()
+      if (bot.id === 'harness-builder' && !av.startsWith('data:')) return 'builder'
+      if (bot.id === 'research-scout' && !av.startsWith('data:')) return 'researcher'
+      return null
+    }
+
+    function renderMascotAccessory(slug, theme) {
+      if (slug === 'builder') {
+        return h(
+          'g',
+          { className: 'eb-mascot-acc' },
+          h('path', { d: 'M 50 26 Q 52 17 55 13', stroke: theme.stem, strokeWidth: 3.6, strokeLinecap: 'round', fill: 'none' }),
+          h('path', {
+            d: 'M 55 4.5 L 57.5 10.2 L 63.5 12.2 L 57.5 14.2 L 55 20 L 52.5 14.2 L 46.5 12.2 L 52.5 10.2 Z',
+            fill: theme.acc,
+            stroke: theme.accDark,
+            strokeWidth: 1,
+            strokeLinejoin: 'round',
+          }),
+        )
+      }
+      if (slug === 'researcher') {
+        return h(
+          'g',
+          { className: 'eb-mascot-acc' },
+          h('circle', { cx: 30, cy: 29, r: 9.5, fill: theme.bodyBot, stroke: theme.accDark, strokeWidth: 1.4 }),
+          h('circle', { cx: 30, cy: 29, r: 5, fill: theme.innerEar, opacity: 0.92 }),
+          h('circle', { cx: 70, cy: 29, r: 9.5, fill: theme.bodyBot, stroke: theme.accDark, strokeWidth: 1.4 }),
+          h('circle', { cx: 70, cy: 29, r: 5, fill: theme.innerEar, opacity: 0.92 }),
+          h('circle', { cx: 83, cy: 22, r: 3.6, fill: '#ffffff', opacity: 0.85 }),
+          h('circle', { cx: 88, cy: 15, r: 2, fill: '#ffffff', opacity: 0.72 }),
+        )
+      }
+      if (slug === 'writer') {
+        return h(
+          'g',
+          { className: 'eb-mascot-acc' },
+          h('ellipse', { cx: 39, cy: 25, rx: 19, ry: 9.5, transform: 'rotate(-16 39 25)', fill: theme.acc }),
+          h('ellipse', { cx: 37, cy: 22.5, rx: 12, ry: 4.5, transform: 'rotate(-16 37 22.5)', fill: '#ffffff', opacity: 0.25 }),
+          h('path', { d: 'M 33 15.5 Q 32 10.5 34.5 9', stroke: theme.accDark, strokeWidth: 3.2, strokeLinecap: 'round', fill: 'none' }),
+        )
+      }
+      if (slug === 'strategist') {
+        return h(
+          'g',
+          { className: 'eb-mascot-acc' },
+          h('path', {
+            d: 'M 35 24 L 38 11 L 46 18 L 50 7 L 54 18 L 62 11 L 65 24 Z',
+            fill: theme.acc,
+            stroke: theme.accDark,
+            strokeWidth: 1.4,
+            strokeLinejoin: 'round',
+          }),
+          h('circle', { cx: 38, cy: 11, r: 2, fill: '#fff8dc' }),
+          h('circle', { cx: 50, cy: 7, r: 2.2, fill: '#fff8dc' }),
+          h('circle', { cx: 62, cy: 11, r: 2, fill: '#fff8dc' }),
+        )
+      }
+      if (slug === 'operator') {
+        return h(
+          'g',
+          { className: 'eb-mascot-acc' },
+          h('path', { d: 'M 50 26 Q 50 18 49 14', stroke: theme.accDark, strokeWidth: 3.4, strokeLinecap: 'round', fill: 'none' }),
+          h('path', { d: 'M 49 15 C 40 9, 34 15, 38 20 C 42 23, 47 20, 49 15 Z', fill: theme.acc, stroke: theme.accDark, strokeWidth: 1.2 }),
+          h('path', { d: 'M 49 15 C 55 7, 65 10, 62 17 C 59 22, 52 20, 49 15 Z', fill: theme.acc, stroke: theme.accDark, strokeWidth: 1.2 }),
+        )
+      }
+      return h(
+        'g',
+        { className: 'eb-mascot-acc' },
+        h('ellipse', { cx: 36, cy: 20, rx: 7.5, ry: 15.5, transform: 'rotate(-14 36 20)', fill: theme.bodyTop, stroke: theme.acc, strokeWidth: 1.6 }),
+        h('ellipse', { cx: 36, cy: 21, rx: 3.8, ry: 9.8, transform: 'rotate(-14 36 21)', fill: theme.acc, opacity: 0.72 }),
+        h('ellipse', { cx: 64, cy: 20, rx: 7.5, ry: 15.5, transform: 'rotate(14 64 20)', fill: theme.bodyTop, stroke: theme.acc, strokeWidth: 1.6 }),
+        h('ellipse', { cx: 64, cy: 21, rx: 3.8, ry: 9.8, transform: 'rotate(14 64 21)', fill: theme.acc, opacity: 0.72 }),
+      )
+    }
+
+    function CuteBotMascot({ slug, size, working, compact, title }) {
+      const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '')
+      const safeSlug = MASCOT_THEMES[slug] ? slug : 'assistant'
+      const theme = MASCOT_THEMES[safeSlug]
+      const sz = size || 40
+      const radius = Math.round(sz * 0.3)
+      const bgId = 'eb-bg-' + safeSlug + '-' + uid
+      const bodyId = 'eb-bd-' + safeSlug + '-' + uid
+      const cls =
+        'eb-mascot ' +
+        theme.delayCls +
+        (compact ? ' eb-mascot-compact' : '') +
+        (working ? ' eb-mascot-working' : '')
+
+      return h(
+        'span',
+        {
+          className: cls,
+          title: title || undefined,
+          style: {
+            width: sz,
+            height: sz,
+            borderRadius: radius,
+            background: 'linear-gradient(155deg, ' + theme.bgTop + ' 0%, ' + theme.bgBot + ' 100%)',
+          },
+        },
+        h(
+          'svg',
+          { viewBox: '0 0 100 100', 'aria-hidden': 'true' },
+          h(
+            'defs',
+            null,
+            h(
+              'linearGradient',
+              { id: bgId, x1: '0', y1: '0', x2: '1', y2: '1' },
+              h('stop', { offset: '0%', stopColor: theme.bgTop }),
+              h('stop', { offset: '100%', stopColor: theme.bgBot }),
+            ),
+            h(
+              'radialGradient',
+              { id: bodyId, cx: '36%', cy: '28%', r: '72%' },
+              h('stop', { offset: '0%', stopColor: '#ffffff' }),
+              h('stop', { offset: '34%', stopColor: theme.bodyTop }),
+              h('stop', { offset: '100%', stopColor: theme.bodyBot }),
+            ),
+          ),
+          h('rect', { width: 100, height: 100, fill: 'url(#' + bgId + ')' }),
+          h('ellipse', { cx: 50, cy: 84, rx: 25, ry: 5.5, fill: '#2b2442', opacity: 0.14 }),
+          h(
+            'g',
+            { className: 'eb-mascot-body' },
+            renderMascotAccessory(safeSlug, theme),
+            h('path', {
+              d: 'M 19 57 C 19 34, 32 24, 50 24 C 68 24, 81 34, 81 57 C 81 74, 68 82, 50 82 C 32 82, 19 74, 19 57 Z',
+              fill: 'url(#' + bodyId + ')',
+              stroke: 'rgba(255,255,255,0.85)',
+              strokeWidth: 2,
+            }),
+            h('ellipse', { cx: 36, cy: 36, rx: 10.5, ry: 4.8, transform: 'rotate(-26 36 36)', fill: '#ffffff', opacity: 0.62 }),
+            h('circle', { cx: 29, cy: 43, r: 2.3, fill: '#ffffff', opacity: 0.5 }),
+            h(
+              'g',
+              { className: 'eb-mascot-cheeks' },
+              h('ellipse', { cx: 29, cy: 63.5, rx: 6.4, ry: 3.8, fill: theme.cheek }),
+              h('ellipse', { cx: 71, cy: 63.5, rx: 6.4, ry: 3.8, fill: theme.cheek }),
+            ),
+            h(
+              'g',
+              { className: 'eb-mascot-eyes-open' },
+              h('rect', { x: 33.5, y: 47.5, width: 11, height: 14.5, rx: 5.5, fill: '#1e1b2e' }),
+              h('circle', { cx: 37.2, cy: 51.7, r: 2.7, fill: '#ffffff' }),
+              h('circle', { cx: 41.3, cy: 57, r: 1.25, fill: '#ffffff', opacity: 0.92 }),
+              h('rect', { x: 55.5, y: 47.5, width: 11, height: 14.5, rx: 5.5, fill: '#1e1b2e' }),
+              h('circle', { cx: 59.2, cy: 51.7, r: 2.7, fill: '#ffffff' }),
+              h('circle', { cx: 63.3, cy: 57, r: 1.25, fill: '#ffffff', opacity: 0.92 }),
+            ),
+            h(
+              'g',
+              { className: 'eb-mascot-eyes-happy' },
+              h('path', { d: 'M 33.5 56 Q 39 48 44.5 56', stroke: '#1e1b2e', strokeWidth: 3.8, strokeLinecap: 'round', fill: 'none' }),
+              h('path', { d: 'M 55.5 56 Q 61 48 66.5 56', stroke: '#1e1b2e', strokeWidth: 3.8, strokeLinecap: 'round', fill: 'none' }),
+            ),
+            h('path', { d: 'M 45.2 62 Q 50 66.6 54.8 62', stroke: '#1e1b2e', strokeWidth: 2.7, strokeLinecap: 'round', fill: 'none' }),
+          ),
+          h(
+            'g',
+            { className: 'eb-mascot-sparkles' },
+            h('path', { d: 'M 83 25 L 85.2 30.8 L 91 33 L 85.2 35.2 L 83 41 L 80.8 35.2 L 75 33 L 80.8 30.8 Z', fill: '#fbbf24' }),
+            h('path', { d: 'M 17 20 L 18.6 24 L 22.6 25.6 L 18.6 27.2 L 17 31.2 L 15.4 27.2 L 11.4 25.6 L 15.4 24 Z', fill: '#ffffff' }),
+          ),
+        ),
+      )
+    }
+
+    function BotAvatar({ bot, size, online, working, presetSlug, compact }) {
       const sz = size || 68
+      const rawAv = bot && bot.avatar ? String(bot.avatar) : ''
+      const isCustomUpload = Boolean(
+        bot && bot.avatarDataUrl && !presetSlug && !rawAv.startsWith('preset:') && rawAv !== 'avatar.png' && String(bot.avatarDataUrl).startsWith('data:'),
+      )
+      const slug = isCustomUpload ? null : presetSlug || presetSlugFromBot(bot)
       const dataUrl = bot && bot.avatarDataUrl
-      const radius = Math.round(sz * 0.28)
+      const radius = Math.round(sz * 0.3)
       const dotSize = sz <= 32 ? 8 : sz <= 46 ? 10 : 12
       return h(
         'div',
         { className: 'eb-avatar-wrap' },
-        dataUrl
-          ? h('img', {
-              src: dataUrl,
-              alt: (bot && bot.name) || 'Bot avatar',
-              className: 'eb-avatar-img',
-              style: {
-                width: sz,
-                height: sz,
-                borderRadius: radius,
-                borderWidth: sz <= 32 ? 1.5 : 2.5,
-              },
+        slug
+          ? h(CuteBotMascot, {
+              slug,
+              size: sz,
+              working: Boolean(working),
+              compact: Boolean(compact),
+              title: (bot && bot.name) || undefined,
             })
-          : h(
-              'div',
-              {
-                className: 'eb-badge',
+          : dataUrl
+            ? h('img', {
+                src: dataUrl,
+                alt: (bot && bot.name) || 'Bot avatar',
+                className: 'eb-avatar-img',
                 style: {
-                  background: (bot && bot.accent) || '#6366f1',
                   width: sz,
                   height: sz,
-                  fontSize: Math.round(sz * 0.34),
                   borderRadius: radius,
+                  borderWidth: sz <= 32 ? 1.5 : 2.5,
                 },
-              },
-              initialsOf(bot && bot.name),
-            ),
+              })
+            : h(
+                'div',
+                {
+                  className: 'eb-badge',
+                  style: {
+                    background: (bot && bot.accent) || '#6366f1',
+                    width: sz,
+                    height: sz,
+                    fontSize: Math.round(sz * 0.34),
+                    borderRadius: radius,
+                  },
+                },
+                initialsOf(bot && bot.name),
+              ),
         online
           ? h('span', {
               className: 'eb-avatar-online',
@@ -1584,7 +2011,7 @@ window.__ModuleLoader__.load({
                   'div',
                   { key: item.key, className: 'eb-tool-mate' },
                   item.bot
-                    ? h(BotAvatar, { bot: item.bot, size: 22, online: status === 'running' })
+                    ? h(BotAvatar, { bot: item.bot, size: 22, online: status === 'running', working: status === 'running', compact: true })
                     : h('span', { className: 'eb-tool-dot eb-tool-dot-running' }),
                   h('span', { className: 'eb-tool-mate-name' }, item.bot ? item.bot.name : item.label),
                   item.task ? h('span', { className: 'eb-tool-mate-task' }, item.task) : null,
@@ -1599,7 +2026,7 @@ window.__ModuleLoader__.load({
     }
 
     function createSidebarBotsPanel(ctx) {
-      return function SidebarBotsPanel({ wide, children }) {
+      return function SidebarBotsPanel({ wide }) {
         const [bots, setBots] = React.useState(cachedBotsList)
         const [activeBotId, setActiveBot] = React.useState(activeBotIdCache)
 
@@ -1621,30 +2048,25 @@ window.__ModuleLoader__.load({
         }
 
         if (!wide) {
-          return h(
-            'div',
-            null,
-            children,
-            bots.length > 0
-              ? h(
-                  'div',
-                  { className: 'eb-side-rail' },
-                  bots.slice(0, 5).map((bot) =>
-                    h(
-                      'button',
-                      {
-                        key: bot.id,
-                        type: 'button',
-                        title: bot.name,
-                        className: 'eb-rail-bot' + (activeBotId === bot.id ? ' eb-rail-bot-active' : ''),
-                        onClick: () => openBot(bot),
-                      },
-                      h(BotAvatar, { bot, size: 28, online: false }),
-                    ),
+          return bots.length > 0
+            ? h(
+                'div',
+                { className: 'eb-side-rail' },
+                bots.slice(0, 6).map((bot) =>
+                  h(
+                    'button',
+                    {
+                      key: bot.id,
+                      type: 'button',
+                      title: bot.name,
+                      className: 'eb-rail-bot' + (activeBotId === bot.id ? ' eb-rail-bot-active' : ''),
+                      onClick: () => openBot(bot),
+                    },
+                    h(BotAvatar, { bot, size: 28, online: false, compact: true }),
                   ),
-                )
-              : null,
-          )
+                ),
+              )
+            : null
         }
 
         return h(
@@ -1661,10 +2083,12 @@ window.__ModuleLoader__.load({
                 'button',
                 {
                   type: 'button',
-                  className: 'eb-side-new',
+                  className: 'eb-side-plus',
+                  title: 'Create a new bot',
+                  'aria-label': 'Create a new bot',
                   onClick: () => requestOpenCreateModal(ctx),
                 },
-                '+ New',
+                '+',
               ),
             ),
             bots.length === 0
@@ -1686,22 +2110,16 @@ window.__ModuleLoader__.load({
                       {
                         key: bot.id,
                         type: 'button',
+                        title: bot.tagline || bot.name,
                         className: 'eb-side-bot' + (activeBotId === bot.id ? ' eb-side-bot-active' : ''),
                         onClick: () => openBot(bot),
                       },
-                      h(BotAvatar, { bot, size: 28, online: true }),
-                      h(
-                        'div',
-                        { className: 'eb-side-bot-meta' },
-                        h('div', { className: 'eb-side-bot-name' }, bot.name),
-                        bot.tagline ? h('div', { className: 'eb-side-bot-sub' }, bot.tagline) : null,
-                      ),
+                      h(BotAvatar, { bot, size: 26, online: false, compact: true }),
+                      h('span', { className: 'eb-side-bot-name' }, bot.name),
                     ),
                   ),
                 ),
-            h('div', { className: 'eb-side-divider' }),
           ),
-          children,
         )
       }
     }
@@ -1721,7 +2139,16 @@ window.__ModuleLoader__.load({
             return null
           }
         }, [bots, sessionId])
-        if (!bot || !bot.avatarDataUrl) return null
+        if (!bot) return null
+        const slug = presetSlugFromBot(bot)
+        if (slug) {
+          return h(
+            'span',
+            { className: 'eb-row-avatar', title: bot.name },
+            h(CuteBotMascot, { slug, size: 18, compact: true, title: bot.name }),
+          )
+        }
+        if (!bot.avatarDataUrl) return null
         return h('img', {
           src: bot.avatarDataUrl,
           alt: bot.name,
@@ -1778,7 +2205,7 @@ window.__ModuleLoader__.load({
         const items = [
           {
             label: 'Manage Bots',
-            desc: 'Edit portraits, skills, and safety rules',
+            desc: 'Edit mascots, skills, and safety rules',
             onClick: () => goPanel(PANEL_ID),
           },
           {
@@ -1787,6 +2214,14 @@ window.__ModuleLoader__.load({
             onClick: () => {
               setOpen(false)
               requestOpenCreateModal(ctx)
+            },
+          },
+          {
+            label: 'New Plain Chat',
+            desc: 'Start without a specific bot',
+            onClick: () => {
+              setOpen(false)
+              ctx.uiWorkspace.startSession()
             },
           },
           {
@@ -1809,12 +2244,12 @@ window.__ModuleLoader__.load({
             {
               ref: btnRef,
               type: 'button',
-              title: 'Bots & Plugins',
+              title: 'Manage bots, plugins, and chats',
               className: 'eb-more-btn' + (wide ? '' : ' eb-more-btn-rail'),
               onClick: toggle,
             },
             h(GridIcon, { size: 15 }),
-            wide ? h('span', null, 'Bots & Plugins') : null,
+            wide ? h('span', null, 'Manage') : null,
           ),
           open
             ? h(
@@ -2206,10 +2641,15 @@ window.__ModuleLoader__.load({
         return hit ? hit.dataUrl : (isEdit && initialBot && initialBot.avatarDataUrl) || null
       }, [customAvatarDataUrl, presetAvatars, avatarChoice, isEdit, initialBot])
 
+      const previewPresetSlug = !customAvatarDataUrl && String(avatarChoice || '').startsWith('preset:')
+        ? String(avatarChoice).slice(7).trim().toLowerCase()
+        : null
+
       const previewBot = {
         name: name.trim() || 'Your New Bot',
         tagline: tagline.trim() || 'Pick a role or describe what it does best.',
         accent,
+        avatar: customAvatarDataUrl ? undefined : avatarChoice,
         avatarDataUrl: previewAvatarUrl,
         permissions: { mode: permMode },
       }
@@ -2351,7 +2791,7 @@ window.__ModuleLoader__.load({
                       ? h(
                           'div',
                           { className: 'eb-field' },
-                          h('label', null, 'Portrait'),
+                          h('label', null, 'Cute Mascot'),
                           h(
                             'div',
                             { className: 'eb-avatar-grid' },
@@ -2367,7 +2807,7 @@ window.__ModuleLoader__.load({
                                     setAvatarChoice(av.id)
                                   },
                                 },
-                                h('img', { src: av.dataUrl, alt: av.label }),
+                                h(CuteBotMascot, { slug: av.slug, size: 44, title: av.label }),
                                 h('span', null, av.label),
                               ),
                             ),
@@ -2564,7 +3004,7 @@ window.__ModuleLoader__.load({
                   'div',
                   { className: 'eb-card-hero', style: { background: 'linear-gradient(155deg, ' + accent + '26 0%, transparent 78%)' } },
                   h('span', { className: 'eb-card-safety' }, h('span', { className: 'eb-dot', style: { background: permissionColor(permMode) } }), permissionShort(permMode)),
-                  h(BotAvatar, { bot: previewBot, size: 78, online: true }),
+                  h(BotAvatar, { bot: previewBot, size: 80, online: true, presetSlug: previewPresetSlug }),
                   h('div', null, h('div', { className: 'eb-card-title' }, previewBot.name), h('p', { className: 'eb-card-tagline' }, previewBot.tagline)),
                 ),
                 h(
