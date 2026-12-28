@@ -549,6 +549,43 @@ window.__ModuleLoader__.load({
   padding: 0;
   justify-content: center;
 }
+/* Hide awkward floating workspace chip above the centered bot hero; bot identity sits cleanly at top-left. */
+[data-conversation-region='chat']:has(.eb-hero-wrap) [class*='_heroWorkspaceRow'] {
+  display: none !important;
+}
+.eb-chat-header-bot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(17, 24, 39, 0.08);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--dsw-alias-label-primary, #111827);
+  font-size: 13px;
+  font-weight: 640;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.eb-chat-header-bot:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.04));
+  border-color: rgba(77, 107, 254, 0.3);
+}
+.eb-chat-header-name {
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.eb-chat-header-pill {
+  font-size: 11px;
+  font-weight: 550;
+  color: #6b7280;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.05);
+  white-space: nowrap;
+}
 .eb-row-avatar {
   width: 18px;
   height: 18px;
@@ -1910,6 +1947,8 @@ button[aria-label^='Context injection'] {
         if (bot) {
           setActiveBotId(bot.id)
           pinSidebarBot(bot.id)
+        } else {
+          setActiveBotId('')
         }
       }, [bot])
 
@@ -3296,6 +3335,52 @@ button[aria-label^='Context injection'] {
       }
     }
 
+    function createChatBotHeader(ctx) {
+      return function ChatBotHeader() {
+        const [bots, setBots] = React.useState(cachedBotsList)
+        const [activeBotId, setActiveId] = React.useState(activeBotIdCache)
+
+        React.useEffect(() => {
+          void ensureBotsLoaded(ctx)
+          const offBots = subscribeBotsCache(setBots)
+          const offActive = subscribeActiveBotId(setActiveId)
+          return () => {
+            offBots()
+            offActive()
+          }
+        }, [])
+
+        const bot = React.useMemo(() => {
+          if (!activeBotId) return null
+          return bots.find((b) => b.id === activeBotId) || null
+        }, [bots, activeBotId])
+
+        if (!bot) return null
+        const badgeText =
+          Array.isArray(bot.workflows) && bot.workflows.length > 0
+            ? bot.workflows[0]
+            : 'Bot'
+
+        return h(
+          'button',
+          {
+            type: 'button',
+            className: 'eb-chat-header-bot',
+            title: 'Open Bots Hub',
+            onClick: () => {
+              const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
+              if (layout && typeof layout.selectPanel === 'function') {
+                layout.selectPanel(PANEL_ID)
+              }
+            },
+          },
+          h(BotAvatar, { bot, size: 22, online: true, compact: true }),
+          h('span', { className: 'eb-chat-header-name' }, bot.name),
+          h('span', { className: 'eb-chat-header-pill' }, badgeText),
+        )
+      }
+    }
+
     const inject = ['slots', 'connection', 'uiWorkspace']
 
     function apply(ctx) {
@@ -3320,6 +3405,22 @@ button[aria-label^='Context injection'] {
         () => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, BotsPage)),
         'ecom-bots: main page',
       )
+
+      const ChatBotHeader = createChatBotHeader(ctx)
+      try {
+        ctx.effect(
+          () =>
+            ctx.slots.inject('conversation.header.leading', () =>
+              ctx.slots.register(
+                { name: 'conversation.header.leading', id: 'ecom-bot-chat-header', order: 5 },
+                ChatBotHeader,
+              ),
+            ),
+          'ecom-bots: chat header bot identity',
+        )
+      } catch {
+        // Optional chat header identity enhancement.
+      }
 
       try {
         if (typeof ctx.inject === 'function') {

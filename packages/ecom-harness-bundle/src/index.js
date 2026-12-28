@@ -100,6 +100,80 @@ export function executeTeamworkCommand(invocation) {
   }
 }
 
+export function buildGrillMePrompt(rawInput = '') {
+  const topic = String(rawInput ?? '').trim()
+  const focusLine = topic
+    ? `Topic for /grill-me: ${topic}`
+    : 'Ask about the most recent goal in this chat (or ask what we are building).'
+
+  return [
+    'Run the `/grill-me` workflow right now (read the `grill-me` skill first).',
+    focusLine,
+    '',
+    'Follow these exact steps:',
+    '1. Ask 3 to 5 crisp, plain-English multiple-choice questions with a recommended default first.',
+    '2. Lock goal, scope, format/style, safety gates, and done criteria.',
+    '3. Present a tight 5-bullet brief and confirm before executing.',
+  ].join('\n')
+}
+
+export function executeGrillMeCommand(invocation) {
+  const prompt = buildGrillMePrompt(invocation?.rawInput)
+  const msg = makeUserMessage(prompt, invocation?.attachments)
+  if (invocation?.agent && typeof invocation.agent.followup === 'function') {
+    invocation.agent.followup(msg)
+  } else if (invocation?.agent && typeof invocation.agent.steer === 'function') {
+    invocation.agent.steer(msg)
+  } else {
+    return {
+      kind: 'error',
+      text: 'Could not dispatch /grill-me to the active agent.',
+    }
+  }
+  const topic = String(invocation?.rawInput ?? '').trim()
+  return {
+    kind: 'success',
+    text: topic ? `Running /grill-me for: ${topic}` : 'Running /grill-me to lock your brief...',
+  }
+}
+
+export function buildSchedulePrompt(rawInput = '') {
+  const task = String(rawInput ?? '').trim()
+  const focusLine = task
+    ? `Schedule request: ${task}`
+    : 'Ask the user what task they want scheduled, how often, and where results should go.'
+
+  return [
+    'Run the `/schedule` workflow right now (read the `automation` skill first).',
+    focusLine,
+    '',
+    'Follow these exact steps:',
+    '1. Confirm the task, timing (with local timezone), bot or universal workflow, and delivery target.',
+    '2. Configure it using `schedule` (or `routine_save` / `routine_toggle` for saved templates).',
+    '3. Verify with a dry run or test check and report the next run time in plain English.',
+  ].join('\n')
+}
+
+export function executeScheduleCommand(invocation) {
+  const prompt = buildSchedulePrompt(invocation?.rawInput)
+  const msg = makeUserMessage(prompt, invocation?.attachments)
+  if (invocation?.agent && typeof invocation.agent.followup === 'function') {
+    invocation.agent.followup(msg)
+  } else if (invocation?.agent && typeof invocation.agent.steer === 'function') {
+    invocation.agent.steer(msg)
+  } else {
+    return {
+      kind: 'error',
+      text: 'Could not dispatch /schedule to the active agent.',
+    }
+  }
+  const task = String(invocation?.rawInput ?? '').trim()
+  return {
+    kind: 'success',
+    text: task ? `Running /schedule for: ${task}` : 'Running /schedule to set up your automation...',
+  }
+}
+
 export function apply(ctx) {
   installAutoIntelligence(ctx)
   if (typeof ctx.inject === 'function') {
@@ -118,6 +192,20 @@ export function apply(ctx) {
         input: { hint: '[describe the big task to split across parallel helpers]', attachments: true },
         handler: (invocation) => executeTeamworkCommand(invocation),
       })
+      cCtx.commands.register({
+        definitionId: 'ecom-dsh-bundle:command-grill-me',
+        name: 'grill-me',
+        description: 'Run a quick 3 to 5 question scoping interview before building',
+        input: { hint: '[what you want to plan or build]', attachments: true },
+        handler: (invocation) => executeGrillMeCommand(invocation),
+      })
+      cCtx.commands.register({
+        definitionId: 'ecom-dsh-bundle:command-schedule',
+        name: 'schedule',
+        description: 'Create, verify, or troubleshoot a recurring task or timer',
+        input: { hint: '[what should run and how often]', attachments: true },
+        handler: (invocation) => executeScheduleCommand(invocation),
+      })
     })
 
     ctx.inject(['systemPrompt'], (spCtx) => {
@@ -130,9 +218,9 @@ export function apply(ctx) {
               [
                 '## Lean Harness MVP (4 Pillars)',
                 '1. **Simple Workspace First:** Work cleanly inside the active workspace folder without extra store-slug or SSOT overhead unless asked.',
-                '2. **Bots & Workflows:** Use dedicated Bots (`bot_list`, `bot_run`, `bot_team_run`, `bot_create`) and n8n-style Workflows (`workflow_list`, `workflow_compile`, `workflow_save`, `workflow_install`) to tie skills and tools into repeatable pipelines.',
+                '2. **Bots & Workflows:** Use dedicated Bots (`bot_list`, `bot_run`, `bot_team_run`, `bot_create`) and n8n-style Workflows (`workflow_list`, `workflow_compile`, `workflow_run`, `workflow_save`, `workflow_install`) to tie skills and tools into repeatable pipelines.',
                 '3. **Composio-First:** Use Composio OAuth (`mcp__composio__load_tools`) for Meta Ads, Shopify, Gmail, Drive, 500+ apps, and saved skills.',
-                '4. **Persistent Browser (CDP 9355), Memory & Safety:** Use `browser_ensure` + `agent-browser --cdp 9355` for web tasks, natural Hermes memory (`memory_write`) + `/learn`, and always pause for explicit approval before spending money, live publishes, refunds, deletes, or external messages.',
+                '4. **Persistent Browser (CDP 9355), Memory & Safety:** Use `browser_ensure` + `agent-browser --cdp 9355` for web tasks, natural Hermes memory (`memory_write`), built-in commands (`/learn`, `/teamwork`, `/grill-me`, `/schedule`, and `visual-brief`), and always pause for explicit approval before spending money, live publishes, refunds, deletes, or external messages.',
               ].join('\n'),
           }),
         'ecom-core: system-prompt guidance',
@@ -152,6 +240,20 @@ export function apply(ctx) {
       description: 'Split a large task across parallel subagents with verification',
       input: { hint: '[describe the big task to split across parallel helpers]', attachments: true },
       handler: (invocation) => executeTeamworkCommand(invocation),
+    })
+    ctx.commands.register({
+      definitionId: 'ecom-dsh-bundle:command-grill-me',
+      name: 'grill-me',
+      description: 'Run a quick 3 to 5 question scoping interview before building',
+      input: { hint: '[what you want to plan or build]', attachments: true },
+      handler: (invocation) => executeGrillMeCommand(invocation),
+    })
+    ctx.commands.register({
+      definitionId: 'ecom-dsh-bundle:command-schedule',
+      name: 'schedule',
+      description: 'Create, verify, or troubleshoot a recurring task or timer',
+      input: { hint: '[what should run and how often]', attachments: true },
+      handler: (invocation) => executeScheduleCommand(invocation),
     })
   }
 }

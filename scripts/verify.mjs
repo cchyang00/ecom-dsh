@@ -155,8 +155,12 @@ mod.apply({
 
 const learnCmd = registeredCmds.get('learn')
 const teamworkCmd = registeredCmds.get('teamwork')
+const grillMeCmd = registeredCmds.get('grill-me')
+const scheduleCmd = registeredCmds.get('schedule')
 assert.ok(learnCmd && learnCmd.name === 'learn', 'expected /learn command to register')
 assert.ok(teamworkCmd && teamworkCmd.name === 'teamwork', 'expected /teamwork command to register')
+assert.ok(grillMeCmd && grillMeCmd.name === 'grill-me', 'expected /grill-me command to register')
+assert.ok(scheduleCmd && scheduleCmd.name === 'schedule', 'expected /schedule command to register')
 assert.ok(corePrompt && corePrompt.name === 'ecom-core', 'expected ecom-core systemPrompt section')
 
 const followups = []
@@ -188,7 +192,7 @@ assert.equal(twRes.kind, 'success')
 assert.equal(twFollowups.length, 1)
 assert.ok(twFollowups[0].content[0].text.includes('subagent-teamwork'))
 
-for (const coreSkill of ['bot-skill-creator', 'workflow-creator', 'subagent-teamwork', 'bot-self-improve', 'learn', 'dsh-plugin-author']) {
+for (const coreSkill of ['bot-skill-creator', 'workflow-creator', 'subagent-teamwork', 'bot-self-improve', 'learn', 'dsh-plugin-author', 'grill-me', 'automation', 'visual-brief']) {
   const skPath = path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', coreSkill, 'SKILL.md')
   assert.ok(fs.existsSync(skPath), `expected core skill ${coreSkill}`)
 }
@@ -199,6 +203,16 @@ assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', '
 assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'bot-self-improve', 'rules.json')))
 assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'bot-self-improve', 'references', 'recursive-loop.md')))
 assert.ok(mod.buildTeamworkPrompt('audit competitors').includes('subagent-teamwork'))
+assert.ok(mod.buildGrillMePrompt('launch plan').includes('grill-me'))
+assert.ok(mod.buildSchedulePrompt('daily check').includes('automation'))
+const gmFollowups = []
+const gmRes = grillMeCmd.handler({ rawInput: 'launch plan', attachments: [], agent: { followup: (m) => gmFollowups.push(m) } })
+assert.equal(gmRes.kind, 'success')
+assert.equal(gmFollowups.length, 1)
+const schFollowups = []
+const schRes = scheduleCmd.handler({ rawInput: 'daily check', attachments: [], agent: { followup: (m) => schFollowups.push(m) } })
+assert.equal(schRes.kind, 'success')
+assert.equal(schFollowups.length, 1)
 
 // Verify Adaptive Auto Intelligence classifier, clamping, mid-turn escalation, and RPC persistence
 const autoIntelMod = await import(
