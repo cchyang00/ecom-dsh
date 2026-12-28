@@ -21,8 +21,8 @@ window.__ModuleLoader__.load({
       }
       .ec-head {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
+        flex-wrap: nowrap;
+        align-items: flex-start;
         justify-content: space-between;
         gap: 12px;
       }
@@ -463,7 +463,7 @@ window.__ModuleLoader__.load({
             { className: 'ec-head' },
             h(
               'div',
-              null,
+              { style: { flex: 1, minWidth: 0 } },
               h(
                 'div',
                 { className: 'ec-title-row' },
@@ -479,7 +479,7 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { className: 'ec-row' },
+              { className: 'ec-row', style: { flexShrink: 0, flexWrap: 'nowrap' } },
               connected
                 ? h(
                     'button',
@@ -659,18 +659,6 @@ window.__ModuleLoader__.load({
                         ),
                     },
                     'Connect Meta Ads',
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'ec-btn ec-btn-sm',
-                      onClick: () =>
-                        startChat(
-                          'List my active Composio connected accounts and saved skills via COMPOSIO_MANAGE_CONNECTIONS(action="list") and COMPOSIO_SEARCH_SKILLS.',
-                        ),
-                    },
-                    'Check Connected Apps & Skills',
                   ),
                 ),
               )

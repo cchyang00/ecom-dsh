@@ -21,8 +21,8 @@ window.__ModuleLoader__.load({
       }
       .ebr-head {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
+        flex-wrap: nowrap;
+        align-items: flex-start;
         justify-content: space-between;
         gap: 12px;
       }
@@ -266,6 +266,7 @@ window.__ModuleLoader__.load({
     function createBrowserSection(ctx) {
       return function BrowserSection() {
         const [status, setStatus] = React.useState(null)
+        const [cooldown, setCooldown] = React.useState(null)
         const [loading, setLoading] = React.useState(true)
         const [busy, setBusy] = React.useState('')
         const [error, setError] = React.useState('')
@@ -277,11 +278,19 @@ window.__ModuleLoader__.load({
           setLoading(true)
           setError('')
           try {
-            const res = await ctx.connection.rpc.call('/ecom-browser', 'status', {})
+            const [res, cdRes] = await Promise.all([
+              ctx.connection.rpc.call('/ecom-browser', 'status', {}),
+              ctx.connection.rpc.call('/ecom-browser', 'cooldown', {
+                action: 'check',
+                site: 'google-flow',
+                targetAction: 'video_draft',
+              }).catch(() => null),
+            ])
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to check browser status')
             }
             setStatus(res.value)
+            if (cdRes && cdRes.ok && cdRes.value) setCooldown(cdRes.value)
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -332,6 +341,47 @@ window.__ModuleLoader__.load({
               setError(t.summary + (t.cliOutputTail ? ' (' + t.cliOutputTail + ')' : ''))
             }
             await loadStatus()
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err))
+          } finally {
+            setBusy('')
+          }
+        }
+
+        const handleOpenFlow = async () => {
+          setBusy('flow')
+          setError('')
+          setNotice('')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-browser', 'openUrl', {
+              url: 'https://labs.google/fx/tools/flow',
+            })
+            if (!res || !res.ok) {
+              throw new Error((res && res.error && res.error.message) || 'Failed to open Google Flow')
+            }
+            setStatus(res.value)
+            setNotice('Opened Google Flow in Persistent Browser.')
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err))
+          } finally {
+            setBusy('')
+          }
+        }
+
+        const handleResetCooldown = async () => {
+          setBusy('resetCooldown')
+          setError('')
+          setNotice('')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-browser', 'cooldown', {
+              action: 'reset',
+              site: 'google-flow',
+            })
+            if (!res || !res.ok) {
+              throw new Error((res && res.error && res.error.message) || 'Failed to reset cooldown')
+            }
+            setCooldown((res.value && res.value.state) || res.value)
+            setNotice('Google Flow cooldown reset.')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -401,7 +451,7 @@ window.__ModuleLoader__.load({
             { className: 'ebr-head' },
             h(
               'div',
-              null,
+              { style: { flex: 1, minWidth: 0 } },
               h(
                 'div',
                 { className: 'ebr-title-row' },
@@ -427,6 +477,7 @@ window.__ModuleLoader__.load({
               {
                 type: 'button',
                 className: 'ebr-btn ebr-btn-sm',
+                style: { flexShrink: 0 },
                 disabled: loading,
                 onClick: loadStatus,
               },
@@ -451,6 +502,16 @@ window.__ModuleLoader__.load({
                   onClick: handleEnsure,
                 },
                 busy === 'ensure' ? 'Starting...' : 'Start / Heal Browser',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ebr-btn ebr-btn-sm',
+                  disabled: Boolean(busy),
+                  onClick: handleOpenFlow,
+                },
+                busy === 'flow' ? 'Opening...' : 'Open Google Flow',
               ),
               h(
                 'button',
@@ -503,6 +564,58 @@ window.__ModuleLoader__.load({
               ),
             ),
             h('p', { className: 'ebr-meta' }, status ? 'Profile: ' + status.profileDir : 'Checking profile...'),
+          ),
+          h(
+            'div',
+            { className: 'ebr-card' },
+            h(
+              'div',
+              { className: 'ebr-row', style: { justifyContent: 'space-between' } },
+              h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                h('h3', { className: 'ebr-card-title' }, 'Pacing & Cooldowns (Google Flow)'),
+                h(
+                  'span',
+                  { className: 'ebr-pill' },
+                  h('span', {
+                    className: 'ebr-dot',
+                    style: {
+                      background:
+                        cooldown && cooldown.allowed === false
+                          ? '#d97706'
+                          : '#10b981',
+                    },
+                  }),
+                  cooldown
+                    ? cooldown.lockoutActive
+                      ? 'Paused · ' + cooldown.waitSeconds + 's'
+                      : cooldown.allowed
+                        ? 'Ready'
+                        : 'Wait ' + cooldown.waitSeconds + 's'
+                    : 'Ready',
+                ),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ebr-btn ebr-btn-sm',
+                  disabled: Boolean(busy),
+                  onClick: handleResetCooldown,
+                },
+                busy === 'resetCooldown' ? 'Resetting...' : 'Reset Cooldown',
+              ),
+            ),
+            h(
+              'p',
+              { className: 'ebr-meta' },
+              'Batch: ' +
+                ((cooldown && cooldown.batchClipsUsed) || 0) +
+                ' / ' +
+                ((cooldown && cooldown.batchCap) || 6) +
+                ' video drafts. Spacing: Images 12s, Video drafts 30s, 720p upscales 18s.',
+            ),
           ),
           tabs.length > 0
             ? h(

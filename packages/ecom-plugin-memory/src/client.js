@@ -110,7 +110,7 @@ window.__ModuleLoader__.load({
       }
       .em-card-head {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
@@ -614,8 +614,8 @@ window.__ModuleLoader__.load({
                     h(
                       'div',
                       { className: 'em-card-head' },
-                      h('h3', { className: 'em-card-title' }, 'User Profile (USER.md)'),
-                      h('span', { className: 'em-meta' }, userText.length + ' / ' + userLimit + ' chars'),
+                      h('h3', { className: 'em-card-title' }, 'Your Preferences'),
+                      h('span', { className: 'em-meta', style: { whiteSpace: 'nowrap', flexShrink: 0 } }, userText.length + ' / ' + userLimit + ' chars'),
                     ),
                     h(
                       'div',
@@ -644,7 +644,7 @@ window.__ModuleLoader__.load({
                           disabled: busy === 'save-user' || userText.length > userLimit,
                           onClick: () => saveFile('user', userText),
                         },
-                        busy === 'save-user' ? 'Saving...' : 'Save USER.md',
+                        busy === 'save-user' ? 'Saving...' : 'Save Preferences',
                       ),
                     ),
                   ),
@@ -654,8 +654,8 @@ window.__ModuleLoader__.load({
                     h(
                       'div',
                       { className: 'em-card-head' },
-                      h('h3', { className: 'em-card-title' }, 'Global Facts (MEMORY.md)'),
-                      h('span', { className: 'em-meta' }, memoryText.length + ' / ' + memLimit + ' chars'),
+                      h('h3', { className: 'em-card-title' }, 'Shared Facts'),
+                      h('span', { className: 'em-meta', style: { whiteSpace: 'nowrap', flexShrink: 0 } }, memoryText.length + ' / ' + memLimit + ' chars'),
                     ),
                     h(
                       'div',
@@ -684,7 +684,7 @@ window.__ModuleLoader__.load({
                           disabled: busy === 'save-memory' || memoryText.length > memLimit,
                           onClick: () => saveFile('memory', memoryText),
                         },
-                        busy === 'save-memory' ? 'Saving...' : 'Save MEMORY.md',
+                        busy === 'save-memory' ? 'Saving...' : 'Save Shared Facts',
                       ),
                     ),
                   ),
@@ -720,7 +720,7 @@ window.__ModuleLoader__.load({
                     'div',
                     { className: 'em-card-head' },
                     h('span', { className: 'em-meta' }, 'Only loaded when chatting inside this project folder.'),
-                    h('span', { className: 'em-meta' }, projectText.length + ' / ' + projLimit + ' chars'),
+                    h('span', { className: 'em-meta', style: { whiteSpace: 'nowrap', flexShrink: 0 } }, projectText.length + ' / ' + projLimit + ' chars'),
                   ),
                   h(
                     'div',
@@ -749,14 +749,14 @@ window.__ModuleLoader__.load({
                         disabled: busy === 'save-project' || projectText.length > projLimit,
                         onClick: () => saveFile('project', projectText),
                       },
-                      busy === 'save-project' ? 'Saving...' : 'Save PROJECT.md',
+                      busy === 'save-project' ? 'Saving...' : 'Save Project Memory',
                     ),
                   ),
                 ),
           h(
             'div',
             { className: 'em-card' },
-            h('h3', { className: 'em-card-title' }, tab === 'project' ? 'Search This Project & Facts (FTS5)' : 'Search Past Chats & Facts (FTS5)'),
+            h('h3', { className: 'em-card-title' }, tab === 'project' ? 'Search This Project & Facts' : 'Search Past Chats & Facts'),
             h(
               'form',
               { className: 'em-row', onSubmit: handleSearch, style: { flexWrap: 'nowrap' } },

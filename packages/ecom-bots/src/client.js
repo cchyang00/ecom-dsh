@@ -663,7 +663,8 @@ button[aria-label*='context used'] {
 button[aria-label^='Usage '] {
   display: none !important;
 }
-button[aria-label^='Context injection'] {
+button[aria-label^='Context injection'],
+[class*='XrJvXW_root'] {
   display: none !important;
 }
 [class*='pXSMma_root']:has(.eb-hero-wrap) [class*='pXSMma_headline'],

@@ -323,7 +323,8 @@ window.__ModuleLoader__.load({
       button[aria-label*='context used'],
       [class*='Q51KRG_root'],
       button[aria-label^='Usage '],
-      button[aria-label^='Context injection'] {
+      button[aria-label^='Context injection'],
+      [class*='XrJvXW_root'] {
         display: none !important;
       }
       [data-slot='conversation.composer.bar'] {
@@ -519,18 +520,18 @@ window.__ModuleLoader__.load({
       const { state, toggle } = useAutoIntel(ctx)
       return h(
         'div',
-        { className: 'eo-card', style: { marginTop: 14 } },
+        { className: 'eo-card eo-card-white' },
         h(
           'div',
           { className: 'eo-row' },
           h(
             'div',
-            null,
+            { style: { flex: 1, minWidth: 200 } },
             h('strong', { style: { fontSize: 14 } }, 'Auto Intelligence'),
             h(
               'div',
-              { className: 'eo-sub' },
-              'Automatically uses light, fast thinking on simple chats and deeper thinking on harder tasks or error recovery to save tokens.',
+              { className: 'eo-note', style: { marginTop: 2 } },
+              'Uses light, fast thinking on simple chats and deeper thinking on harder tasks or error recovery to save tokens.',
             ),
           ),
           h(
@@ -543,6 +544,43 @@ window.__ModuleLoader__.load({
             state.enabled ? 'Auto (Recommended)' : 'Manual',
           ),
         ),
+      )
+    }
+
+    function SafetyIcon(props) {
+      return h(
+        'svg',
+        {
+          width: (props && props.size) || 18,
+          height: (props && props.size) || 18,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.8,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        },
+        h('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' }),
+        h('path', { d: 'm9 12 2 2 4-4' }),
+      )
+    }
+
+    function SetupUpdatesIcon(props) {
+      return h(
+        'svg',
+        {
+          width: (props && props.size) || 18,
+          height: (props && props.size) || 18,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.8,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        },
+        h('path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }),
+        h('polyline', { points: '7 10 12 15 17 10' }),
+        h('line', { x1: 12, y1: 15, x2: 12, y2: 3 }),
       )
     }
 
@@ -1015,6 +1053,12 @@ window.__ModuleLoader__.load({
         return h(
           'div',
           { style: { display: 'flex', flexDirection: 'column', gap: 14 } },
+          h(
+            'div',
+            null,
+            h('h2', { style: { fontSize: 18, fontWeight: 650, margin: 0, letterSpacing: '-0.01em' } }, 'Safety & Undo'),
+            h('p', { className: 'eo-note', style: { marginTop: 2 } }, 'Approve sensitive actions, cap daily spend changes, and undo file edits.'),
+          ),
           msg ? h('div', { className: 'eo-msg' }, msg) : null,
           h(
             'div',
@@ -1272,6 +1316,12 @@ window.__ModuleLoader__.load({
         return h(
           'div',
           { style: { display: 'flex', flexDirection: 'column', gap: 14 } },
+          h(
+            'div',
+            null,
+            h('h2', { style: { fontSize: 18, fontWeight: 650, margin: 0, letterSpacing: '-0.01em' } }, 'Setup & Updates'),
+            h('p', { className: 'eo-note', style: { marginTop: 2 } }, 'Check setup readiness, toggle Auto Intelligence, share 1-line installers, and pull GitHub updates.'),
+          ),
           msg ? h('div', { className: 'eo-msg' }, msg) : null,
           h(
             'div',
@@ -1291,21 +1341,22 @@ window.__ModuleLoader__.load({
               ),
             ),
           ),
+          h(AutoIntelligenceSettingsCard, { ctx }),
           h(
             'div',
             { className: 'eo-card eo-card-white' },
-            h('strong', { style: { fontSize: 14 } }, 'Step 1: Model API Key (Saved Locally)'),
+            h('strong', { style: { fontSize: 14 } }, 'Quick Model API Key (.env)'),
             h(
               'div',
               { className: 'eo-grid-2' },
               h(
                 'select',
                 { className: 'eo-select', value: provider, onChange: (e) => setProvider(e.target.value) },
-                h('option', { value: 'openrouter' }, 'OpenRouter (All Models: DeepSeek, Kimi, Qwen, GLM, Claude, GPT, Gemini)'),
-                h('option', { value: 'kimi-code' }, 'Kimi Code Plan (K3.2 Flash)'),
-                h('option', { value: 'moonshot' }, 'Moonshot API'),
-                h('option', { value: 'alibaba' }, 'Alibaba Coding (Qwen)'),
-                h('option', { value: 'glm' }, 'GLM Coding Plan'),
+                h('option', { value: 'openrouter' }, 'OpenRouter (All Models)'),
+                h('option', { value: 'kimi-code' }, 'Kimi Code Plan (K3.2)'),
+                h('option', { value: 'moonshot' }, 'Moonshot AI (Kimi)'),
+                h('option', { value: 'alibaba' }, 'Alibaba Coding (Qwen4)'),
+                h('option', { value: 'glm' }, 'GLM Coding Plan (GLM-5.4)'),
                 h('option', { value: 'deepseek' }, 'DeepSeek API'),
                 h('option', { value: 'gemini' }, 'Google Gemini API'),
                 h('option', { value: 'openai' }, 'OpenAI API'),
@@ -1319,7 +1370,7 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'eo-btn eo-btn-sm', onClick: testBrowser }, 'Start / Test Browser'),
               h('button', { type: 'button', className: 'eo-btn eo-btn-sm', onClick: openBrowser }, 'Open Browser Sign-In'),
             ),
-            h('p', { className: 'eo-note' }, 'For Meta Ads and Shopify accounts, open ... More -> Settings -> Composio and sign in with 1-click OAuth.'),
+            h('p', { className: 'eo-note' }, 'Or manage individual model providers anytime in Settings -> Models. For Meta Ads and Shopify, use Settings -> Composio.'),
           ),
           remote
             ? h(
@@ -1484,7 +1535,6 @@ window.__ModuleLoader__.load({
                 )
               : null,
           ),
-          h(AutoIntelligenceSettingsCard, { ctx }),
         )
       }
     }
@@ -1516,10 +1566,10 @@ window.__ModuleLoader__.load({
       'mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL', 'mcp__composio__COMPOSIO_MANAGE_CONNECTIONS',
       'mcp__composio__COMPOSIO_SEARCH_SKILLS', 'mcp__composio__COMPOSIO_USE_SKILL',
       'mcp__composio__COMPOSIO_GET_TOOL_SCHEMAS', 'mcp__composio__COMPOSIO_WAIT_FOR_CONNECTIONS',
-      'browser_ensure', 'browser_status', 'browser_open_setup',
+      'browser_ensure', 'browser_status', 'browser_open_setup', 'browser_paced_action', 'browser_pacing_cooldown', 'browser_transfer_media',
       'bot_list', 'bot_inspect', 'bot_run', 'bot_team_run', 'bot_create',
       'bot_update', 'bot_validate', 'bot_set_avatar', 'bot_attach_project', 'bot_team_playbook',
-      'workflow_list', 'workflow_inspect', 'workflow_compile', 'workflow_save', 'workflow_install', 'workflow_delete',
+      'workflow_list', 'workflow_inspect', 'workflow_compile', 'workflow_run', 'workflow_save', 'workflow_install', 'workflow_delete',
       'checkpoint_list', 'checkpoint_create', 'checkpoint_undo', 'safety_guard_status',
       'cua_run_code', 'computer_use_status',
     ]
@@ -1580,7 +1630,13 @@ window.__ModuleLoader__.load({
         if (name.includes('CONNECTIONS') || name === 'composio_reconnect' || name === 'composio_status') return { title: run ? 'Checking connected apps' : 'Checked connected apps', badge: run ? 'Checking' : 'Done' }
         return { title: run ? 'Using connected app' : 'Completed app action', badge: run ? 'Working' : 'Done' }
       }
-      if (name.startsWith('browser_')) return { title: run ? 'Opening Persistent Browser' : 'Persistent Browser ready', badge: run ? 'Opening' : 'Ready' }
+      if (name.startsWith('browser_')) {
+        if (name === 'browser_status') return { title: run ? 'Checking Persistent Browser' : 'Checked Persistent Browser', badge: run ? 'Checking' : 'Done' }
+        if (name === 'browser_paced_action') return { title: run ? 'Clicking in browser (paced)' : 'Browser action done', badge: run ? 'Paced' : 'Done' }
+        if (name === 'browser_pacing_cooldown') return { title: run ? 'Checking cooldown timer' : 'Checked cooldown timer', badge: run ? 'Checking' : 'Safe' }
+        if (name === 'browser_transfer_media') return { title: run ? 'Transferring media file' : 'Saved media file', badge: run ? 'Transferring' : 'Saved' }
+        return { title: run ? 'Opening Persistent Browser' : 'Persistent Browser ready', badge: run ? 'Opening' : 'Ready' }
+      }
       if (name.startsWith('bot_')) {
         if (name === 'bot_list') return { title: run ? 'Checking your bots' : 'Checked your bots', badge: run ? 'Checking' : 'Done' }
         if (name === 'bot_create') return { title: (run ? 'Creating bot: ' : 'Created bot: ') + (args.name || 'new bot'), badge: run ? 'Building' : 'Ready' }
@@ -1592,6 +1648,7 @@ window.__ModuleLoader__.load({
       if (name.startsWith('workflow_')) {
         if (name === 'workflow_list') return { title: run ? 'Checking workflows' : 'Checked workflows', badge: run ? 'Checking' : 'Done' }
         if (name === 'workflow_compile') return { title: run ? 'Compiling workflow blueprint' : 'Compiled workflow blueprint', badge: run ? 'Compiling' : 'Valid' }
+        if (name === 'workflow_run') return { title: run ? 'Running workflow in background' : 'Started workflow subagent', badge: run ? 'In parallel' : 'Started' }
         if (name === 'workflow_install') return { title: run ? 'Installing workflow' : 'Installed workflow', badge: run ? 'Installing' : 'Ready' }
         if (name === 'workflow_save') return { title: run ? 'Saving workflow' : 'Saved workflow', badge: run ? 'Saving' : 'Saved' }
         return { title: run ? 'Reading workflow' : 'Read workflow', badge: run ? 'Reading' : 'Done' }
@@ -1703,7 +1760,7 @@ window.__ModuleLoader__.load({
           () =>
             ctx.slots.inject('settings.section', () =>
               ctx.slots.register(
-                { name: 'settings.section', id: 'ecom-safety-settings', label: 'Safety & Undo', order: 38 },
+                { name: 'settings.section', id: 'ecom-safety-settings', label: () => 'Safety & Undo', order: 38 },
                 SafetySettings,
               ),
             ),
@@ -1711,13 +1768,33 @@ window.__ModuleLoader__.load({
         )
         ctx.effect(
           () =>
+            ctx.slots.inject('settings.section.icon', () =>
+              ctx.slots.register(
+                { name: 'settings.section.icon', id: 'ecom-safety-settings' },
+                SafetyIcon,
+              ),
+            ),
+          'ecom-ops: safety settings icon',
+        )
+        ctx.effect(
+          () =>
             ctx.slots.inject('settings.section', () =>
               ctx.slots.register(
-                { name: 'settings.section', id: 'ecom-remote-settings', label: 'Setup, Install & Updates', order: 40 },
+                { name: 'settings.section', id: 'ecom-remote-settings', label: () => 'Setup & Updates', order: 40 },
                 RemoteSettings,
               ),
             ),
           'ecom-ops: remote settings',
+        )
+        ctx.effect(
+          () =>
+            ctx.slots.inject('settings.section.icon', () =>
+              ctx.slots.register(
+                { name: 'settings.section.icon', id: 'ecom-remote-settings' },
+                SetupUpdatesIcon,
+              ),
+            ),
+          'ecom-ops: remote settings icon',
         )
       } catch {
         // non-fatal
