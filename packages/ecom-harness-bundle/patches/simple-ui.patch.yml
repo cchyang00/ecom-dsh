@@ -41,3 +41,6 @@
 
 - id: deepseek-chat-import
   disabled: true
+
+- id: ui-agent-preset
+  disabled: true

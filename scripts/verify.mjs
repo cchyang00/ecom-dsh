@@ -84,6 +84,7 @@ for (const rowId of [
   'plugin-recommendations',
   'client-ui-plugin-recommendations',
   'deepseek-chat-import',
+  'ui-agent-preset',
 ]) {
   const re = new RegExp(`- id: ${rowId}\\b[\\s\\S]*?(?=\\n- id: |\\n# ==|$)`)
   const m = dumpOut.match(re)
