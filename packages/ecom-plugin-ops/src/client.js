@@ -406,37 +406,27 @@ window.__ModuleLoader__.load({
       .eo-auto-pill {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 4px;
         height: 28px;
-        padding: 0 10px;
-        border-radius: 999px;
-        border: 1px solid var(--dsw-alias-border-l1, rgba(15, 23, 42, 0.12));
+        padding: 0 8px;
+        border-radius: 8px;
+        border: none;
         background: transparent;
-        color: var(--dsw-alias-label-secondary, #64748b);
+        color: var(--dsw-alias-label-secondary, #6b7280);
         font-family: inherit;
-        font-size: 12px;
-        font-weight: 600;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1;
         cursor: pointer;
         white-space: nowrap;
-        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+        transition: background 0.14s ease, color 0.14s ease, opacity 0.14s ease;
       }
       .eo-auto-pill:hover {
         background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.05));
+        color: var(--dsw-alias-label-primary, #111827);
       }
-      .eo-auto-pill-on {
-        border-color: rgba(16, 185, 129, 0.35);
-        background: rgba(16, 185, 129, 0.08);
-        color: #047857;
-      }
-      .eo-auto-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 999px;
-        background: #94a3b8;
-        flex-shrink: 0;
-      }
-      .eo-auto-dot-on {
-        background: #10b981;
+      .eo-auto-pill-off {
+        opacity: 0.65;
       }
     `
 
@@ -516,12 +506,11 @@ window.__ModuleLoader__.load({
           'button',
           {
             type: 'button',
-            className: 'eo-auto-pill' + (state.enabled ? ' eo-auto-pill-on' : ''),
+            className: 'eo-auto-pill' + (state.enabled ? '' : ' eo-auto-pill-off'),
             title,
             onClick: toggle,
           },
-          h('span', { className: 'eo-auto-dot' + (state.enabled ? ' eo-auto-dot-on' : '') }),
-          h('span', null, state.enabled ? 'Auto' : 'Manual'),
+          state.enabled ? 'Auto' : 'Manual',
         )
       }
     }
