@@ -46,16 +46,16 @@
       }
     },
     {
-      "id": "flow-creator-bot",
-      "type": "bot",
-      "title": "Google Flow Creator",
+      "id": "flow-generate",
+      "type": "browser",
+      "title": "Generate in Google Flow",
       "subtitle": "Human-paced clicks & timers",
       "x": 620,
       "y": 155,
       "config": {
-        "botId": "google-flow-creator",
+        "targetUrl": "https://labs.google/fx/tools/flow",
         "toolHint": "browser_paced_action, browser_pacing_cooldown, browser_transfer_media",
-        "instructions": "Delegate to bot google-flow-creator when installed, or run directly using browser_paced_action. Keep only one Google Flow tab open. Use hoverFirst clicks, short randomized 1-3s pauses between every UI step, and human-paced typing for prompts. Upload any staged reference image then immediately clean temp. Draft videos at 360p first, log each submit with browser_pacing_cooldown (action: record), wait patiently for generation, click Download, and ingest finished files with browser_transfer_media (mode: ingest_downloads). Stop immediately if any verification or unusual-activity notice appears.",
+        "instructions": "Keep only one Google Flow tab open. Use browser_paced_action with hoverFirst clicks, short randomized 1-3s pauses between every UI step, and human-paced typing for prompts. Upload any staged reference image then clean temp immediately. Draft videos at 360p first, record each submit via browser_pacing_cooldown (action: record), wait patiently for generation, click Download, and ingest finished files via browser_transfer_media (mode: ingest_downloads). Stop immediately if any login, verification, or unusual-activity prompt appears.",
         "expectedOutput": "Downloaded image or video saved into workspace output folder."
       }
     },
@@ -100,9 +100,9 @@
   "edges": [
     { "id": "e-1", "from": "media-brief", "to": "browser-flow-ready" },
     { "id": "e-2", "from": "media-brief", "to": "cooldown-prep" },
-    { "id": "e-3", "from": "browser-flow-ready", "to": "flow-creator-bot" },
-    { "id": "e-4", "from": "cooldown-prep", "to": "flow-creator-bot" },
-    { "id": "e-5", "from": "flow-creator-bot", "to": "media-verify" },
+    { "id": "e-3", "from": "browser-flow-ready", "to": "flow-generate" },
+    { "id": "e-4", "from": "cooldown-prep", "to": "flow-generate" },
+    { "id": "e-5", "from": "flow-generate", "to": "media-verify" },
     { "id": "e-6", "from": "media-verify", "to": "upscale-approval", "label": "Pass" },
     { "id": "e-7", "from": "upscale-approval", "to": "deliver-media", "label": "Approved" }
   ]

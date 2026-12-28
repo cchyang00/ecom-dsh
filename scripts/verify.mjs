@@ -1150,12 +1150,62 @@ assert.ok(researchWf && researchWf.valid, 'expected valid starter workflow resea
 const flowWf = starterWfs.find((w) => w.id === 'google-flow-media')
 assert.ok(flowWf && flowWf.valid, 'expected valid workflow google-flow-media')
 const fullFlowWf = wfStore.getWorkflow(ROOT_DIR, 'google-flow-media')
-assert.ok(fullFlowWf.nodes.some((n) => n.type === 'bot' && n.config?.botId === 'google-flow-creator'))
+assert.ok(!fullFlowWf.nodes.some((n) => Boolean(n.config?.botId)), 'universal workflow google-flow-media must have zero hardcoded botId nodes')
 assert.ok(fullFlowWf.compiled.markdown.includes('https://labs.google/fx/tools/flow'))
+assert.ok(fullFlowWf.compiled.markdown.includes('browser_paced_action'))
 assert.ok(fullFlowWf.compiled.markdown.includes('HARD VALIDATION GATE'))
 assert.ok(fullFlowWf.compiled.markdown.includes('HUMAN APPROVAL PAUSE'))
 const fullWf = wfStore.getWorkflow(ROOT_DIR, 'research-to-action')
 assert.ok(fullWf.nodes.some((n) => n.type === 'bot' && n.config?.botId === 'harness-builder'))
+const selfCompiled = wfCompiler.compileWorkflowBlueprint(fullWf, { currentBotId: 'harness-builder' })
+assert.ok(selfCompiled.markdown.includes('this is you'), 'must guard against recursive self bot_run')
+const subWfCompiled = wfCompiler.compileWorkflowBlueprint({
+  id: 'parent-sub-test',
+  name: 'Parent Sub Test',
+  nodes: [
+    { id: 't1', type: 'trigger', title: 'Start' },
+    { id: 's1', type: 'subagent', title: 'Run Flow Sub', config: { workflowId: 'google-flow-media', outputLane: 'outputs/clip-1' } },
+  ],
+  edges: [{ id: 'e1', from: 't1', to: 's1' }],
+})
+assert.equal(subWfCompiled.ok, true)
+assert.ok(subWfCompiled.markdown.includes('workflow_run'))
+assert.ok(subWfCompiled.markdown.includes('google-flow-media'))
+assert.ok(subWfCompiled.markdown.includes('outputs/clip-1'))
+
+// Test universal workflow_run activation standalone & with optional botId
+const wfActivations = []
+const mockWfSubagents = {
+  startActivation: async (req) => {
+    wfActivations.push(req)
+    return { name: `wf-run-${wfActivations.length}` }
+  },
+}
+const wfRunStandalone = await wfMod.startWorkflowActivation({
+  root: ROOT_DIR,
+  workflowId: 'google-flow-media',
+  task: 'Generate 1 product hero image in 4:5',
+  outputLane: 'outputs/hero-1',
+  parent: { id: 'p-wf' },
+  signal: new AbortController().signal,
+  subagents: mockWfSubagents,
+})
+assert.equal(wfRunStandalone.kind, 'workflow-activation')
+assert.equal(wfActivations[0].agentPreset, 'standard')
+assert.ok(wfActivations[0].prompt.includes('Google Flow Image & Video'))
+assert.ok(wfActivations[0].prompt.includes('outputs/hero-1'))
+
+const wfRunWithBot = await wfMod.startWorkflowActivation({
+  root: ROOT_DIR,
+  workflowId: 'google-flow-media',
+  task: 'Generate draft clip',
+  botId: 'harness-builder',
+  parent: { id: 'p-wf' },
+  signal: new AbortController().signal,
+  subagents: mockWfSubagents,
+})
+assert.equal(wfRunWithBot.botId, 'harness-builder')
+assert.equal(wfActivations[1].agentPreset, 'bot-harness-builder')
 assert.ok(fullWf.compiled.markdown.includes('HARD VALIDATION GATE'))
 assert.ok(fullWf.compiled.markdown.includes('HUMAN APPROVAL PAUSE'))
 assert.ok(fullWf.compiled.markdown.includes('bot_run'))
@@ -2044,6 +2094,34 @@ try {
     assert.equal(teamV2.verifier.botId, 'harness-builder')
     assert.ok(activationCalls[0].prompt.includes('$39.99'), 'teammate prompt must include shared SSOT.md')
     assert.ok(activationCalls[0].prompt.includes('research/proof.md'), 'teammate prompt must include disjoint output lane')
+
+    // 7. Ad-hoc universal workflow injection via bot_run & bot_team_run
+    activationCalls.length = 0
+    const adHocBotRun = await botTools.get('bot_run').execute(
+      {
+        botId: 'my-global-scout',
+        task: 'Create a quick product photo',
+        workflowId: 'google-flow-media',
+      },
+      { cwd: projA, agent: { id: 'p-1' }, signal: new AbortController().signal },
+    )
+    assert.ok(adHocBotRun.workflowsLoaded.includes('google-flow-media'))
+    assert.ok(activationCalls[0].prompt.includes('Google Flow Image & Video'))
+
+    activationCalls.length = 0
+    await botTools.get('bot_team_run').execute(
+      {
+        assignments: [
+          { botId: 'my-global-scout', task: 'Run Flow step', workflowId: 'google-flow-media', outputPath: 'outputs/flow-a' },
+          { botId: 'store-a-writer', task: 'Write captions', outputPath: 'drafts/cap-a.md' },
+        ],
+      },
+      { cwd: projA, agent: { id: 'p-1' }, signal: new AbortController().signal },
+    )
+    const flowCall = activationCalls.find((c) => c.prompt.includes('Run Flow step'))
+    const capCall = activationCalls.find((c) => c.prompt.includes('Write captions'))
+    assert.ok(flowCall && flowCall.prompt.includes('Google Flow Image & Video'))
+    assert.ok(capCall && !capCall.prompt.includes('Google Flow Image & Video'))
 
     // Cleanup custom bots
     botsStore.deleteBot(ROOT_DIR, 'store-a-writer', { userBotsDir, linksFile })

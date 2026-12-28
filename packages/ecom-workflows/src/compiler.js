@@ -11,7 +11,7 @@ export const NODE_TYPE_META = {
   output: { label: 'Output', color: '#334155', category: 'Output', hint: 'Final verified deliverable and /learn capture' },
 }
 
-export function compileWorkflowBlueprint(workflow, { botsMap = null } = {}) {
+export function compileWorkflowBlueprint(workflow, { botsMap = null, currentBotId = null } = {}) {
   const wf = workflow && typeof workflow === 'object' ? workflow : {}
   const nodes = Array.isArray(wf.nodes) ? wf.nodes : []
   const edges = Array.isArray(wf.edges) ? wf.edges : []
@@ -169,9 +169,18 @@ export function compileWorkflowBlueprint(workflow, { botsMap = null } = {}) {
       if (cfg.outputLane) {
         lines.push(`  - Disjoint Output Lane: \`${cfg.outputLane}\`.`)
       }
+      if (cfg.workflowId) {
+        lines.push(
+          `  - Subagent Universal Workflow: \`${cfg.workflowId}\`. Spawn an isolated subagent via \`workflow_run\` (workflowId: \`${cfg.workflowId}\`${cfg.outputLane ? `, outputLane: \`${cfg.outputLane}\`` : ''}) so it runs this universal workflow cleanly.`,
+        )
+      }
       if (cfg.botId) {
-        const botName = botsMap?.get?.(cfg.botId)?.name || cfg.botId
-        lines.push(`  - Assigned Bot: \`${cfg.botId}\` (${botName}). Run via \`bot_run\` (or parallel \`bot_team_run\` for parallel stages) or its preset \`bot-${cfg.botId}\`.`)
+        if (currentBotId && cfg.botId === currentBotId) {
+          lines.push(`  - Assigned Bot: \`${cfg.botId}\` (this is you). Execute this step directly yourself without spawning a recursive \`bot_run\`.`)
+        } else {
+          const botName = botsMap?.get?.(cfg.botId)?.name || cfg.botId
+          lines.push(`  - Assigned Bot: \`${cfg.botId}\` (${botName}). Run via \`bot_run\` (or parallel \`bot_team_run\` for parallel stages) or its preset \`bot-${cfg.botId}\`.`)
+        }
       }
       if (cfg.toolHint) lines.push(`  - Tool / App: ${cfg.toolHint}`)
       if (cfg.instructions) lines.push(`  - Exact Steps: ${cfg.instructions.replace(/\r?\n/g, ' ')}`)
@@ -204,6 +213,27 @@ export function compileWorkflowBlueprint(workflow, { botsMap = null } = {}) {
     orderedNodeIds: orderedNodes.map((n) => n.id),
     markdown: lines.filter((l) => l !== undefined).join('\n').trim(),
   }
+}
+
+export function buildWorkflowSubagentPrompt(
+  workflow,
+  { task = '', outputLane = '', currentBotId = null, botsMap = null } = {},
+) {
+  const compiled = compileWorkflowBlueprint(workflow, { botsMap, currentBotId })
+  const parts = [
+    'Run this universal workflow stage by stage strictly in order. Never skip validator gates or approval pauses, and never invent file paths or results.',
+    '',
+    compiled.markdown,
+  ]
+  if (outputLane) {
+    parts.push(
+      '',
+      '## Disjoint Output Lane',
+      `Write your deliverable strictly inside \`${String(outputLane).trim()}\` and avoid colliding with parallel tasks.`,
+    )
+  }
+  parts.push('', '## Assigned Inputs & Goal', String(task || 'Execute this workflow carefully.').trim())
+  return parts.join('\n')
 }
 
 export function autoLayoutWorkflow(workflow, { xGap = 280, yGap = 150, startX = 60, startY = 80 } = {}) {

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { autoLayoutWorkflow, compileWorkflowBlueprint } from './compiler.js'
+import { autoLayoutWorkflow, buildWorkflowSubagentPrompt, compileWorkflowBlueprint } from './compiler.js'
 import {
   createStarterWorkflowSpec,
   deleteWorkflow,
@@ -9,6 +9,7 @@ import {
   getWorkflow,
   importWorkflowSpec,
   listWorkflows,
+  sanitizeSlug,
   saveWorkflow,
 } from './store.js'
 
@@ -52,10 +53,80 @@ export function findWorkflowsRoot(hintCwd) {
   return process.cwd()
 }
 
-export async function handleWorkflowsRpc(endpoint, payload, rootOverride) {
+export async function startWorkflowActivation({
+  root,
+  workflowId,
+  task,
+  outputLane = '',
+  botId = '',
+  name,
+  provider,
+  model,
+  parent,
+  signal,
+  subagents,
+} = {}) {
+  const wf = getWorkflow(root, workflowId)
+  if (!wf.compiled || wf.compiled.ok !== true) {
+    const errs = (wf.compiled?.errors || []).join('; ') || 'Workflow failed validation.'
+    throw new Error(`Workflow "${wf.id}" cannot run until errors are fixed: ${errs}`)
+  }
+  if (!subagents) {
+    throw new Error('subagents service is unavailable in this runtime')
+  }
+  if (!parent) {
+    throw new Error('workflow_run requires a calling agent context (exec.agent was undefined)')
+  }
+  const cleanBotId = botId ? sanitizeSlug(botId) : ''
+  const prompt = buildWorkflowSubagentPrompt(wf, {
+    task,
+    outputLane,
+    currentBotId: cleanBotId || null,
+  })
+  const agentPreset = cleanBotId ? `bot-${cleanBotId}` : 'standard'
+  const agentOptions =
+    provider || model
+      ? {
+          ...(provider ? { provider } : {}),
+          ...(model ? { model } : {}),
+        }
+      : undefined
+  const started = await subagents.startActivation({
+    provider: 'spawn',
+    label: `[Workflow: ${wf.name}] ${String(task || '').slice(0, 64)}`,
+    ...(name ? { name } : {}),
+    prompt,
+    parent,
+    agentPreset,
+    ...(agentOptions ? { agentOptions } : {}),
+    signal,
+    delivery: 'parent',
+  })
+  return {
+    kind: 'workflow-activation',
+    name: started.name,
+    workflowId: wf.id,
+    workflowName: wf.name,
+    botId: cleanBotId,
+    outputLane: outputLane ? String(outputLane).trim() : '',
+    stageCount: wf.compiled.stageCount,
+    nodeCount: wf.compiled.nodeCount,
+  }
+}
+
+export async function handleWorkflowsRpc(endpoint, payload, rootOverride, { onChanged = null } = {}) {
   try {
     const root = rootOverride || findWorkflowsRoot()
     const body = payload && typeof payload === 'object' ? payload : {}
+    const emitChange = (id) => {
+      if (typeof onChanged === 'function') {
+        try {
+          onChanged({ workflowId: id })
+        } catch {
+          // non-fatal listener error
+        }
+      }
+    }
 
     if (endpoint === 'list') {
       return { ok: true, value: { workflows: listWorkflows(root) } }
@@ -65,12 +136,15 @@ export async function handleWorkflowsRpc(endpoint, payload, rootOverride) {
     }
     if (endpoint === 'starter') {
       const wf = createStarterWorkflowSpec(body.name || 'New Workflow')
-      return { ok: true, value: saveWorkflow(root, wf) }
+      const saved = saveWorkflow(root, wf)
+      emitChange(saved.id)
+      return { ok: true, value: saved }
     }
     if (endpoint === 'save') {
       const saved = saveWorkflow(root, body.workflow || body, {
         applyAutoLayout: Boolean(body.autoLayout),
       })
+      emitChange(saved.id)
       return { ok: true, value: saved }
     }
     if (endpoint === 'autoLayout') {
@@ -98,10 +172,13 @@ export async function handleWorkflowsRpc(endpoint, payload, rootOverride) {
       const installed = importWorkflowSpec(root, raw, {
         applyAutoLayout: body.autoLayout !== false,
       })
+      emitChange(installed.id)
       return { ok: true, value: installed }
     }
     if (endpoint === 'delete') {
-      return { ok: true, value: deleteWorkflow(root, body.workflowId || body.id) }
+      const deleted = deleteWorkflow(root, body.workflowId || body.id)
+      emitChange(deleted.id)
+      return { ok: true, value: deleted }
     }
     return {
       ok: false,
@@ -123,7 +200,14 @@ export async function handleWorkflowsRpc(endpoint, payload, rootOverride) {
   }
 }
 
-function registerWorkflowTools(tCtx) {
+function registerWorkflowTools(tCtx, rootCtx) {
+  const notifyChanged = (workflowId) => {
+    try {
+      rootCtx?.emit?.('ecom-workflows/changed', { workflowId })
+    } catch {
+      // non-fatal event emit error
+    }
+  }
   tCtx.tools.register(
     defineTool({
       name: 'workflow_list',
@@ -257,8 +341,87 @@ function registerWorkflowTools(tCtx) {
         ],
       },
       async execute(args, exec) {
-        return saveWorkflow(findWorkflowsRoot(exec?.cwd), args, {
+        const saved = saveWorkflow(findWorkflowsRoot(exec?.cwd), args, {
           applyAutoLayout: Boolean(args.autoLayout),
+        })
+        notifyChanged(saved.id)
+        return saved
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'workflow_run',
+      description:
+        'Run any saved universal workflow inside an isolated subagent (like n8n sub-workflows). Works standalone with no bot required, or optionally runs using a chosen botId.',
+      parameters: {
+        workflowId: {
+          type: 'string',
+          required: true,
+          description: 'Universal workflow slug id to run (e.g. google-flow-media).',
+        },
+        task: {
+          type: 'string',
+          required: true,
+          description: 'Goal, inputs, and constraints for this workflow run.',
+        },
+        outputLane: {
+          type: 'string',
+          description: 'Optional disjoint output path or folder owned by this subagent run.',
+        },
+        botId: {
+          type: 'string',
+          description: 'Optional specialist bot slug id to run the workflow as (defaults to standard preset).',
+        },
+        name: {
+          type: 'string',
+          description: 'Optional child agent name.',
+        },
+        provider: {
+          type: 'string',
+          description: 'Optional model provider override.',
+        },
+        model: {
+          type: 'string',
+          description: 'Optional model id override.',
+        },
+      },
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: true,
+          properties: {
+            kind: { type: 'string', required: true },
+            name: { type: 'string', required: true },
+            workflowId: { type: 'string', required: true },
+            workflowName: { type: 'string', required: true },
+            stageCount: { type: 'number', required: true },
+            nodeCount: { type: 'number', required: true },
+          },
+        },
+        render: (_args, value) => [
+          {
+            type: 'text',
+            text: `Started universal workflow "${value.workflowName}" (\`${value.workflowId}\`) in a background subagent (${value.nodeCount} nodes, ${value.stageCount} stages${value.botId ? `, bot: ${value.botId}` : ''}).`,
+          },
+        ],
+      },
+      async execute(args, exec) {
+        const root = findWorkflowsRoot(exec?.cwd)
+        const subagents = rootCtx?.get?.('subagents') ?? tCtx?.get?.('subagents')
+        return startWorkflowActivation({
+          root,
+          workflowId: args.workflowId,
+          task: args.task,
+          outputLane: args.outputLane || '',
+          botId: args.botId || '',
+          name: args.name,
+          provider: args.provider,
+          model: args.model,
+          parent: exec?.agent,
+          signal: exec?.signal,
+          subagents,
         })
       },
     }),
@@ -289,9 +452,11 @@ function registerWorkflowTools(tCtx) {
       async execute(args, exec) {
         const raw = args.url ? await fetchWorkflowJsonFromUrl(args.url) : args.json
         if (!raw) throw new Error('Provide either json or url to install a workflow.')
-        return importWorkflowSpec(findWorkflowsRoot(exec?.cwd), raw, {
+        const installed = importWorkflowSpec(findWorkflowsRoot(exec?.cwd), raw, {
           applyAutoLayout: args.autoLayout !== false,
         })
+        notifyChanged(installed.id)
+        return installed
       },
     }),
   )
@@ -319,7 +484,9 @@ function registerWorkflowTools(tCtx) {
         render: (_args, value) => [{ type: 'text', text: `Deleted workflow \`${value.id}\`.` }],
       },
       async execute(args, exec) {
-        return deleteWorkflow(findWorkflowsRoot(exec?.cwd), args.workflowId)
+        const deleted = deleteWorkflow(findWorkflowsRoot(exec?.cwd), args.workflowId)
+        notifyChanged(deleted.id)
+        return deleted
       },
     }),
   )
@@ -327,7 +494,7 @@ function registerWorkflowTools(tCtx) {
 
 export function apply(ctx) {
   if (typeof ctx.inject === 'function') {
-    ctx.inject(['tools'], (tCtx) => registerWorkflowTools(tCtx))
+    ctx.inject(['tools'], (tCtx) => registerWorkflowTools(tCtx, ctx))
 
     ctx.inject(['systemPrompt'], (spCtx) => {
       spCtx.effect(
@@ -342,8 +509,8 @@ export function apply(ctx) {
                 (w) => `- **${w.name}** (\`${w.id}\`): ${w.nodeCount} nodes, ${w.edgeCount} links${w.description ? `, ${w.description}` : ''}`,
               )
               return [
-                '## Workflows (`workflow_list`, `workflow_inspect`, `workflow_compile`, `workflow_save`, `workflow_install`)',
-                'When asked to run a saved workflow, compile it first with `workflow_compile` and follow every stage, skill, validator gate, and approval pause in order:',
+                '## Universal Workflows (`workflow_list`, `workflow_inspect`, `workflow_compile`, `workflow_run`, `workflow_save`, `workflow_install`)',
+                'Workflows are universal like n8n: any chat, any bot, or any isolated subagent can run them. Compile with `workflow_compile` to run directly, or call `workflow_run` to run a workflow in a background subagent (with or without a botId):',
                 ...lines,
               ].join('\n')
             },
@@ -354,10 +521,18 @@ export function apply(ctx) {
 
     ctx.inject(['connection', 'webServer'], (scope) => {
       scope.connection.rpc.handle('/ecom-workflows', (endpoint, payload) =>
-        handleWorkflowsRpc(endpoint, payload),
+        handleWorkflowsRpc(endpoint, payload, undefined, {
+          onChanged: (info) => {
+            try {
+              ctx.emit?.('ecom-workflows/changed', info)
+            } catch {
+              // non-fatal
+            }
+          },
+        }),
       )
     })
   } else if (ctx.tools) {
-    registerWorkflowTools(ctx)
+    registerWorkflowTools(ctx, ctx)
   }
 }

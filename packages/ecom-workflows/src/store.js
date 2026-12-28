@@ -52,6 +52,7 @@ function normalizeNode(raw, idx) {
       ...(cfg.composioToolkit ? { composioToolkit: String(cfg.composioToolkit).trim() } : {}),
       ...(cfg.targetUrl ? { targetUrl: String(cfg.targetUrl).trim() } : {}),
       ...(cfg.outputLane ? { outputLane: String(cfg.outputLane).trim() } : {}),
+      ...(cfg.workflowId ? { workflowId: sanitizeSlug(cfg.workflowId) } : {}),
       ...(cfg.botId ? { botId: String(cfg.botId).trim() } : {}),
       ...(cfg.toolHint ? { toolHint: String(cfg.toolHint).trim() } : {}),
       ...(cfg.instructions ? { instructions: String(cfg.instructions).trim() } : {}),

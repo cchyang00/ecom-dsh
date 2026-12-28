@@ -96,23 +96,38 @@ async function loadWorkflowCompiler() {
   return cachedWorkflowCompiler
 }
 
-async function loadCompiledWorkflowsForBot(root, bot) {
-  if (!Array.isArray(bot?.workflows) || bot.workflows.length === 0) return []
+async function loadCompiledWorkflowsForBot(root, bot, extraWorkflowIds = []) {
+  const merged = []
+  const seen = new Set()
+  for (const raw of [
+    ...(Array.isArray(bot?.workflows) ? bot.workflows : []),
+    ...(Array.isArray(extraWorkflowIds) ? extraWorkflowIds : []),
+  ]) {
+    const slug = String(raw || '').trim().toLowerCase()
+    if (!slug || seen.has(slug)) continue
+    seen.add(slug)
+    merged.push(slug)
+  }
+  if (merged.length === 0) return { ids: [], markdowns: [] }
   const mod = await loadWorkflowCompiler()
-  if (typeof mod?.compileWorkflowBlueprint !== 'function') return []
-  const out = []
-  for (const slug of bot.workflows) {
+  if (typeof mod?.compileWorkflowBlueprint !== 'function') return { ids: [], markdowns: [] }
+  const loadedIds = []
+  const markdowns = []
+  for (const slug of merged) {
     const wfPath = path.resolve(root, 'workflows', slug, 'workflow.json')
     if (!fs.existsSync(wfPath)) continue
     try {
       const wf = JSON.parse(fs.readFileSync(wfPath, 'utf8'))
-      const compiled = mod.compileWorkflowBlueprint(wf)
-      if (compiled?.markdown) out.push(compiled.markdown)
+      const compiled = mod.compileWorkflowBlueprint(wf, { currentBotId: bot.id })
+      if (compiled?.markdown) {
+        loadedIds.push(slug)
+        markdowns.push(compiled.markdown)
+      }
     } catch {
       // Ignore malformed workflow JSON here; bot_validate reports it explicitly.
     }
   }
-  return out
+  return { ids: loadedIds, markdowns }
 }
 
 export function findBotsRoot(hintCwd) {
@@ -202,14 +217,14 @@ export async function syncBotPresets(agentPresets, rootDir, { includePluginManag
       const botSkillsDir = path.join(botBaseDir, 'skills')
       const skillDirs = fs.existsSync(botSkillsDir) ? [botSkillsDir] : []
       const presetId = bot.presetId || `bot-${bot.id}`
-      const compiledWorkflows = await loadCompiledWorkflowsForBot(root, bot)
+      const compiledInfo = await loadCompiledWorkflowsForBot(root, bot)
       const disposer = await agentPresets.register({
         id: presetId,
         name: bot.name,
         description: bot.tagline || bot.description || `Dedicated bot chat (${bot.id})`,
         order: 100 + i,
         plugins: buildPresetPlugins({
-          personaPrefix: buildBotPersonaPrefix(bot, { compiledWorkflows }),
+          personaPrefix: buildBotPersonaPrefix(bot, { compiledWorkflows: compiledInfo.markdowns }),
           skillDirs,
           compactionConfig: COMPACTION_350K_CONFIG,
           includePluginManager,
@@ -454,7 +469,7 @@ const PERMISSIONS_SCHEMA = {
     'Permission rules ({ mode: read-only|workspace-write|full-with-confirm, requireConfirmFor: string[], rules: string }).',
 }
 
-async function startBotActivation({ root, botId, task, outputPath, sharedSsot, name, provider, model, parent, signal, subagents }) {
+async function startBotActivation({ root, botId, task, outputPath, sharedSsot, workflowIds, name, provider, model, parent, signal, subagents }) {
   const bot = getBot(root, botId, { includeSkillBodies: true })
   if (!subagents) {
     throw new Error('subagents service is unavailable in this runtime')
@@ -475,8 +490,8 @@ async function startBotActivation({ root, botId, task, outputPath, sharedSsot, n
   }
   const fullTask = extra.length > 0 ? `${String(task).trim()}\n\n${extra.join('\n')}` : task
 
-  const compiledWorkflows = await loadCompiledWorkflowsForBot(root, bot)
-  const prompt = buildBotSubagentPrompt(bot, fullTask, { compiledWorkflows })
+  const compiledInfo = await loadCompiledWorkflowsForBot(root, bot, workflowIds)
+  const prompt = buildBotSubagentPrompt(bot, fullTask, { compiledWorkflows: compiledInfo.markdowns })
   const overrideProvider = provider || bot.defaultModel?.provider
   const overrideModel = model || bot.defaultModel?.model
   const agentOptions =
@@ -511,6 +526,7 @@ async function startBotActivation({ root, botId, task, outputPath, sharedSsot, n
     outputPath: outputPath ? String(outputPath).trim() : '',
     taskSummary: String(task).slice(0, 120),
     skillsLoaded: bot.skills.filter((s) => s.found).map((s) => s.name),
+    workflowsLoaded: compiledInfo.ids,
   }
 }
 
@@ -749,6 +765,15 @@ function registerBotTools(tCtx, rootCtx) {
           required: true,
           description: 'Self-contained task prompt for the bot to execute.',
         },
+        workflowId: {
+          type: 'string',
+          description: 'Optional universal workflow slug id to inject for this run (even if not pre-attached to the bot).',
+        },
+        workflowIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional list of universal workflow slug ids to inject for this run.',
+        },
         name: {
           type: 'string',
           description: 'Optional child agent name (lowercase letters, digits, hyphens).',
@@ -784,10 +809,15 @@ function registerBotTools(tCtx, rootCtx) {
       async execute(args, exec) {
         const root = findBotsRoot(exec?.cwd)
         const subagents = rootCtx.get?.('subagents') ?? tCtx.get?.('subagents')
+        const extraWfs = [
+          ...(args.workflowId ? [args.workflowId] : []),
+          ...(Array.isArray(args.workflowIds) ? args.workflowIds : []),
+        ]
         return startBotActivation({
           root,
           botId: args.botId,
           task: args.task,
+          workflowIds: extraWfs,
           name: args.name,
           provider: args.provider,
           model: args.model,
@@ -818,6 +848,8 @@ function registerBotTools(tCtx, rootCtx) {
               botId: { type: 'string', required: true, description: 'Bot slug id to summon.' },
               task: { type: 'string', required: true, description: 'Clear task prompt for this bot.' },
               outputPath: { type: 'string', description: 'Optional disjoint output file path owned by this bot.' },
+              workflowId: { type: 'string', description: 'Optional universal workflow slug id to attach for this teammate run.' },
+              workflowIds: { type: 'array', items: { type: 'string' }, description: 'Optional universal workflow slug ids for this teammate run.' },
               name: { type: 'string', description: 'Optional child agent name.' },
               provider: { type: 'string', description: 'Optional model provider override.' },
               model: { type: 'string', description: 'Optional model id override.' },
@@ -887,6 +919,10 @@ function registerBotTools(tCtx, rootCtx) {
               task: a.task,
               outputPath: a.outputPath || '',
               sharedSsot,
+              workflowIds: [
+                ...(a.workflowId ? [a.workflowId] : []),
+                ...(Array.isArray(a.workflowIds) ? a.workflowIds : []),
+              ],
               name: a.name,
               provider: a.provider,
               model: a.model,
@@ -1201,6 +1237,12 @@ export function apply(ctx) {
           tracker.onCompaction(sid)
         } else if (event.type === 'turn/start') {
           tracker.onTurnStart(sid)
+        }
+      })
+
+      ctx.on('ecom-workflows/changed', () => {
+        if (livePresetSync) {
+          void livePresetSync(findBotsRoot()).catch(() => {})
         }
       })
     }

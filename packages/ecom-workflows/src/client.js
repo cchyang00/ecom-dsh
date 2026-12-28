@@ -33,16 +33,13 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-/* Stack + New Session and Workflows cleanly inside sidebar.session.action. */
+/* Stack + New Session, Bots, and Workflows cleanly inside sidebar.session.action. */
 [data-slot='sidebar.session.action'] {
   display: flex !important;
   flex-direction: column !important;
   gap: 6px !important;
   width: 100% !important;
   box-sizing: border-box !important;
-}
-[data-slot-children='sidebar.session.action'] {
-  display: none !important;
 }
 .ew-side-stack {
   display: flex;
@@ -1395,11 +1392,13 @@ window.__ModuleLoader__.load({
                                 { className: 'ew-node-chip ew-node-chip-bot' },
                                 'Bot: ' + ((bots.find((b) => b.id === cfg.botId) || {}).name || cfg.botId),
                               )
-                            : cfg.skillRef
-                              ? h('span', { className: 'ew-node-chip' }, 'Skill: ' + cfg.skillRef)
-                              : cfg.composioToolkit
-                                ? h('span', { className: 'ew-node-chip ew-node-chip-app' }, cfg.composioToolkit)
-                                : null,
+                            : cfg.workflowId
+                              ? h('span', { className: 'ew-node-chip ew-node-chip-bot' }, 'Workflow: ' + cfg.workflowId)
+                              : cfg.skillRef
+                                ? h('span', { className: 'ew-node-chip' }, 'Skill: ' + cfg.skillRef)
+                                : cfg.composioToolkit
+                                  ? h('span', { className: 'ew-node-chip ew-node-chip-app' }, cfg.composioToolkit)
+                                  : null,
                         ),
                         h('div', {
                           className: 'ew-port ew-port-out',
@@ -1631,15 +1630,36 @@ window.__ModuleLoader__.load({
                       : null,
                     selectedNode.type === 'subagent'
                       ? h(
-                          'div',
-                          { className: 'ew-field' },
-                          h('label', { className: 'ew-label' }, 'Disjoint Output Lane'),
-                          h('input', {
-                            className: 'ew-input',
-                            placeholder: 'e.g. research/competitor-notes.md',
-                            value: (selectedNode.config && selectedNode.config.outputLane) || '',
-                            onChange: (e) => updateSelectedConfig({ outputLane: e.target.value }),
-                          }),
+                          React.Fragment,
+                          null,
+                          h(
+                            'div',
+                            { className: 'ew-field' },
+                            h('label', { className: 'ew-label' }, 'Run Universal Workflow (Optional)'),
+                            h(
+                              'select',
+                              {
+                                className: 'ew-select',
+                                value: (selectedNode.config && selectedNode.config.workflowId) || '',
+                                onChange: (e) => updateSelectedConfig({ workflowId: e.target.value }),
+                              },
+                              h('option', { value: '' }, '(Custom subagent instructions)'),
+                              workflows.map((wf) =>
+                                h('option', { key: wf.id, value: wf.id }, wf.name + ' (' + wf.id + ')'),
+                              ),
+                            ),
+                          ),
+                          h(
+                            'div',
+                            { className: 'ew-field' },
+                            h('label', { className: 'ew-label' }, 'Disjoint Output Lane'),
+                            h('input', {
+                              className: 'ew-input',
+                              placeholder: 'e.g. research/competitor-notes.md',
+                              value: (selectedNode.config && selectedNode.config.outputLane) || '',
+                              onChange: (e) => updateSelectedConfig({ outputLane: e.target.value }),
+                            }),
+                          ),
                         )
                       : null,
                     selectedNode.type === 'validate'

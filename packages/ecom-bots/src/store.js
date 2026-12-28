@@ -1297,7 +1297,12 @@ export function buildBotPersonaPrefix(bot, { compiledWorkflows = [] } = {}) {
   }
 
   if (Array.isArray(compiledWorkflows) && compiledWorkflows.length > 0) {
-    parts.push('', '## Attached Mind-Map Workflows')
+    parts.push(
+      '',
+      '## Attached Universal Workflows (Follow Strictly Stage by Stage)',
+      'These universal workflows are attached to you. Whenever the user\'s request matches an attached workflow, follow EVERY stage, tool, validator gate, and human approval pause strictly in order. Never skip stages or invent file paths. For parallel stages or sub-workflows, call `workflow_run` or `bot_team_run`.',
+      '',
+    )
     for (const wfMarkdown of compiledWorkflows) {
       if (wfMarkdown) parts.push(wfMarkdown, '')
     }

@@ -238,6 +238,7 @@ window.__ModuleLoader__.load({
       'workflow_list',
       'workflow_inspect',
       'workflow_compile',
+      'workflow_run',
       'workflow_save',
       'memory_read',
       'memory_write',
@@ -255,6 +256,9 @@ window.__ModuleLoader__.load({
       'browser_ensure',
       'browser_status',
       'browser_open_setup',
+      'browser_paced_action',
+      'browser_pacing_cooldown',
+      'browser_transfer_media',
       'creative_flow_status',
       'creative_flow_open',
       'creative_stage_upload',
@@ -293,6 +297,77 @@ window.__ModuleLoader__.load({
     let pendingOpenCreate = false
     const openCreateListeners = new Set()
     let inFlightBotsLoad = null
+
+    const PINNED_BOTS_KEY = 'ecom-dsh-sidebar-bots'
+    const DISMISSED_BOTS_KEY = 'ecom-dsh-dismissed-bots'
+    const pinnedBotListeners = new Set()
+
+    function readIdList(key) {
+      try {
+        if (typeof localStorage === 'undefined') return []
+        const raw = localStorage.getItem(key)
+        if (!raw) return []
+        const parsed = JSON.parse(raw)
+        if (!Array.isArray(parsed)) return []
+        return [...new Set(parsed.map((x) => String(x || '').trim()).filter(Boolean))]
+      } catch {
+        return []
+      }
+    }
+
+    function writeIdList(key, ids) {
+      try {
+        if (typeof localStorage === 'undefined') return
+        const clean = [...new Set((Array.isArray(ids) ? ids : []).map((x) => String(x || '').trim()).filter(Boolean))]
+        localStorage.setItem(key, JSON.stringify(clean))
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    let pinnedBotIdsCache = readIdList(PINNED_BOTS_KEY)
+    let dismissedBotIdsCache = readIdList(DISMISSED_BOTS_KEY)
+
+    function notifyPinnedBots() {
+      const snap = { pinned: pinnedBotIdsCache, dismissed: dismissedBotIdsCache }
+      for (const fn of pinnedBotListeners) {
+        try { fn(snap) } catch { /* ignore */ }
+      }
+    }
+
+    function pinSidebarBot(botId) {
+      const id = String(botId || '').trim()
+      if (!id) return
+      let changed = false
+      if (!pinnedBotIdsCache.includes(id)) {
+        pinnedBotIdsCache = [id, ...pinnedBotIdsCache]
+        writeIdList(PINNED_BOTS_KEY, pinnedBotIdsCache)
+        changed = true
+      }
+      if (dismissedBotIdsCache.includes(id)) {
+        dismissedBotIdsCache = dismissedBotIdsCache.filter((x) => x !== id)
+        writeIdList(DISMISSED_BOTS_KEY, dismissedBotIdsCache)
+        changed = true
+      }
+      if (changed) notifyPinnedBots()
+    }
+
+    function unpinSidebarBot(botId) {
+      const id = String(botId || '').trim()
+      if (!id) return
+      pinnedBotIdsCache = pinnedBotIdsCache.filter((x) => x !== id)
+      writeIdList(PINNED_BOTS_KEY, pinnedBotIdsCache)
+      if (!dismissedBotIdsCache.includes(id)) {
+        dismissedBotIdsCache = [...dismissedBotIdsCache, id]
+        writeIdList(DISMISSED_BOTS_KEY, dismissedBotIdsCache)
+      }
+      notifyPinnedBots()
+    }
+
+    function subscribePinnedBots(fn) {
+      pinnedBotListeners.add(fn)
+      return () => pinnedBotListeners.delete(fn)
+    }
 
     function setBotsCache(list, projectsMap, playbooksList) {
       cachedBotsList = Array.isArray(list) ? list : []
@@ -378,6 +453,101 @@ window.__ModuleLoader__.load({
 [data-sidebar-scrollport] button[aria-label='View options']:hover,
 [data-sidebar-scrollport] button[aria-label='Add workspace']:hover {
   opacity: 1;
+}
+/* Clean Grokbot-style Active Bots list under sidebar.session.action */
+.eb-side-bots {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
+  box-sizing: border-box;
+}
+.eb-side-bots-rail {
+  align-items: center;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.eb-side-bots-label {
+  padding: 0 8px 3px;
+  font-size: 10.5px;
+  font-weight: 680;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+}
+.eb-side-bot {
+  width: 100%;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #111827);
+  font-size: 13px;
+  font-weight: 550;
+  font-family: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
+  text-align: left;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.eb-side-bot:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.045));
+}
+.eb-side-bot-active {
+  background: rgba(77, 107, 254, 0.09);
+  border-color: rgba(77, 107, 254, 0.22);
+  font-weight: 640;
+}
+.eb-side-bot-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eb-side-bot-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  flex-shrink: 0;
+}
+.eb-side-bot:hover .eb-side-bot-actions,
+.eb-side-bot:focus-within .eb-side-bot-actions {
+  opacity: 1;
+}
+.eb-side-bot-act {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.eb-side-bot-act:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.eb-side-bot-rail {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
 }
 .eb-row-avatar {
   width: 18px;
@@ -1356,6 +1526,17 @@ button[aria-label^='Context injection'] {
           },
         ]
       }
+      if (Array.isArray(bot.workflows) && bot.workflows.length > 0) {
+        const wfSlug = bot.workflows[0]
+        return [
+          {
+            label: 'Run ' + wfSlug,
+            text: 'Run the ' + wfSlug + ' workflow for me. Ask me for the brief first.',
+          },
+          { label: 'Walk through your steps', text: 'Show me your exact workflow steps in plain English.' },
+          { label: 'Show your skills', text: 'List your baked-in skills and connected tools in a short bullet list.' },
+        ]
+      }
       return [
         { label: 'Start a task', text: 'Let us work on a new task. Ask me the 1-2 quick details you need first.' },
         { label: 'Walk through your steps', text: 'Show me your exact workflow steps in plain English.' },
@@ -1501,6 +1682,7 @@ button[aria-label^='Context injection'] {
         if (name === 'workflow_list') return { title: run ? 'Checking saved workflows' : 'Checked saved workflows', badge: run ? 'Checking' : 'Done' }
         if (name === 'workflow_save') return { title: run ? 'Saving workflow blueprint' : 'Saved workflow blueprint', badge: run ? 'Saving' : 'Saved' }
         if (name === 'workflow_compile') return { title: run ? 'Checking workflow steps' : 'Verified workflow steps', badge: run ? 'Checking' : 'Valid' }
+        if (name === 'workflow_run') return { title: run ? 'Running workflow in background' : 'Started workflow subagent', badge: run ? 'In parallel' : 'Started' }
         return { title: run ? 'Reading workflow blueprint' : 'Read workflow blueprint', badge: run ? 'Reading' : 'Done' }
       }
       if (name.startsWith('memory_')) {
@@ -1517,6 +1699,9 @@ button[aria-label^='Context injection'] {
         return { title: run ? 'Using connected app' : 'Completed app action', badge: run ? 'Working' : 'Done' }
       }
       if (name.startsWith('browser_')) {
+        if (name === 'browser_paced_action') return { title: run ? 'Clicking in browser (paced)' : 'Browser action done', badge: run ? 'Paced' : 'Done' }
+        if (name === 'browser_pacing_cooldown') return { title: run ? 'Checking cooldown timer' : 'Checked cooldown timer', badge: run ? 'Checking' : 'Safe' }
+        if (name === 'browser_transfer_media') return { title: run ? 'Transferring media file' : 'Saved downloaded media', badge: run ? 'Transferring' : 'Saved' }
         return { title: run ? 'Opening web browser' : 'Web browser ready', badge: run ? 'Opening' : 'Ready' }
       }
       if (name.startsWith('creative_')) {
@@ -1722,7 +1907,10 @@ button[aria-label^='Context injection'] {
       }, [bots, presetId])
 
       React.useEffect(() => {
-        if (bot) setActiveBotId(bot.id)
+        if (bot) {
+          setActiveBotId(bot.id)
+          pinSidebarBot(bot.id)
+        }
       }, [bot])
 
       React.useEffect(() => {
@@ -2777,6 +2965,7 @@ button[aria-label^='Context injection'] {
 
         const handleChat = (bot) => {
           setActiveBotId(bot.id)
+          pinSidebarBot(bot.id)
           ctx.uiWorkspace.startSession(undefined, { agentPreset: bot.presetId || 'bot-' + bot.id })
           setInspector(null)
         }
@@ -2785,6 +2974,7 @@ button[aria-label^='Context injection'] {
           const builder = bots.find((b) => b.id === 'harness-builder')
           const presetId = (builder && builder.presetId) || 'bot-harness-builder'
           setActiveBotId('harness-builder')
+          pinSidebarBot('harness-builder')
           pendingAutoPrompt = { presetId, text: GRILL_ME_PROMPT, ts: Date.now() }
           ctx.uiWorkspace.startSession(undefined, { agentPreset: presetId, prompt: GRILL_ME_PROMPT, whenDraftExists: 'replace' })
         }
@@ -2797,6 +2987,7 @@ button[aria-label^='Context injection'] {
           await loadBots()
           if (opts && opts.openChat && res.value) {
             setActiveBotId(res.value.id)
+            pinSidebarBot(res.value.id)
             ctx.uiWorkspace.startSession(undefined, { agentPreset: res.value.presetId || 'bot-' + res.value.id })
           }
           return true
@@ -2935,6 +3126,176 @@ button[aria-label^='Context injection'] {
       }
     }
 
+    function createSidebarActiveBots(ctx, sCtx) {
+      return function SidebarActiveBots({ wide, children }) {
+        const [bots, setBots] = React.useState(cachedBotsList)
+        const [activeBotId, setActiveId] = React.useState(activeBotIdCache)
+        const [pinState, setPinState] = React.useState(() => ({
+          pinned: pinnedBotIdsCache,
+          dismissed: dismissedBotIdsCache,
+        }))
+        const [sessionTick, setSessionTick] = React.useState(0)
+
+        React.useEffect(() => {
+          void ensureBotsLoaded(ctx)
+          const offBots = subscribeBotsCache(setBots)
+          const offActive = subscribeActiveBotId(setActiveId)
+          const offPins = subscribePinnedBots(setPinState)
+          let offSessions = null
+          try {
+            const listObj = sCtx && sCtx.sessions && sCtx.sessions.list
+            if (listObj && typeof listObj.subscribe === 'function') {
+              offSessions = listObj.subscribe(() => setSessionTick((n) => n + 1))
+            }
+          } catch {
+            // optional session list subscription
+          }
+          return () => {
+            offBots()
+            offActive()
+            offPins()
+            if (typeof offSessions === 'function') offSessions()
+          }
+        }, [])
+
+        const sessionRows = React.useMemo(() => {
+          try {
+            const listObj = sCtx && sCtx.sessions && sCtx.sessions.list
+            const snap = listObj && typeof listObj.getSnapshot === 'function' ? listObj.getSnapshot() : null
+            const byId = snap && snap.byId && typeof snap.byId === 'object' ? snap.byId : {}
+            return Object.values(byId).filter((row) => row && !row.archived)
+          } catch {
+            return []
+          }
+        }, [sessionTick])
+
+        const visibleBots = React.useMemo(() => {
+          const orderedIds = []
+          const seen = new Set()
+          const dismissed = new Set(pinState.dismissed || [])
+          const pushId = (id) => {
+            if (!id || seen.has(id) || dismissed.has(id)) return
+            seen.add(id)
+            orderedIds.push(id)
+          }
+          for (const id of pinState.pinned || []) pushId(id)
+          for (const row of sessionRows) {
+            const preset = row && row.projectionValues && row.projectionValues.agentPreset
+            if (typeof preset === 'string' && preset.startsWith('bot-')) {
+              pushId(preset.slice(4))
+            }
+          }
+          return orderedIds
+            .map((id) => bots.find((b) => b.id === id))
+            .filter(Boolean)
+        }, [bots, pinState, sessionRows])
+
+        const openOrResumeBotChat = (bot) => {
+          const preset = bot.presetId || 'bot-' + bot.id
+          setActiveBotId(bot.id)
+          pinSidebarBot(bot.id)
+          try {
+            const matches = sessionRows
+              .filter((row) => row && row.projectionValues && row.projectionValues.agentPreset === preset)
+              .sort((a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0))
+            if (matches.length > 0 && matches[0].id && ctx.uiWorkspace && typeof ctx.uiWorkspace.openSession === 'function') {
+              ctx.uiWorkspace.openSession(matches[0].id)
+              return
+            }
+          } catch {
+            // fall through to startSession
+          }
+          if (ctx.uiWorkspace && typeof ctx.uiWorkspace.startSession === 'function') {
+            ctx.uiWorkspace.startSession(undefined, { agentPreset: preset })
+          }
+        }
+
+        const startNewBotChat = (e, bot) => {
+          e.stopPropagation()
+          const preset = bot.presetId || 'bot-' + bot.id
+          setActiveBotId(bot.id)
+          pinSidebarBot(bot.id)
+          if (ctx.uiWorkspace && typeof ctx.uiWorkspace.startSession === 'function') {
+            ctx.uiWorkspace.startSession(undefined, { agentPreset: preset })
+          }
+        }
+
+        const removeBotFromSidebar = (e, bot) => {
+          e.stopPropagation()
+          unpinSidebarBot(bot.id)
+        }
+
+        const isRail = wide === false
+        return h(
+          React.Fragment,
+          null,
+          children,
+          visibleBots.length > 0
+            ? h(
+                'div',
+                { className: 'eb-side-bots' + (isRail ? ' eb-side-bots-rail' : '') },
+                isRail ? null : h('div', { className: 'eb-side-bots-label' }, 'Active Bots'),
+                visibleBots.map((bot) => {
+                  const isActive = activeBotId === bot.id
+                  return h(
+                    'div',
+                    {
+                      key: bot.id,
+                      role: 'button',
+                      tabIndex: 0,
+                      title: bot.name,
+                      className:
+                        'eb-side-bot' +
+                        (isActive ? ' eb-side-bot-active' : '') +
+                        (isRail ? ' eb-side-bot-rail' : ''),
+                      onClick: () => openOrResumeBotChat(bot),
+                      onKeyDown: (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          openOrResumeBotChat(bot)
+                        }
+                      },
+                    },
+                    h(BotAvatar, { bot, size: isRail ? 26 : 24, online: true, compact: true }),
+                    isRail
+                      ? null
+                      : h(
+                          React.Fragment,
+                          null,
+                          h('span', { className: 'eb-side-bot-name' }, bot.name),
+                          h(
+                            'span',
+                            { className: 'eb-side-bot-actions' },
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'eb-side-bot-act',
+                                title: 'New chat with ' + bot.name,
+                                onClick: (e) => startNewBotChat(e, bot),
+                              },
+                              '+',
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'eb-side-bot-act',
+                                title: 'Remove from sidebar',
+                                onClick: (e) => removeBotFromSidebar(e, bot),
+                              },
+                              'x',
+                            ),
+                          ),
+                        ),
+                  )
+                }),
+              )
+            : null,
+        )
+      }
+    }
+
     const inject = ['slots', 'connection', 'uiWorkspace']
 
     function apply(ctx) {
@@ -2963,6 +3324,18 @@ button[aria-label^='Context injection'] {
       try {
         if (typeof ctx.inject === 'function') {
           ctx.inject(['sessions'], (sCtx) => {
+            const SidebarActiveBots = createSidebarActiveBots(ctx, sCtx)
+            sCtx.effect(
+              () =>
+                sCtx.slots.inject('sidebar.session.action', () =>
+                  sCtx.slots.register(
+                    { name: 'sidebar.session.action', id: 'ecom-sidebar-active-bots', order: 10 },
+                    SidebarActiveBots,
+                  ),
+                ),
+              'ecom-bots: sidebar active bots',
+            )
+
             const SessionRowBotAvatar = createSessionRowBotAvatar(sCtx)
             sCtx.effect(
               () =>
