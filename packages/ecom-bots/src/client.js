@@ -407,7 +407,7 @@ window.__ModuleLoader__.load({
   flex-shrink: 0;
 }
 
-/* Animated real Nano Banana vinyl-toy bot portraits */
+/* Animated minimal 2D geometric bot mascots */
 .eb-avatar-img {
   display: block;
   object-fit: cover;
