@@ -15,23 +15,21 @@ window.__ModuleLoader__.load({
 
     const NODE_TYPES = [
       { type: 'trigger', label: 'Trigger', category: 'Triggers', color: '#4d6bfe', short: 'T', hint: 'Starting goal, inputs, or schedule' },
-      { type: 'skill', label: 'Skill', category: 'Skills & Apps', color: '#7c3aed', short: 'S', hint: 'Composio saved skill or local SKILL.md' },
-      { type: 'composio', label: 'Composio App', category: 'Skills & Apps', color: '#d97706', short: 'C', hint: 'Shopify, Meta Ads, Gmail, Drive, 500+ apps' },
-      { type: 'browser', label: 'Browser', category: 'Browser & Screen', color: '#0284c7', short: 'B', hint: 'Persistent Agent Browser (CDP 9355)' },
-      { type: 'computer-use', label: 'Computer Use', category: 'Browser & Screen', color: '#0d9488', short: 'U', hint: 'Desktop window control' },
+      { type: 'bot', label: 'Bot', category: 'Bots & Skills', color: '#6366f1', short: 'B', hint: 'Delegate step to a dedicated bot' },
+      { type: 'skill', label: 'Skill', category: 'Bots & Skills', color: '#7c3aed', short: 'S', hint: 'Composio saved skill or local SKILL.md' },
+      { type: 'composio', label: 'Composio App', category: 'Apps & Browser', color: '#d97706', short: 'C', hint: 'Shopify, Meta Ads, Gmail, Drive, 500+ apps' },
+      { type: 'browser', label: 'Browser', category: 'Apps & Browser', color: '#0284c7', short: 'W', hint: 'Persistent Agent Browser (CDP 9355)' },
+      { type: 'computer-use', label: 'Computer Use', category: 'Apps & Browser', color: '#0d9488', short: 'U', hint: 'Desktop window control' },
       { type: 'subagent', label: 'Parallel Subagent', category: 'Flow & Safety', color: '#0ea5e9', short: 'P', hint: 'Parallel helper on a disjoint lane' },
       { type: 'validate', label: 'Validator Gate', category: 'Flow & Safety', color: '#059669', short: 'V', hint: 'Hard mechanical verification check' },
       { type: 'approval', label: 'Human Approval', category: 'Flow & Safety', color: '#e11d48', short: 'A', hint: 'Pause for explicit owner confirmation' },
       { type: 'output', label: 'Output', category: 'Output', color: '#334155', short: 'O', hint: 'Final deliverable and /learn capture' },
     ]
     const TYPE_BY_ID = Object.fromEntries(NODE_TYPES.map((t) => [t.type, t]))
-    const LEGACY_TYPE_META = {
-      bot: { type: 'bot', label: 'Agent Step', category: 'Legacy', color: '#6366f1', short: 'A', hint: 'Legacy agent step' },
-    }
-    const PALETTE_CATEGORIES = ['Triggers', 'Skills & Apps', 'Browser & Screen', 'Flow & Safety', 'Output']
+    const PALETTE_CATEGORIES = ['Triggers', 'Bots & Skills', 'Apps & Browser', 'Flow & Safety', 'Output']
 
     function getNodeMeta(type) {
-      return TYPE_BY_ID[type] || LEGACY_TYPE_META[type] || TYPE_BY_ID.skill
+      return TYPE_BY_ID[type] || TYPE_BY_ID.bot
     }
 
     const CSS = `
@@ -338,6 +336,10 @@ window.__ModuleLoader__.load({
   background: rgba(217, 119, 6, 0.12);
   color: #b45309;
 }
+.ew-node-chip-bot {
+  background: rgba(99, 102, 241, 0.12);
+  color: #4338ca;
+}
 .ew-port {
   position: absolute;
   top: 50%;
@@ -634,11 +636,39 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function BotIcon(props) {
+      const sz = (props && props.size) || 15
+      return h(
+        'svg',
+        {
+          width: sz,
+          height: sz,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.9,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        },
+        h('rect', { x: 4, y: 8, width: 16, height: 11, rx: 3 }),
+        h('path', { d: 'M12 4v4' }),
+        h('circle', { cx: 12, cy: 3.5, r: 1 }),
+        h('circle', { cx: 9.5, cy: 13.5, r: 1 }),
+        h('circle', { cx: 14.5, cy: 13.5, r: 1 }),
+      )
+    }
+
     function createSidebarWorkflowButton(ctx) {
       return function SidebarWorkflowButton({ wide }) {
         const startNewChat = () => {
           if (ctx.uiWorkspace && typeof ctx.uiWorkspace.startSession === 'function') {
             ctx.uiWorkspace.startSession()
+          }
+        }
+        const openBots = () => {
+          const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
+          if (layout && typeof layout.selectPanel === 'function') {
+            layout.selectPanel('ecom-bots')
           }
         }
         const openWorkflows = () => {
@@ -667,6 +697,17 @@ window.__ModuleLoader__.load({
             {
               type: 'button',
               className: 'ew-side-btn' + (isRail ? ' ew-side-btn-rail' : ''),
+              title: 'Bots',
+              onClick: openBots,
+            },
+            h(BotIcon, { size: 15 }),
+            isRail ? null : h('span', null, 'Bots'),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'ew-side-btn' + (isRail ? ' ew-side-btn-rail' : ''),
               title: 'Workflows (n8n-style visual builder & installer)',
               onClick: openWorkflows,
             },
@@ -680,6 +721,7 @@ window.__ModuleLoader__.load({
     function createWorkflowsPage(ctx) {
       return function WorkflowsPage() {
         const [workflows, setWorkflows] = React.useState([])
+        const [bots, setBots] = React.useState([])
         const [current, setCurrent] = React.useState(null)
         const [selectedNodeId, setSelectedNodeId] = React.useState('')
         const [selectedEdgeId, setSelectedEdgeId] = React.useState('')
@@ -782,6 +824,12 @@ window.__ModuleLoader__.load({
 
         React.useEffect(() => {
           void refreshList()
+          ctx.connection.rpc
+            .call('/ecom-bots', 'list', {})
+            .then((res) => {
+              if (res && res.ok && Array.isArray(res.value.bots)) setBots(res.value.bots)
+            })
+            .catch(() => {})
           return () => {
             if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
           }
@@ -1312,11 +1360,17 @@ window.__ModuleLoader__.load({
                           { className: 'ew-node-text' },
                           h('div', { className: 'ew-node-title' }, node.title),
                           h('div', { className: 'ew-node-sub' }, node.subtitle || meta.label),
-                          cfg.skillRef
-                            ? h('span', { className: 'ew-node-chip' }, 'Skill: ' + cfg.skillRef)
-                            : cfg.composioToolkit
-                              ? h('span', { className: 'ew-node-chip ew-node-chip-app' }, cfg.composioToolkit)
-                              : null,
+                          cfg.botId
+                            ? h(
+                                'span',
+                                { className: 'ew-node-chip ew-node-chip-bot' },
+                                'Bot: ' + ((bots.find((b) => b.id === cfg.botId) || {}).name || cfg.botId),
+                              )
+                            : cfg.skillRef
+                              ? h('span', { className: 'ew-node-chip' }, 'Skill: ' + cfg.skillRef)
+                              : cfg.composioToolkit
+                                ? h('span', { className: 'ew-node-chip ew-node-chip-app' }, cfg.composioToolkit)
+                                : null,
                         ),
                         h('div', {
                           className: 'ew-port ew-port-out',
@@ -1403,9 +1457,25 @@ window.__ModuleLoader__.load({
                           onChange: (e) => updateSelectedNode({ type: e.target.value }),
                         },
                         NODE_TYPES.map((t) => h('option', { key: t.type, value: t.type }, t.label)),
-                        selectedNode.type === 'bot' ? h('option', { value: 'bot' }, 'Agent Step (Legacy)') : null,
                       ),
                     ),
+                    selectedNode.type === 'bot'
+                      ? h(
+                          'div',
+                          { className: 'ew-field' },
+                          h('label', { className: 'ew-label' }, 'Assigned Bot'),
+                          h(
+                            'select',
+                            {
+                              className: 'ew-select',
+                              value: (selectedNode.config && selectedNode.config.botId) || '',
+                              onChange: (e) => updateSelectedConfig({ botId: e.target.value }),
+                            },
+                            h('option', { value: '' }, '(Any / Default Assistant)'),
+                            bots.map((b) => h('option', { key: b.id, value: b.id }, b.name)),
+                          ),
+                        )
+                      : null,
                     h(
                       'div',
                       { className: 'ew-field' },

@@ -88,10 +88,6 @@ export function getOnboardingStatus({ workspaceRoot = process.cwd(), ctx = null,
   const browserProfileDir = path.join(localAppData, 'ecom-dsh', 'agent-browser-profile')
   const browserReady = fs.existsSync(browserProfileDir)
 
-  const ws = listStoresAndProducts({ workspaceRoot: root, stateFile })
-  const productCount = ws.stores.reduce((sum, s) => sum + s.products.length, 0)
-  const storeReady = productCount > 0
-
   const steps = [
     {
       id: 'model',
@@ -114,12 +110,6 @@ export function getOnboardingStatus({ workspaceRoot = process.cwd(), ctx = null,
         ? 'Browser profile ready'
         : 'Launch Persistent Browser (port 9355) once to keep logins saved across workflows.',
       ready: browserReady,
-    },
-    {
-      id: 'store',
-      title: 'Create First Store & Product',
-      desc: storeReady ? `${productCount} product workspace(s) ready` : 'Set up your first product SSOT and creative folders.',
-      ready: storeReady,
     },
   ]
 

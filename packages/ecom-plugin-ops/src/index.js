@@ -398,113 +398,6 @@ export async function handleOpsRpc(endpoint, payload, opts = {}) {
 function registerOpsTools(tCtx, ctx = null) {
   tCtx.tools.register(
     defineTool({
-      name: 'ecom_workspace_list',
-      description: 'List all stores and products in the workspace plus which store/product is currently active.',
-      parameters: {},
-      output: {
-        schema: { type: 'object', additionalProperties: true },
-        render: (_args, v) => [
-          {
-            type: 'text',
-            text: v.active
-              ? `Active: ${v.active.store}/${v.active.product} (${v.stores.length} store(s))`
-              : `No active product selected (${v.stores.length} store(s)).`,
-          },
-        ],
-      },
-      async execute(_args, exec) {
-        return listStoresAndProducts({ workspaceRoot: exec?.cwd || process.cwd() })
-      },
-    }),
-  )
-
-  tCtx.tools.register(
-    defineTool({
-      name: 'ecom_workspace_create',
-      description: 'Create a new store/product folder with SSOT.md, STATUS.md, research/, storefront/, and creatives/{drafts,ready,launched}/.',
-      parameters: {
-        store: { type: 'string', required: true },
-        product: { type: 'string', required: true },
-        price: { type: 'string' },
-        cogs: { type: 'string' },
-        targetRoas: { type: 'string' },
-        targetCpa: { type: 'string' },
-        offer: { type: 'string' },
-        brandVoice: { type: 'string' },
-        setActive: { type: 'boolean' },
-      },
-      output: {
-        schema: { type: 'object', additionalProperties: true },
-        render: (_args, v) => [{ type: 'text', text: `Created ${v.store}/${v.product} at ${v.relDir}.` }],
-      },
-      async execute(args, exec) {
-        return createStoreProduct({ ...args, workspaceRoot: exec?.cwd || process.cwd() })
-      },
-    }),
-  )
-
-  tCtx.tools.register(
-    defineTool({
-      name: 'ecom_workspace_switch',
-      description: 'Switch the active store/product so all bots share the exact SSOT.md and creative folders.',
-      parameters: {
-        store: { type: 'string', required: true },
-        product: { type: 'string', required: true },
-      },
-      output: {
-        schema: { type: 'object', additionalProperties: true },
-        render: (_args, v) => [
-          { type: 'text', text: v.active ? `Switched active product to ${v.active.store}/${v.active.product}.` : 'Cleared active product.' },
-        ],
-      },
-      async execute(args, exec) {
-        return switchActiveProduct({ ...args, workspaceRoot: exec?.cwd || process.cwd() })
-      },
-    }),
-  )
-
-  tCtx.tools.register(
-    defineTool({
-      name: 'ecom_ssot_read',
-      description: 'Read SSOT.md and STATUS.md for the active (or specified) store/product.',
-      parameters: {
-        store: { type: 'string' },
-        product: { type: 'string' },
-      },
-      output: {
-        schema: { type: 'object', additionalProperties: true },
-        render: (_args, v) => [
-          { type: 'text', text: v.ok ? `${v.store}/${v.product} SSOT:\n${v.ssotContent}` : v.error },
-        ],
-      },
-      async execute(args, exec) {
-        return readProductSsot({ ...args, workspaceRoot: exec?.cwd || process.cwd() })
-      },
-    }),
-  )
-
-  tCtx.tools.register(
-    defineTool({
-      name: 'ecom_ssot_update',
-      description: 'Update SSOT.md and/or STATUS.md for the active (or specified) store/product.',
-      parameters: {
-        store: { type: 'string' },
-        product: { type: 'string' },
-        ssotContent: { type: 'string' },
-        statusContent: { type: 'string' },
-      },
-      output: {
-        schema: { type: 'object', additionalProperties: true },
-        render: (_args, v) => [{ type: 'text', text: `Updated SSOT/Status for ${v.store}/${v.product}.` }],
-      },
-      async execute(args, exec) {
-        return updateProductSsot({ ...args, workspaceRoot: exec?.cwd || process.cwd() })
-      },
-    }),
-  )
-
-  tCtx.tools.register(
-    defineTool({
       name: 'checkpoint_list',
       description: 'List recent automatic file checkpoints available for 1-click Undo / Rewind.',
       parameters: { limit: { type: 'number' } },
@@ -747,16 +640,12 @@ export function apply(ctx) {
           spCtx.systemPrompt.section({
             name: 'ecom-ops',
             order: 42,
-            text: () => {
-              const activeBlock = buildActiveWorkspacePrompt({ workspaceRoot: process.cwd() })
-              const header = [
-                '## Ecom Operations Safety & Organization',
-                '- File edits are automatically snapshotted so the owner can Undo in 1 click via `Manage -> Approvals & Undo`.',
+            text: () =>
+              [
+                '## Safety Checkpoints & Approvals',
+                '- File edits are automatically snapshotted so the owner can Undo in 1 click via `... More -> Settings -> Safety & Undo`.',
                 '- High-risk actions (ad budgets, live publishes, refunds, external messages, destructive deletes, paid API credits) pause for owner approval.',
-                '- Use `ecom_workspace_list`, `ecom_workspace_switch`, `ecom_ssot_read`, and `ecom_ssot_update` to keep product facts accurate.',
-              ].join('\n')
-              return activeBlock ? `${header}\n\n${activeBlock}` : header
-            },
+              ].join('\n'),
           }),
         'ecom-ops: system-prompt guidance and active SSOT',
       )

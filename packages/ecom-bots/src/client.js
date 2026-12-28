@@ -394,30 +394,6 @@ window.__ModuleLoader__.load({
 [data-sidebar-scrollport] button[aria-label='Add workspace']:hover {
   opacity: 1;
 }
-/* Single-row bottom footer combining Manage and More neatly side by side. */
-[class*='_footArea']:has([data-slot='sidebar.footer.action']) {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 4px !important;
-  padding: 6px 8px 8px !important;
-}
-[class*='_footArea']:has([data-slot='sidebar.footer.action']) > [class*='_footerActions'] {
-  flex: 0 0 auto !important;
-  width: auto !important;
-  min-width: 0 !important;
-}
-[class*='_footArea']:has([data-slot='sidebar.footer.action']) > [class*='_settingsArea'] {
-  flex: 0 0 auto !important;
-  width: auto !important;
-  min-width: 0 !important;
-}
-[class*='_collapsed'] [class*='_footArea']:has([data-slot='sidebar.footer.action']) {
-  flex-direction: column !important;
-  justify-content: center !important;
-  padding: 6px 4px 8px !important;
-}
 .eb-row-avatar {
   width: 18px;
   height: 18px;
@@ -429,76 +405,6 @@ window.__ModuleLoader__.load({
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-.eb-more-wrap {
-  position: relative;
-  width: auto;
-}
-.eb-more-btn {
-  width: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 9px;
-  border-radius: 9px;
-  border: none;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary, #6b7280);
-  font-size: 12.5px;
-  font-weight: 550;
-  font-family: inherit;
-  cursor: pointer;
-  box-sizing: border-box;
-  white-space: nowrap;
-}
-.eb-more-btn:hover {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.08));
-  color: var(--dsw-alias-label-primary, #111827);
-}
-.eb-more-btn-rail {
-  width: 34px;
-  height: 34px;
-  justify-content: center;
-  padding: 0;
-}
-.eb-more-menu {
-  position: fixed;
-  z-index: 12000;
-  min-width: 215px;
-  padding: 6px;
-  border-radius: 14px;
-  border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.24));
-  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-base, #ffffff));
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.2);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.eb-more-item {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 8px 10px;
-  border-radius: 9px;
-  border: none;
-  background: transparent;
-  color: var(--dsw-alias-label-primary, #111827);
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-}
-.eb-more-item:hover {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.09));
-}
-.eb-more-item-title {
-  font-size: 13px;
-  font-weight: 600;
-}
-.eb-more-item-desc {
-  font-size: 11px;
-  color: var(--dsw-alias-label-tertiary, #9ca3af);
 }
 
 /* Animated real Nano Banana vinyl-toy bot portraits */
@@ -2817,13 +2723,13 @@ button[aria-label^='Context injection'] {
             h(
               'div',
               { className: 'eb-header' },
-              h('div', null, h('h1', { className: 'eb-title' }, 'Specialists (Optional)'), h('p', { className: 'eb-subtitle' }, 'Your normal chats already have all ecom tools. Build optional specialists here for repeatable roles or parallel teams.')),
+              h('div', null, h('h1', { className: 'eb-title' }, 'Bots'), h('p', { className: 'eb-subtitle' }, 'Build dedicated bots with their own portrait, skills, workflows, and 350k smart memory.')),
               h(
                 'div',
                 { className: 'eb-controls' },
                 bots.length > 1 ? h('input', { className: 'eb-input eb-search', placeholder: 'Search bots...', value: query, onChange: (e) => setQuery(e.target.value) }) : null,
                 h('button', { type: 'button', className: 'eb-btn eb-btn-primary', onClick: handleBuildWithAI }, 'Build in Chat'),
-                h('button', { type: 'button', className: 'eb-btn', onClick: () => setFormModal({ mode: 'create', bot: null }) }, '+ Quick Form'),
+                h('button', { type: 'button', className: 'eb-btn', onClick: () => setFormModal({ mode: 'create', bot: null }) }, '+ New Bot'),
               ),
             ),
             error ? h('div', { className: 'eb-error' }, error) : null,
@@ -2870,7 +2776,27 @@ button[aria-label^='Context injection'] {
                               h('button', { key: sk.name, type: 'button', className: 'eb-skill-pill' + (sk.found ? '' : ' eb-skill-missing'), title: sk.description || sk.name, onClick: (e) => { e.stopPropagation(); openInspector(bot.id, 'skill:' + sk.name) } }, sk.hardEnforced ? h(ShieldIcon) : null, sk.name),
                             ),
                             extraSkills > 0 ? h('span', { className: 'eb-pill-meta' }, '+' + extraSkills) : null,
-                            workflows.length > 0 ? h('span', { className: 'eb-wf-chip' }, workflows[0]) : toolkits.length > 0 ? h('span', { className: 'eb-pill-meta' }, toolkits.length + ' powers') : null,
+                            workflows.length > 0
+                              ? h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'eb-wf-chip',
+                                    title: 'Open in Workflows Studio',
+                                    style: { border: 'none', cursor: 'pointer', fontFamily: 'inherit' },
+                                    onClick: (e) => {
+                                      e.stopPropagation()
+                                      const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
+                                      if (layout && typeof layout.selectPanel === 'function') {
+                                        layout.selectPanel('ecom-workflows')
+                                      }
+                                    },
+                                  },
+                                  workflows[0],
+                                )
+                              : toolkits.length > 0
+                                ? h('span', { className: 'eb-pill-meta' }, toolkits.length + ' powers')
+                                : null,
                           ),
                         ),
                       ),
@@ -2924,43 +2850,11 @@ button[aria-label^='Context injection'] {
       void ensureBotsLoaded(ctx)
 
       const BotsPage = createBotsPage(ctx)
-      const SidebarBottomMore = createSidebarBottomMore(ctx)
 
       ctx.effect(
         () => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, BotsPage)),
         'ecom-bots: main page',
       )
-
-      // Bottom-left Manage menu consolidating Creative Studio, Workspaces, Routines, Approvals, Setup, Plugins, and optional Specialists.
-      try {
-        ctx.effect(
-          () =>
-            ctx.slots.inject('sidebar.footer.action', () =>
-              ctx.slots.register({ name: 'sidebar.footer.action', id: 'ecom-sidebar-more', order: 10 }, SidebarBottomMore),
-            ),
-          'ecom-bots: bottom-left more menu',
-        )
-      } catch {
-        // Non-fatal fallback.
-      }
-
-      // Worker-friendly plain-English tool activity cards (lowest priority shadows built-in rows).
-      try {
-        ctx.effect(
-          () =>
-            ctx.slots.inject('tool.call.toolview', function* () {
-              for (const toolName of WORKER_TOOL_NAMES) {
-                yield ctx.slots.register(
-                  { name: 'tool.call.toolview', key: toolName, priority: -10 },
-                  WorkerToolCard,
-                )
-              }
-            }),
-          'ecom-bots: worker tool activity cards',
-        )
-      } catch {
-        // Non-fatal fallback.
-      }
 
       try {
         if (typeof ctx.inject === 'function') {

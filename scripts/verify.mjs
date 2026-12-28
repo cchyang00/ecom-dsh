@@ -41,6 +41,7 @@ const needles = [
   'ecom-core',
   'ecom-skills',
   'client-ui-connectors',
+  'ecom-bots',
   'ecom-composio',
   'ecom-composio-skills',
   'credentialKey: mcp-client/composio',
@@ -62,7 +63,7 @@ for (const needle of needles) {
     process.exit(1)
   }
 }
-for (const disabledNeedle of ['ecom-bots', 'ecom-creative']) {
+for (const disabledNeedle of ['ecom-creative']) {
   if (dumpOut.includes(disabledNeedle)) {
     console.error(`  SHOULD BE DISABLED: ${disabledNeedle}`)
     process.exit(1)
@@ -469,6 +470,7 @@ const updRes = runNodeScriptOrExit(
 const updInfo = JSON.parse(updRes.stdout)
 for (const expectedBundle of [
   './packages/ecom-harness-bundle',
+  './packages/ecom-bots',
   './packages/ecom-plugin-composio',
   './packages/ecom-plugin-browser',
   './packages/ecom-plugin-computer-use',
@@ -478,11 +480,10 @@ for (const expectedBundle of [
 ]) {
   assert.ok(Array.isArray(updInfo.bundles) && updInfo.bundles.includes(expectedBundle), `expected ${expectedBundle}`)
 }
-for (const offBundle of ['./packages/ecom-bots', './packages/ecom-plugin-creative']) {
+for (const offBundle of ['./packages/ecom-plugin-creative']) {
   assert.ok(!updInfo.bundles.includes(offBundle), `expected ${offBundle} disabled`)
 }
-assert.ok(Array.isArray(updInfo.disabledBundles) && updInfo.disabledBundles.includes('ecom-dsh-bots'))
-assert.ok(updInfo.disabledBundles.includes('ecom-dsh-creative'))
+assert.ok(Array.isArray(updInfo.disabledBundles) && updInfo.disabledBundles.includes('ecom-dsh-creative'))
 
 const scRes = runNodeScriptOrExit(
   path.join(ROOT_DIR, 'scripts', 'install-shortcuts.mjs'),
@@ -835,10 +836,10 @@ const starterWfs = wfStore.listWorkflows(ROOT_DIR)
 const researchWf = starterWfs.find((w) => w.id === 'research-to-action')
 assert.ok(researchWf && researchWf.valid, 'expected valid starter workflow research-to-action')
 const fullWf = wfStore.getWorkflow(ROOT_DIR, 'research-to-action')
-assert.ok(fullWf.nodes.some((n) => n.type === 'skill' && n.config?.skillRef === 'product-ssot-brain'))
+assert.ok(fullWf.nodes.some((n) => n.type === 'bot' && n.config?.botId === 'harness-builder'))
 assert.ok(fullWf.compiled.markdown.includes('HARD VALIDATION GATE'))
 assert.ok(fullWf.compiled.markdown.includes('HUMAN APPROVAL PAUSE'))
-assert.ok(fullWf.compiled.markdown.includes('product-ssot-brain'))
+assert.ok(fullWf.compiled.markdown.includes('bot_run'))
 
 const cyclicCompiled = wfCompiler.compileWorkflowBlueprint({
   id: 'cycle-test',
@@ -1301,7 +1302,9 @@ try {
   delete process.env.KIMI_CODE_API_KEY
   const obStatus = opsOb.getOnboardingStatus({ workspaceRoot: opsWsRoot, stateFile: opsStateFile })
   assert.equal(obStatus.configuredProvider, 'openrouter')
-  assert.equal(obStatus.readyCount >= 2, true)
+  assert.equal(obStatus.total, 3)
+  assert.deepEqual(obStatus.steps.map((s) => s.id), ['model', 'composio', 'browser'])
+  assert.equal(obStatus.readyCount >= 1, true)
   assert.ok(!JSON.stringify(obStatus).includes(fakeOrKey), 'onboarding status must never leak keys')
   assert.ok(!JSON.stringify(obStatus).includes(fakeKey), 'onboarding status must never leak keys')
   console.log('  OK: Routines (3 templates, due check, history), offline SVG QR, and safe onboarding passed')

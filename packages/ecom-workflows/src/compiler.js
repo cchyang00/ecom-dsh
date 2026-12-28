@@ -1,14 +1,14 @@
 export const NODE_TYPE_META = {
   trigger: { label: 'Trigger', color: '#4d6bfe', category: 'Triggers', hint: 'Starting goal, inputs, or schedule' },
-  skill: { label: 'Skill', color: '#7c3aed', category: 'Skills & Apps', hint: 'Composio saved skill or local SKILL.md' },
-  composio: { label: 'Composio App', color: '#d97706', category: 'Skills & Apps', hint: 'Shopify, Meta Ads, Gmail, Drive, 500+ apps' },
-  browser: { label: 'Browser', color: '#0284c7', category: 'Browser & Screen', hint: 'Persistent Agent Browser (CDP 9355)' },
+  bot: { label: 'Bot', color: '#6366f1', category: 'Bots & Skills', hint: 'Delegate step to a dedicated bot' },
+  skill: { label: 'Skill', color: '#7c3aed', category: 'Bots & Skills', hint: 'Composio saved skill or local SKILL.md' },
+  composio: { label: 'Composio App', color: '#d97706', category: 'Apps & Browser', hint: 'Shopify, Meta Ads, Gmail, Drive, 500+ apps' },
+  browser: { label: 'Browser', color: '#0284c7', category: 'Apps & Browser', hint: 'Persistent Agent Browser (CDP 9355)' },
+  'computer-use': { label: 'Computer Use', color: '#0d9488', category: 'Apps & Browser', hint: 'Desktop window control' },
   subagent: { label: 'Parallel Subagent', color: '#0ea5e9', category: 'Flow & Safety', hint: 'Run parallel helper on a disjoint lane' },
-  'computer-use': { label: 'Computer Use', color: '#0d9488', category: 'Browser & Screen', hint: 'Desktop window control' },
   validate: { label: 'Validator Gate', color: '#059669', category: 'Flow & Safety', hint: 'Hard mechanical verification check' },
   approval: { label: 'Human Approval', color: '#e11d48', category: 'Flow & Safety', hint: 'Pause for explicit owner confirmation' },
   output: { label: 'Output', color: '#334155', category: 'Output', hint: 'Final verified deliverable and /learn capture' },
-  bot: { label: 'Agent Step', color: '#6366f1', category: 'Legacy', hidden: true, hint: 'Legacy agent step' },
 }
 
 export function compileWorkflowBlueprint(workflow, { botsMap = null } = {}) {
@@ -171,7 +171,7 @@ export function compileWorkflowBlueprint(workflow, { botsMap = null } = {}) {
       }
       if (cfg.botId) {
         const botName = botsMap?.get?.(cfg.botId)?.name || cfg.botId
-        lines.push(`  - Assigned Agent: \`${cfg.botId}\` (${botName}).`)
+        lines.push(`  - Assigned Bot: \`${cfg.botId}\` (${botName}). Run via \`bot_run\` (or parallel \`bot_team_run\` for parallel stages) or its preset \`bot-${cfg.botId}\`.`)
       }
       if (cfg.toolHint) lines.push(`  - Tool / App: ${cfg.toolHint}`)
       if (cfg.instructions) lines.push(`  - Exact Steps: ${cfg.instructions.replace(/\r?\n/g, ' ')}`)

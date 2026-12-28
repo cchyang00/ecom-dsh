@@ -126,11 +126,11 @@ export function apply(ctx) {
             order: 44,
             text: () =>
               [
-                '## Lean Ecom Harness Core (4 Pillars)',
-                '1. **Workspace & SSOT-First:** Anchor every ecommerce task to the active `stores/<store>/products/<product>/` workspace (`ecom_workspace_list`, `ecom_workspace_create`, `ecom_workspace_switch`, `ecom_ssot_read`, `ecom_ssot_update`). Keep `SSOT.md` and `STATUS.md` (`Work / Last / Next`) up to date and never cross-wire stores or products.',
-                '2. **Composio-First for Meta Ads, Shopify & 500+ Apps:** Keep external apps and custom domain skills in Composio (`mcp__composio__load_tools`). Before multi-step app workflows, check saved skills (`COMPOSIO_SEARCH_SKILLS` -> `COMPOSIO_USE_SKILL`), then run connected tools (`COMPOSIO_SEARCH_TOOLS` -> `COMPOSIO_MULTI_EXECUTE_TOOL`). Use Composio OAuth to connect Meta Ads and Shopify accounts cleanly.',
-                '3. **Persistent Agent Browser (CDP 9355):** Call `browser_ensure` then use `agent-browser --cdp 9355 <cmd>` for Google Flow and web-only tasks. Keep user Chrome and port 9344 untouched, and pause calmly on logins, 2FA, CAPTCHAs, and payments.',
-                '4. **Workflows, Skills, Memory & Safety Gate:** Tie work together using saved visual workflows (`workflow_list`, `workflow_inspect`, `workflow_compile`, `workflow_save`, `workflow_install`), Composio/local skills, natural Hermes memory (`memory_write`), `/learn`, and `/teamwork` (parallel native subagents on disjoint lanes). Always pause for explicit approval before spending money, live publishes, refunds, deletes, or external messages.',
+                '## Lean Harness MVP (4 Pillars)',
+                '1. **Simple Workspace First:** Work cleanly inside the active workspace folder without extra store-slug or SSOT overhead unless asked.',
+                '2. **Bots & Workflows:** Use dedicated Bots (`bot_list`, `bot_run`, `bot_team_run`, `bot_create`) and n8n-style Workflows (`workflow_list`, `workflow_compile`, `workflow_save`, `workflow_install`) to tie skills and tools into repeatable pipelines.',
+                '3. **Composio-First:** Use Composio OAuth (`mcp__composio__load_tools`) for Meta Ads, Shopify, Gmail, Drive, 500+ apps, and saved skills.',
+                '4. **Persistent Browser (CDP 9355), Memory & Safety:** Use `browser_ensure` + `agent-browser --cdp 9355` for web tasks, natural Hermes memory (`memory_write`) + `/learn`, and always pause for explicit approval before spending money, live publishes, refunds, deletes, or external messages.',
               ].join('\n'),
           }),
         'ecom-core: system-prompt guidance',

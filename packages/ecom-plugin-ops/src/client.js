@@ -1001,8 +1001,6 @@ window.__ModuleLoader__.load({
         const [copiedKey, setCopiedKey] = React.useState('')
         const [provider, setProvider] = React.useState('openrouter')
         const [apiKey, setApiKey] = React.useState('')
-        const [storeName, setStoreName] = React.useState('')
-        const [prodName, setProdName] = React.useState('')
         const [msg, setMsg] = React.useState('')
 
         const copyText = async (key, text) => {
@@ -1106,22 +1104,6 @@ window.__ModuleLoader__.load({
           }
         }
 
-        const createFirstStore = async () => {
-          const res = await ctx.connection.rpc.call('/ecom-ops', 'workspace.create', {
-            store: storeName,
-            product: prodName,
-            setActive: true,
-          })
-          if (res && res.ok) {
-            setStoreName('')
-            setProdName('')
-            setMsg('Created ' + res.value.store + '/' + res.value.product + '.')
-            await load()
-          } else {
-            setMsg((res && res.error && res.error.message) || 'Could not create store.')
-          }
-        }
-
         const testBrowser = async () => {
           setMsg('Testing Persistent Browser on port 9355...')
           try {
@@ -1150,7 +1132,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'eo-card eo-card-white' },
-            h('strong', { style: { fontSize: 15 } }, 'Quick Setup Checklist (' + ((status && status.readyCount) || 0) + '/' + ((status && status.total) || 4) + ')'),
+            h('strong', { style: { fontSize: 15 } }, 'Quick Setup Checklist (' + ((status && status.readyCount) || 0) + '/' + ((status && status.total) || 3) + ')'),
             steps.map((st, idx) =>
               h(
                 'div',
@@ -1194,18 +1176,6 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'eo-btn eo-btn-sm', onClick: openBrowser }, 'Open Browser Sign-In'),
             ),
             h('p', { className: 'eo-note' }, 'For Meta Ads and Shopify accounts, open ... More -> Settings -> Composio and sign in with 1-click OAuth.'),
-          ),
-          h(
-            'div',
-            { className: 'eo-card eo-card-white' },
-            h('strong', { style: { fontSize: 14 } }, 'Step 4: First Store & Product'),
-            h(
-              'div',
-              { className: 'eo-grid-2' },
-              h('input', { className: 'eo-input', placeholder: 'Store name (e.g. my-store)', value: storeName, onChange: (e) => setStoreName(e.target.value) }),
-              h('input', { className: 'eo-input', placeholder: 'Product name (e.g. hero-product)', value: prodName, onChange: (e) => setProdName(e.target.value) }),
-            ),
-            h('div', { className: 'eo-btns' }, h('button', { type: 'button', className: 'eo-btn eo-btn-primary eo-btn-sm', onClick: createFirstStore }, 'Create Store & Product')),
           ),
           remote
             ? h(
@@ -1402,12 +1372,9 @@ window.__ModuleLoader__.load({
       'mcp__composio__COMPOSIO_SEARCH_SKILLS', 'mcp__composio__COMPOSIO_USE_SKILL',
       'mcp__composio__COMPOSIO_GET_TOOL_SCHEMAS', 'mcp__composio__COMPOSIO_WAIT_FOR_CONNECTIONS',
       'browser_ensure', 'browser_status', 'browser_open_setup',
-      'creative_flow_status', 'creative_flow_open', 'creative_stage_upload',
-      'creative_cleanup_temp', 'creative_ingest_downloads', 'creative_flow_cooldown',
-      'creative_gallery_list', 'creative_review_decision', 'creative_finish_video',
-      'creative_generate_api', 'creative_tts',
-      'ecom_workspace_list', 'ecom_workspace_create', 'ecom_workspace_switch',
-      'ecom_ssot_read', 'ecom_ssot_update',
+      'bot_list', 'bot_inspect', 'bot_run', 'bot_team_run', 'bot_create',
+      'bot_update', 'bot_validate', 'bot_set_avatar', 'bot_attach_project', 'bot_team_playbook',
+      'workflow_list', 'workflow_inspect', 'workflow_compile', 'workflow_save', 'workflow_install', 'workflow_delete',
       'checkpoint_list', 'checkpoint_create', 'checkpoint_undo', 'safety_guard_status',
       'cua_run_code', 'computer_use_status',
     ]
@@ -1469,8 +1436,21 @@ window.__ModuleLoader__.load({
         return { title: run ? 'Using connected app' : 'Completed app action', badge: run ? 'Working' : 'Done' }
       }
       if (name.startsWith('browser_')) return { title: run ? 'Opening Persistent Browser' : 'Persistent Browser ready', badge: run ? 'Opening' : 'Ready' }
-      if (name.startsWith('creative_')) return { title: run ? 'Running creative step' : 'Finished creative step', badge: run ? 'Working' : 'Done' }
-      if (name.startsWith('ecom_workspace_') || name.startsWith('ecom_ssot_')) return { title: run ? 'Updating store workspace' : 'Store workspace ready', badge: run ? 'Working' : 'Done' }
+      if (name.startsWith('bot_')) {
+        if (name === 'bot_list') return { title: run ? 'Checking your bots' : 'Checked your bots', badge: run ? 'Checking' : 'Done' }
+        if (name === 'bot_create') return { title: (run ? 'Creating bot: ' : 'Created bot: ') + (args.name || 'new bot'), badge: run ? 'Building' : 'Ready' }
+        if (name === 'bot_validate') return { title: run ? 'Verifying bot checks' : 'Verified bot checks', badge: run ? 'Verifying' : 'Checked' }
+        if (name === 'bot_team_run') return { title: run ? 'Running bot team in parallel' : 'Started bot team', badge: run ? 'Starting' : 'In parallel' }
+        if (name === 'bot_run') return { title: (run ? 'Running bot: ' : 'Ran bot: ') + (args.botId || 'bot'), badge: run ? 'Working' : 'Sent' }
+        return { title: run ? 'Updating bot' : 'Updated bot', badge: run ? 'Working' : 'Done' }
+      }
+      if (name.startsWith('workflow_')) {
+        if (name === 'workflow_list') return { title: run ? 'Checking workflows' : 'Checked workflows', badge: run ? 'Checking' : 'Done' }
+        if (name === 'workflow_compile') return { title: run ? 'Compiling workflow blueprint' : 'Compiled workflow blueprint', badge: run ? 'Compiling' : 'Valid' }
+        if (name === 'workflow_install') return { title: run ? 'Installing workflow' : 'Installed workflow', badge: run ? 'Installing' : 'Ready' }
+        if (name === 'workflow_save') return { title: run ? 'Saving workflow' : 'Saved workflow', badge: run ? 'Saving' : 'Saved' }
+        return { title: run ? 'Reading workflow' : 'Read workflow', badge: run ? 'Reading' : 'Done' }
+      }
       if (name.startsWith('checkpoint_')) return { title: name === 'checkpoint_undo' ? (run ? 'Undoing edit' : 'Rewound edit') : (run ? 'Saving checkpoint' : 'Saved checkpoint'), badge: run ? 'Working' : 'Safe' }
       if (name === 'safety_guard_status') return { title: run ? 'Checking spend cap' : 'Checked spend cap', badge: run ? 'Checking' : 'Safe' }
       if (name === 'cua_run_code' || name === 'computer_use_status') return { title: run ? 'Working on screen' : 'Finished screen step', badge: run ? 'On screen' : 'Done' }
@@ -1509,20 +1489,6 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function createStoresSettings(ctx) {
-      return function StoresSettings() {
-        const [ws, setWs] = React.useState(null)
-        const refresh = React.useCallback(async () => {
-          const res = await ctx.connection.rpc.call('/ecom-ops', 'workspace.list', {})
-          if (res && res.ok) setWs(res.value)
-        }, [])
-        React.useEffect(() => {
-          void refresh()
-        }, [refresh])
-        return h(StoreSwitcherModal, { ctx, ws, inline: true, onClose: () => {}, onRefresh: refresh })
-      }
-    }
-
     const inject = ['slots', 'connection', 'uiWorkspace']
 
     function apply(ctx) {
@@ -1539,10 +1505,8 @@ window.__ModuleLoader__.load({
         ensureStyles()
       }
 
-      const RoutinesPage = createRoutinesPage(ctx)
       const SafetyPage = createSafetyPage(ctx)
       const OnboardingPage = createOnboardingPage(ctx)
-      const StoresSettings = createStoresSettings(ctx)
       const SafetySettings = createSafetyContent(ctx)
       const RemoteSettings = createOnboardingContent(ctx)
 
@@ -1563,57 +1527,6 @@ window.__ModuleLoader__.load({
         // non-fatal
       }
 
-      function StoresPage() {
-        const [ws, setWs] = React.useState(null)
-        const refresh = React.useCallback(async () => {
-          const res = await ctx.connection.rpc.call('/ecom-ops', 'workspace.list', {})
-          if (res && res.ok) setWs(res.value)
-        }, [])
-        React.useEffect(() => {
-          void refresh()
-        }, [refresh])
-        return h(
-          'div',
-          { className: 'eo-page' },
-          h(
-            'div',
-            { className: 'eo-wrap' },
-            h(
-              'div',
-              { className: 'eo-head' },
-              h('div', null, h('h1', { className: 'eo-title' }, 'Store Workspaces & SSOT'), h('p', { className: 'eo-sub' }, 'Organize stores, products, SSOT.md ground truth, and creative folders in one place.')),
-            ),
-            h(StoreSwitcherModal, { ctx, ws, inline: true, onClose: () => {}, onRefresh: refresh }),
-          ),
-        )
-      }
-
-      // Periodically publish pending approval count so Manage badge stays accurate without cluttering sidebar.
-      if (typeof ctx.effect === 'function') {
-        ctx.effect(() => {
-          const poll = () => {
-            ctx.connection.rpc
-              .call('/ecom-ops', 'approvals.status', {})
-              .then((res) => {
-                if (res && res.ok && res.value) publishPendingCount(res.value.pendingCount || 0)
-              })
-              .catch(() => {})
-          }
-          poll()
-          const id = setInterval(poll, 20000)
-          return () => clearInterval(id)
-        }, 'ecom-ops: approval badge poller')
-      }
-
-      ctx.effect(
-        () => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'ecom-stores' }, StoresPage)),
-        'ecom-ops: stores page',
-      )
-
-      ctx.effect(
-        () => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ROUTINES }, RoutinesPage)),
-        'ecom-ops: routines page',
-      )
       ctx.effect(
         () => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_SAFETY }, SafetyPage)),
         'ecom-ops: safety page',
@@ -1624,16 +1537,6 @@ window.__ModuleLoader__.load({
       )
 
       try {
-        ctx.effect(
-          () =>
-            ctx.slots.inject('settings.section', () =>
-              ctx.slots.register(
-                { name: 'settings.section', id: 'ecom-stores-settings', label: 'Store Workspaces', order: 37 },
-                StoresSettings,
-              ),
-            ),
-          'ecom-ops: stores settings',
-        )
         ctx.effect(
           () =>
             ctx.slots.inject('settings.section', () =>
