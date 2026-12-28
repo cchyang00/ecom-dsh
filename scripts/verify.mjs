@@ -71,6 +71,32 @@ for (const disabledNeedle of ['ecom-creative']) {
   console.log(`  OK (disabled): ${disabledNeedle}`)
 }
 
+// Verify Antigravity-simple UI patch (extra modes & recommendation clutter disabled, CUA uses standard)
+for (const rowId of [
+  'preset-chat',
+  'preset-ptc',
+  'preset-minimal',
+  'preset-cordis',
+  'action-cards',
+  'client-ui-action-cards',
+  'creation-recommendations',
+  'client-ui-creation-recommendations',
+  'plugin-recommendations',
+  'client-ui-plugin-recommendations',
+  'deepseek-chat-import',
+]) {
+  const re = new RegExp(`- id: ${rowId}\\b[\\s\\S]*?(?=\\n- id: |\\n# ==|$)`)
+  const m = dumpOut.match(re)
+  if (!m || !/\n  disabled: true\b/.test(m[0])) {
+    console.error(`  EXPECTED disabled: true for ${rowId}`)
+    process.exit(1)
+  }
+  console.log(`  OK (simple-ui disabled): ${rowId}`)
+}
+const cuaMatch = dumpOut.match(/- id: cua-windows\b[\s\S]*?(?=\n    - id: |\n- id: |$)/)
+assert.ok(cuaMatch && cuaMatch[0].includes('agentPreset: standard'), 'expected cua-windows to use agentPreset: standard')
+console.log('  OK (simple-ui): cua-windows -> agentPreset: standard')
+
 console.log('\n=== 4. agent-browser version ===')
 runPnpmOrExit(['exec', 'agent-browser', '--version'])
 
@@ -180,13 +206,20 @@ const builder = starterBots.find((b) => b.id === 'harness-builder')
 assert.ok(builder, 'expected Bot Builder (harness-builder) under bots/')
 assert.equal(builder.name, 'Bot Builder', 'expected starter bot renamed to Bot Builder')
 assert.ok(builder.skills.some((s) => s.name === 'bot-skill-creator' && s.found), 'expected bot-skill-creator skill resolved')
-assert.ok(builder.skills.some((s) => s.name === 'workflow-creator' && s.found && s.hardEnforced), 'expected workflow-creator skill resolved and hard-enforced')
 assert.ok(builder.skills.some((s) => s.name === 'subagent-teamwork' && s.found && s.hardEnforced), 'expected subagent-teamwork skill resolved and hard-enforced')
 assert.ok(builder.skills.some((s) => s.name === 'bot-self-improve' && s.found), 'expected bot-self-improve on Bot Builder')
 assert.ok(builder.skills.some((s) => s.name === 'learn' && s.found), 'expected learn skill resolved')
-assert.ok(builder.skills.some((s) => s.name === 'dsh-plugin-author' && s.found), 'expected dsh-plugin-author skill resolved')
 assert.ok(builder.toolkits.length >= 2, 'expected harness-builder toolkits')
 assert.ok(builder.avatarDataUrl && builder.avatarDataUrl.startsWith('data:image/png;base64,'), 'expected harness-builder avatarDataUrl')
+
+const wfBuilder = starterBots.find((b) => b.id === 'workflow-builder')
+assert.ok(wfBuilder, 'expected Workflow Builder (workflow-builder) under bots/')
+assert.equal(wfBuilder.name, 'Workflow Builder')
+assert.ok(wfBuilder.skills.some((s) => s.name === 'workflow-creator' && s.found && s.hardEnforced), 'expected workflow-creator skill resolved and hard-enforced on Workflow Builder')
+assert.ok(wfBuilder.skills.some((s) => s.name === 'subagent-teamwork' && s.found && s.hardEnforced), 'expected subagent-teamwork on Workflow Builder')
+assert.ok(wfBuilder.skills.some((s) => s.name === 'bot-self-improve' && s.found), 'expected bot-self-improve on Workflow Builder')
+assert.ok(wfBuilder.skills.some((s) => s.name === 'learn' && s.found), 'expected learn skill on Workflow Builder')
+assert.ok(wfBuilder.avatarDataUrl && wfBuilder.avatarDataUrl.startsWith('data:image/png;base64,'), 'expected workflow-builder avatarDataUrl')
 const presetAvatars = botsStore.listPresetAvatars({ refresh: true })
 assert.ok(presetAvatars.length === 12, `expected 12 preset avatars, got ${presetAvatars.length}`)
 for (const slug of ['builder', 'researcher', 'strategist', 'writer', 'operator', 'assistant', 'cocoa', 'astro', 'pixel', 'pebble', 'clover', 'cloud']) {
@@ -615,7 +648,56 @@ assert.equal(composioMockState.signedOut, true)
 const skillRes = await composioMod.handleComposioRpc('skill', { slug: 'composio' }, { ctx: mockComposioCtx })
 assert.equal(skillRes.ok, true)
 assert.ok(skillRes.value.content.includes('COMPOSIO_SEARCH_SKILLS'))
-console.log('  OK: ecom-plugin-composio OAuth tools, RPC (startAuth/cancelAuth/signOut), and skill loader passed')
+
+// Mock Composio MCP skill search & pull (no live network call)
+const mockCallMcp = async (toolName, args) => {
+  if (toolName === 'COMPOSIO_SEARCH_SKILLS') {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            skills: [
+              { slug: 'ad-audit-flow', title: 'Ad Audit Flow', summary: 'Checks ad metrics and flags waste.' },
+            ],
+          }),
+        },
+      ],
+    }
+  }
+  if (toolName === 'COMPOSIO_USE_SKILL') {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            slug: args.slug,
+            title: 'Ad Audit Flow',
+            summary: 'Checks ad metrics and flags waste.',
+            markdown: '# Ad Audit Flow\n\n1. Pull campaigns.\n2. Flag bleeders.',
+          }),
+        },
+      ],
+    }
+  }
+  throw new Error(`Unexpected mock tool: ${toolName}`)
+}
+const compSearchRes = await composioMod.handleComposioRpc(
+  'skills.search',
+  { query: 'audit', limit: 5 },
+  { ctx: mockComposioCtx, callMcpTool: mockCallMcp },
+)
+assert.equal(compSearchRes.ok, true)
+assert.equal(compSearchRes.value.skills.length, 1)
+assert.equal(compSearchRes.value.skills[0].slug, 'ad-audit-flow')
+const compPullRes = await composioMod.handleComposioRpc(
+  'skills.pull',
+  { slug: 'ad-audit-flow' },
+  { ctx: mockComposioCtx, callMcpTool: mockCallMcp },
+)
+assert.equal(compPullRes.ok, true)
+assert.ok(compPullRes.value.content.includes('Flag bleeders'))
+console.log('  OK: ecom-plugin-composio OAuth tools, RPC (startAuth/cancelAuth/signOut/skills.search/skills.pull), and skill loader passed')
 
 // 10b. Persistent Browser plugin
 const browserMod = await import(
@@ -920,8 +1002,10 @@ guardMod.observeToolResult({
   result: { ok: true },
   state: gState,
 })
-const wfc = builderFull.skills.find((s) => s.name === 'workflow-creator')
+const wfBuilderFull = botsStore.getBot(ROOT_DIR, 'workflow-builder', { includeSkillBodies: true })
+const wfc = wfBuilderFull.skills.find((s) => s.name === 'workflow-creator')
 assert.ok(wfc && wfc.hardEnforced && wfc.hasRules, 'expected workflow-creator to be hard-enforced')
+assert.ok(Array.isArray(wfc.validators) && wfc.validators.some((v) => v.includes('validate-workflows.mjs')), 'expected validate-workflows.mjs validator')
 guardMod.observeToolResult({
   toolName: 'read_file',
   args: { Path: wfc.skillDir + '/references/workflow-blueprint.md' },
@@ -1413,12 +1497,14 @@ try {
     assert.equal(mastered.height, 1920)
   }
 
-  // Verify the single lean built-in bot (Bot Builder) passes validation cleanly
-  const repoBotDirs = fs.readdirSync(path.join(ROOT_DIR, 'bots'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
-  assert.deepEqual(repoBotDirs, ['harness-builder'], 'main branch must ship only Bot Builder in bots/')
+  // Verify the two lean built-in tool bots (Bot Builder + Workflow Builder) pass validation cleanly
+  const repoBotDirs = fs.readdirSync(path.join(ROOT_DIR, 'bots'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()
+  assert.deepEqual(repoBotDirs, ['harness-builder', 'workflow-builder'], 'main branch must ship Bot Builder and Workflow Builder in bots/')
   const bv = guardMod.runBotValidation(ROOT_DIR, { botId: 'harness-builder' })
   assert.equal(bv.ok, true, `expected Bot Builder to validate, got: ${JSON.stringify(bv.checks.filter((c) => !c.ok))}`)
-  console.log(`  OK: Creative Studio Gallery, HTTP Range 206, API provider, FFmpeg 9:16 (${ffInfo.available ? 'verified' : 'skipped'}), and Bot Builder passed`)
+  const wv = guardMod.runBotValidation(ROOT_DIR, { botId: 'workflow-builder' })
+  assert.equal(wv.ok, true, `expected Workflow Builder to validate, got: ${JSON.stringify(wv.checks.filter((c) => !c.ok))}`)
+  console.log(`  OK: Creative Studio Gallery, HTTP Range 206, API provider, FFmpeg 9:16 (${ffInfo.available ? 'verified' : 'skipped'}), Bot Builder, and Workflow Builder passed`)
 
   console.log('\n=== 20. Hands-free Routine Execution tests ===')
   const opsIndex = await import(
@@ -1638,8 +1724,41 @@ try {
     const projATeam3 = botsStore.listBotsForProject({ workspaceRoot: ROOT_DIR, projectPath: projA, userBotsDir, linksFile })
     assert.ok(!projATeam3.some((b) => b.id === 'my-global-scout'))
 
-    // 4. Bot Builder cannot be deleted; custom bots delete cleanly
+    // 4. Both built-in tool bots cannot be deleted; custom bots delete cleanly
     assert.throws(() => botsStore.deleteBot(ROOT_DIR, 'harness-builder', { userBotsDir, linksFile }), /cannot be deleted/i)
+    assert.throws(() => botsStore.deleteBot(ROOT_DIR, 'workflow-builder', { userBotsDir, linksFile }), /cannot be deleted/i)
+
+    // 4b. Verify /ecom-bots composio.search & composio.bake (pull + refresh) offline
+    const bakeMock = async (toolName, args) => {
+      if (toolName === 'COMPOSIO_SEARCH_SKILLS') {
+        return { content: [{ type: 'text', text: JSON.stringify({ skills: [{ slug: 'sync-skill', title: 'Sync Skill', summary: 'One-click bake.' }] }) }] }
+      }
+      if (toolName === 'COMPOSIO_USE_SKILL') {
+        return { content: [{ type: 'text', text: JSON.stringify({ slug: args.slug, title: 'Sync Skill', summary: 'One-click bake.', markdown: '# Sync Skill\n\nStep 1: Verify.' }) }] }
+      }
+      throw new Error(`Unexpected tool ${toolName}`)
+    }
+    const prevUB = process.env.ECOM_USER_BOTS_DIR
+    const prevLF = process.env.ECOM_PROJECT_BOTS_FILE
+    process.env.ECOM_USER_BOTS_DIR = userBotsDir
+    process.env.ECOM_PROJECT_BOTS_FILE = linksFile
+    try {
+      const bSearch = await botsMod.handleBotsRpc('composio.search', { query: 'sync' }, ROOT_DIR, { callMcpTool: bakeMock })
+      assert.equal(bSearch.ok, true)
+      assert.equal(bSearch.value.connected, true)
+      assert.equal(bSearch.value.skills[0].slug, 'sync-skill')
+
+      const bBake = await botsMod.handleBotsRpc('composio.bake', { botId: 'my-global-scout', slug: 'sync-skill' }, ROOT_DIR, { callMcpTool: bakeMock })
+      assert.equal(bBake.ok, true)
+      assert.ok(bBake.value.bot.skills.some((s) => s.name === 'sync-skill' && s.fromComposio))
+      const availAfterBake = botsStore.listAvailableSkills(ROOT_DIR)
+      assert.ok(availAfterBake.some((s) => s.name === 'sync-skill' && s.fromComposio), 'baked user Composio skill must appear in listAvailableSkills')
+    } finally {
+      if (prevUB === undefined) delete process.env.ECOM_USER_BOTS_DIR
+      else process.env.ECOM_USER_BOTS_DIR = prevUB
+      if (prevLF === undefined) delete process.env.ECOM_PROJECT_BOTS_FILE
+      else process.env.ECOM_PROJECT_BOTS_FILE = prevLF
+    }
 
     // 5. Team playbooks round-trip
     const savedPb = botsStore.saveTeamPlaybook({

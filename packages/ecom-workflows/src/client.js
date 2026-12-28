@@ -722,6 +722,12 @@ window.__ModuleLoader__.load({
       return function WorkflowsPage() {
         const [workflows, setWorkflows] = React.useState([])
         const [bots, setBots] = React.useState([])
+        const [availableSkills, setAvailableSkills] = React.useState([])
+        const [showComposioSkills, setShowComposioSkills] = React.useState(false)
+        const [composioQuery, setComposioQuery] = React.useState('')
+        const [composioResults, setComposioResults] = React.useState([])
+        const [composioMsg, setComposioMsg] = React.useState('')
+        const [composioBusy, setComposioBusy] = React.useState(false)
         const [current, setCurrent] = React.useState(null)
         const [selectedNodeId, setSelectedNodeId] = React.useState('')
         const [selectedEdgeId, setSelectedEdgeId] = React.useState('')
@@ -827,7 +833,10 @@ window.__ModuleLoader__.load({
           ctx.connection.rpc
             .call('/ecom-bots', 'list', {})
             .then((res) => {
-              if (res && res.ok && Array.isArray(res.value.bots)) setBots(res.value.bots)
+              if (res && res.ok) {
+                if (Array.isArray(res.value.bots)) setBots(res.value.bots)
+                if (Array.isArray(res.value.availableSkills)) setAvailableSkills(res.value.availableSkills)
+              }
             })
             .catch(() => {})
           return () => {
@@ -996,12 +1005,32 @@ window.__ModuleLoader__.load({
           }
         }
 
+        const handleSearchComposioSkills = async () => {
+          setComposioBusy(true)
+          setComposioMsg('')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-bots', 'composio.search', { query: composioQuery, limit: 10 })
+            if (!res || !res.ok || !res.value || res.value.connected === false) {
+              setComposioResults([])
+              setComposioMsg((res && res.value && res.value.error) || 'Connect Composio in ... More -> Settings -> Composio.')
+              return
+            }
+            const list = Array.isArray(res.value.skills) ? res.value.skills : []
+            setComposioResults(list)
+            if (list.length === 0) setComposioMsg('No matching Composio skills found.')
+          } catch (err) {
+            setComposioMsg(err instanceof Error ? err.message : String(err))
+          } finally {
+            setComposioBusy(false)
+          }
+        }
+
         const handleBuildInChat = () => {
           setShowInstall(false)
           ctx.uiWorkspace.startSession(undefined, {
-            agentPreset: 'standard',
+            agentPreset: 'bot-workflow-builder',
             prompt:
-              'Help me build and save a new n8n-style workflow using workflow_save. Ask me: (1) the trigger and final goal, (2) which Composio/local skills or apps (Shopify, Meta Ads, etc.) to tie together, (3) any Persistent Browser or parallel subagent steps, and (4) validator gates and human approval pauses.',
+              'Help me build and save a new n8n-style workflow using workflow_save with autoLayout: true. Ask me the 4 quick questions first.',
             whenDraftExists: 'replace',
           })
         }
@@ -1500,13 +1529,78 @@ window.__ModuleLoader__.load({
                       ? h(
                           'div',
                           { className: 'ew-field' },
-                          h('label', { className: 'ew-label' }, 'Skill Slug / Composio ID'),
+                          h('label', { className: 'ew-label' }, 'Assigned Skill'),
+                          h(
+                            'select',
+                            {
+                              className: 'ew-select',
+                              value:
+                                availableSkills.some((s) => s.name === ((selectedNode.config && selectedNode.config.skillRef) || ''))
+                                  ? selectedNode.config.skillRef
+                                  : '__custom__',
+                              onChange: (e) => {
+                                if (e.target.value !== '__custom__') updateSelectedConfig({ skillRef: e.target.value })
+                              },
+                            },
+                            h('option', { value: '__custom__' }, 'Custom / Composio slug...'),
+                            availableSkills.map((sk) =>
+                              h('option', { key: sk.name, value: sk.name }, sk.name + (sk.fromComposio ? ' (Composio)' : '')),
+                            ),
+                          ),
                           h('input', {
                             className: 'ew-input',
-                            placeholder: 'e.g. winning-statics or product-ssot-brain',
+                            style: { marginTop: 6 },
+                            placeholder: 'e.g. meta-campaign-architecture',
                             value: (selectedNode.config && selectedNode.config.skillRef) || '',
                             onChange: (e) => updateSelectedConfig({ skillRef: e.target.value }),
                           }),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'ew-btn ew-btn-sm',
+                              style: { marginTop: 6, alignSelf: 'flex-start' },
+                              onClick: () => setShowComposioSkills(!showComposioSkills),
+                            },
+                            showComposioSkills ? 'Hide Composio Search' : 'Browse Composio',
+                          ),
+                          showComposioSkills
+                            ? h(
+                                'div',
+                                { style: { marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 } },
+                                h(
+                                  'div',
+                                  { style: { display: 'flex', gap: 6 } },
+                                  h('input', {
+                                    className: 'ew-input',
+                                    placeholder: 'Search Composio skills...',
+                                    value: composioQuery,
+                                    onChange: (e) => setComposioQuery(e.target.value),
+                                    onKeyDown: (e) => { if (e.key === 'Enter') void handleSearchComposioSkills() },
+                                  }),
+                                  h('button', { type: 'button', className: 'ew-btn ew-btn-sm', disabled: composioBusy, onClick: handleSearchComposioSkills }, composioBusy ? '...' : 'Go'),
+                                ),
+                                composioMsg ? h('div', { style: { fontSize: 11.5, color: '#64748b' } }, composioMsg) : null,
+                                composioResults.map((sk) =>
+                                  h(
+                                    'button',
+                                    {
+                                      key: sk.slug,
+                                      type: 'button',
+                                      className: 'ew-link-row',
+                                      style: { cursor: 'pointer', textAlign: 'left', border: '1px solid #e2e8f0', background: '#ffffff' },
+                                      onClick: () => {
+                                        updateSelectedConfig({ skillRef: sk.slug })
+                                        setShowComposioSkills(false)
+                                        notify('Assigned skill "' + sk.slug + '"')
+                                      },
+                                    },
+                                    h('span', { style: { fontWeight: 600, fontSize: 12 } }, sk.title || sk.slug),
+                                    h('span', { style: { fontSize: 11, color: '#4f46e5' } }, 'Use'),
+                                  ),
+                                ),
+                              )
+                            : null,
                         )
                       : null,
                     selectedNode.type === 'composio'

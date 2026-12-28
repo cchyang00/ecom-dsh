@@ -656,24 +656,50 @@ export function listAvailableSkills(workspaceRoot) {
     }
   }
 
-  const botsDir = path.join(workspaceRoot, 'bots')
-  if (fs.existsSync(botsDir) && fs.statSync(botsDir).isDirectory()) {
+  const botDirsToScan = [path.join(workspaceRoot, 'bots'), getUserBotsDir()]
+  for (const botsDir of botDirsToScan) {
+    if (!fs.existsSync(botsDir) || !fs.statSync(botsDir).isDirectory()) continue
     for (const botEntry of fs.readdirSync(botsDir).sort()) {
-      const botSkillsDir = path.join(botsDir, botEntry, 'skills')
+      if (botEntry.startsWith('.')) continue
+      const botRoot = path.join(botsDir, botEntry)
+      let composioMap = new Map()
+      const manifestFile = path.join(botRoot, 'bot.json')
+      if (fs.existsSync(manifestFile)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(manifestFile, 'utf8'))
+          for (const src of normalizeComposioSources(parsed.composioSources)) {
+            if (src.skillName) composioMap.set(src.skillName, src)
+          }
+        } catch {
+          // ignore malformed manifest metadata while scanning skills
+        }
+      }
+      const botSkillsDir = path.join(botRoot, 'skills')
       if (!fs.existsSync(botSkillsDir) || !fs.statSync(botSkillsDir).isDirectory()) continue
       for (const skillEntry of fs.readdirSync(botSkillsDir).sort()) {
         const skillFile = path.join(botSkillsDir, skillEntry, 'SKILL.md')
         if (!fs.existsSync(skillFile) || !fs.statSync(skillFile).isFile()) continue
         const info = readSkillFile(workspaceRoot, skillFile, skillEntry, 'bot-owned', false)
         const key = sanitizeSlug(info.name)
+        const srcMeta = composioMap.get(key) || null
         if (!byName.has(key)) {
           byName.set(key, {
             name: info.name,
             description: info.description,
-            source: 'bot-owned',
+            source: srcMeta ? 'composio' : 'bot-owned',
+            fromComposio: Boolean(srcMeta),
+            composioSlug: srcMeta ? srcMeta.slug : null,
+            syncedAt: srcMeta ? srcMeta.syncedAt : null,
             ownerBotId: botEntry,
             path: info.path,
           })
+        } else if (srcMeta) {
+          const existing = byName.get(key)
+          if (!existing.fromComposio) {
+            existing.fromComposio = true
+            existing.composioSlug = srcMeta.slug
+            existing.syncedAt = srcMeta.syncedAt
+          }
         }
       }
     }
@@ -1193,10 +1219,10 @@ export function updateBot(workspaceRoot, botId, patch = {}, opts = {}) {
 
 export function deleteBot(workspaceRoot, botId, opts = {}) {
   const id = assertSafeLookupId(botId, 'bot')
-  if (id === 'harness-builder') {
-    throw new Error('Bot Builder cannot be deleted.')
-  }
   const loc = findBotLocation(workspaceRoot, id, opts)
+  if (id === 'harness-builder' || id === 'workflow-builder' || (loc && loc.scope === 'builtin')) {
+    throw new Error('Built-in tool bots cannot be deleted.')
+  }
   if (!loc) {
     throw new Error(`Bot not found: ${id}`)
   }

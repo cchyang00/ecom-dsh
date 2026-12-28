@@ -26,7 +26,8 @@
       "patch": [
         "./patches/models.patch.yml",
         "./patches/tools.patch.yml",
-        "./patches/compaction.patch.yml"
+        "./patches/compaction.patch.yml",
+        "./patches/simple-ui.patch.yml"
       ]
     }
   }

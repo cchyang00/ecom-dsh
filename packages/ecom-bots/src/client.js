@@ -61,21 +61,6 @@ window.__ModuleLoader__.load({
         tools: ['bot_list', 'bot_inspect', 'bot_run', 'bot_team_run', 'bot_create'],
         description: 'Coordinates teammate bots simultaneously in parallel',
       },
-      {
-        id: 'google-flow-creative',
-        label: 'Google Flow Creative',
-        shortDesc: 'Generates images and videos in Google Flow via browser',
-        kind: 'cli',
-        tools: [
-          'creative_flow_status',
-          'creative_flow_open',
-          'creative_stage_upload',
-          'creative_cleanup_temp',
-          'creative_ingest_downloads',
-          'creative_flow_cooldown',
-        ],
-        description: 'Subscription image/video generation via Persistent Browser (CDP 9355) with temp upload and Downloads ingest',
-      },
     ]
 
     const ROLE_TEMPLATES = [
@@ -96,7 +81,7 @@ window.__ModuleLoader__.load({
         id: 'writer',
         label: 'Copywriter',
         shortDesc: 'Writes sharp hooks, ads, emails, and scripts',
-        name: 'Creative Writer',
+        name: 'Copywriter',
         tagline: 'Turns rough ideas into clear, persuasive hooks and drafts',
         avatar: 'preset:writer',
         accent: '#7c3aed',
@@ -1355,25 +1340,20 @@ button[aria-label^='Context injection'] {
           { label: 'Run /teamwork', text: TEAMWORK_PROMPT },
         ]
       }
-      if (bot.id === 'creative-director') {
+      if (bot.id === 'workflow-builder') {
         return [
-          { label: 'Check Flow status', text: 'Check Google Flow status and show me my current creatives in Creative Studio.' },
-          { label: 'Draft 3 ad hooks', text: 'Read our active product SSOT.md and draft 3 crisp video ad hooks with visual directions.' },
-          { label: 'Master a 9:16 video', text: 'List raw clips in creatives/drafts/ and help me master the best one into a 9:16 Meta MP4.' },
-        ]
-      }
-      if (bot.id === 'media-buyer-auditor') {
-        return [
-          { label: 'Run morning audit', text: 'Read our active product SSOT.md targets and prepare a morning ad audit checklist.' },
-          { label: 'Flag bleeders', text: 'Check connected ad accounts for spend with weak return and flag what needs attention.' },
-          { label: 'Compare vs SSOT', text: 'Summarize our target CPA and ROAS from SSOT.md so we know our break-even lines.' },
-        ]
-      }
-      if (bot.id === 'store-support-ops') {
-        return [
-          { label: 'Daily store digest', text: 'Check today\'s store status, open orders, and anything urgent needing my approval.' },
-          { label: 'Draft a customer reply', text: 'Help me draft a calm, clear customer support reply that matches our SSOT.md policy.' },
-          { label: 'Check product SSOT', text: 'Read our active product SSOT.md and STATUS.md and list our next open steps.' },
+          {
+            label: 'Build a workflow',
+            text: 'Help me design and save a new visual workflow using workflow_save with autoLayout: true. Ask me the 4 quick questions first.',
+          },
+          {
+            label: 'Validate all workflows',
+            text: 'Run bot_validate on workflow-builder and summarize every saved workflow status in plain English.',
+          },
+          {
+            label: 'Install workflow JSON',
+            text: 'Help me install a workflow JSON into workflows/ using workflow_install and verify it compiles cleanly.',
+          },
         ]
       }
       return [
@@ -1718,153 +1698,14 @@ button[aria-label^='Context injection'] {
       }
     }
 
-    function createSidebarBottomMore(ctx) {
-      return function SidebarBottomMore({ wide }) {
-        const [open, setOpen] = React.useState(false)
-        const [pendingApprovals, setPendingApprovals] = React.useState(0)
-        const [pos, setPos] = React.useState({ left: 12, bottom: 56 })
-        const btnRef = React.useRef(null)
-        const menuRef = React.useRef(null)
-
-        React.useEffect(() => {
-          const onPending = (ev) => {
-            const count = ev && ev.detail ? Number(ev.detail.count) || 0 : 0
-            setPendingApprovals(count)
-          }
-          if (typeof window !== 'undefined') {
-            window.addEventListener('ecom-ops-pending', onPending)
-            return () => window.removeEventListener('ecom-ops-pending', onPending)
-          }
-          return undefined
-        }, [])
-
-        React.useEffect(() => {
-          if (!open) return
-          const onDocClick = (e) => {
-            if (btnRef.current && btnRef.current.contains(e.target)) return
-            if (menuRef.current && menuRef.current.contains(e.target)) return
-            setOpen(false)
-          }
-          const onKey = (e) => {
-            if (e.key === 'Escape') setOpen(false)
-          }
-          window.addEventListener('pointerdown', onDocClick)
-          window.addEventListener('keydown', onKey)
-          return () => {
-            window.removeEventListener('pointerdown', onDocClick)
-            window.removeEventListener('keydown', onKey)
-          }
-        }, [open])
-
-        const toggle = () => {
-          if (!open && btnRef.current) {
-            const r = btnRef.current.getBoundingClientRect()
-            setPos({
-              left: Math.max(8, Math.round(r.left)),
-              bottom: Math.max(12, Math.round(window.innerHeight - r.top + 6)),
-            })
-          }
-          setOpen(!open)
-        }
-
-        const goPanel = (panelId) => {
-          setOpen(false)
-          const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
-          if (layout && typeof layout.selectPanel === 'function') {
-            layout.selectPanel(panelId)
-          }
-        }
-
-        const items = [
-          {
-            label: 'Creative Studio',
-            desc: 'Review clips, Approve/Reroll & 9:16 finish',
-            onClick: () => goPanel('ecom-creative-studio'),
-          },
-          {
-            label: 'Store Workspaces (SSOT)',
-            desc: 'Switch stores, products & edit SSOT.md',
-            onClick: () => goPanel('ecom-stores'),
-          },
-          {
-            label: 'Routines',
-            desc: 'Scheduled checks & alert channels',
-            onClick: () => goPanel('ecom-routines'),
-          },
-          {
-            label: pendingApprovals > 0 ? 'Approvals & Undo (' + pendingApprovals + ')' : 'Approvals & Undo',
-            desc: 'Spend caps, approvals & 1-click rewind',
-            onClick: () => goPanel('ecom-safety'),
-          },
-          {
-            label: 'Setup, Install & Updates',
-            desc: 'API keys, 1-line install, phone QR & updates',
-            onClick: () => goPanel('ecom-onboarding'),
-          },
-          {
-            label: 'Plugins',
-            desc: 'Connected apps, browser & creative tools',
-            onClick: () => goPanel('plugins'),
-          },
-          {
-            label: 'Specialists (Optional)',
-            desc: 'Optional custom bots & team playbooks',
-            onClick: () => goPanel(PANEL_ID),
-          },
-        ]
-
-        return h(
-          'div',
-          { className: 'eb-more-wrap' },
-          h(
-            'button',
-            {
-              ref: btnRef,
-              type: 'button',
-              title: 'Creative Studio, workspaces, routines, approvals, setup, and optional specialists',
-              className: 'eb-more-btn' + (wide ? '' : ' eb-more-btn-rail'),
-              onClick: toggle,
-            },
-            h(GridIcon, { size: 15 }),
-            wide ? h('span', null, 'Manage') : null,
-            pendingApprovals > 0
-              ? h('span', {
-                  style: {
-                    width: 7,
-                    height: 7,
-                    borderRadius: 999,
-                    background: '#dc2626',
-                    display: 'inline-block',
-                    marginLeft: wide ? 2 : 0,
-                  },
-                  title: pendingApprovals + ' pending approval(s)',
-                })
-              : null,
-          ),
-          open
-            ? h(
-                'div',
-                {
-                  ref: menuRef,
-                  className: 'eb-more-menu',
-                  style: { left: pos.left + 'px', bottom: pos.bottom + 'px' },
-                },
-                items.map((it) =>
-                  h(
-                    'button',
-                    {
-                      key: it.label,
-                      type: 'button',
-                      className: 'eb-more-item',
-                      onClick: it.onClick,
-                    },
-                    h('span', { className: 'eb-more-item-title' }, it.label),
-                    h('span', { className: 'eb-more-item-desc' }, it.desc),
-                  ),
-                ),
-              )
-            : null,
-        )
+    function formatShortSyncDate(iso) {
+      if (!iso) return ''
+      try {
+        const d = new Date(iso)
+        if (Number.isNaN(d.getTime())) return ''
+        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+      } catch {
+        return ''
       }
     }
 
@@ -1937,11 +1778,18 @@ button[aria-label^='Context injection'] {
       )
     }
 
-    function InspectorModal({ bot, initialTab, onClose, onChat, onEdit, onValidate }) {
+    function InspectorModal({ bot, initialTab, onClose, onChat, onEdit, onValidate, onSearchComposio, onBakeComposio }) {
       const [tab, setTab] = React.useState(initialTab || 'overview')
       const [validating, setValidating] = React.useState(false)
       const [valResult, setValResult] = React.useState(null)
       const [valError, setValError] = React.useState('')
+      const [showPull, setShowPull] = React.useState(false)
+      const [pullQuery, setPullQuery] = React.useState('')
+      const [pullBusy, setPullBusy] = React.useState(false)
+      const [pullResults, setPullResults] = React.useState([])
+      const [pullNotice, setPullNotice] = React.useState('')
+      const [pullError, setPullError] = React.useState('')
+      const [bakingSlug, setBakingSlug] = React.useState('')
       if (!bot) return null
 
       const skills = Array.isArray(bot.skills) ? bot.skills : []
@@ -1950,9 +1798,51 @@ button[aria-label^='Context injection'] {
       const perms = (bot.permissions && typeof bot.permissions === 'object' ? bot.permissions : {}) || {}
       const confirmList = Array.isArray(perms.requireConfirmFor) ? perms.requireConfirmFor : []
       const composioSources = Array.isArray(bot.composioSources) ? bot.composioSources : []
+      const composioBySkill = {}
+      for (const src of composioSources) {
+        if (src && src.skillName) composioBySkill[src.skillName] = src
+        if (src && src.slug) composioBySkill[src.slug] = src
+      }
       const activeSkill = tab.startsWith('skill:')
         ? skills.find((s) => s.name === tab.slice(6))
         : null
+
+      const runComposioSearch = async () => {
+        if (!onSearchComposio) return
+        setPullBusy(true)
+        setPullError('')
+        setPullNotice('')
+        try {
+          const res = await onSearchComposio(pullQuery)
+          if (!res || res.connected === false) {
+            setPullResults([])
+            setPullNotice((res && res.error) || 'Connect Composio in ... More -> Settings -> Composio to search saved skills.')
+            return
+          }
+          const list = Array.isArray(res.skills) ? res.skills : []
+          setPullResults(list)
+          if (list.length === 0) setPullNotice('No matching Composio skills found.')
+        } catch (err) {
+          setPullError(err instanceof Error ? err.message : String(err))
+        } finally {
+          setPullBusy(false)
+        }
+      }
+
+      const runBakeOrRefresh = async (slug) => {
+        if (!onBakeComposio || !slug) return
+        setBakingSlug(slug)
+        setPullError('')
+        setPullNotice('')
+        try {
+          await onBakeComposio(bot.id, slug)
+          setPullNotice('Synced "' + slug + '" from Composio.')
+        } catch (err) {
+          setPullError(err instanceof Error ? err.message : String(err))
+        } finally {
+          setBakingSlug('')
+        }
+      }
 
       const runValidationNow = async () => {
         if (!onValidate) return
@@ -2039,14 +1929,114 @@ button[aria-label^='Context injection'] {
                       perms.rules ? h('div', { className: 'eb-desc' }, perms.rules) : null,
                     ),
                   ),
-                  composioSources.length > 0
-                    ? h(
-                        'div',
-                        null,
-                        h('div', { className: 'eb-section-label' }, 'Baked from Composio'),
-                        h('div', { className: 'eb-chip-row eb-chip-row-left' }, composioSources.map((src) => h('span', { key: src.slug, className: 'eb-pill-meta' }, src.title || src.slug))),
-                      )
-                    : null,
+                  h(
+                    'div',
+                    null,
+                    h(
+                      'div',
+                      { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6, flexWrap: 'wrap' } },
+                      h('div', { className: 'eb-section-label', style: { marginBottom: 0 } }, 'Skills (Local & Composio)'),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'eb-btn eb-btn-sm',
+                          onClick: () => setShowPull(!showPull),
+                        },
+                        showPull ? 'Hide Composio Picker' : '+ Pull from Composio',
+                      ),
+                    ),
+                    showPull
+                      ? h(
+                          'div',
+                          { className: 'eb-tk-card', style: { marginBottom: 10, gap: 8 } },
+                          h(
+                            'div',
+                            { style: { display: 'flex', gap: 8 } },
+                            h('input', {
+                              className: 'eb-input',
+                              placeholder: 'Search Composio skills...',
+                              value: pullQuery,
+                              onChange: (e) => setPullQuery(e.target.value),
+                              onKeyDown: (e) => { if (e.key === 'Enter') void runComposioSearch() },
+                            }),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'eb-btn eb-btn-primary eb-btn-sm',
+                                disabled: pullBusy,
+                                onClick: runComposioSearch,
+                              },
+                              pullBusy ? 'Searching...' : 'Search',
+                            ),
+                          ),
+                          pullError ? h('div', { className: 'eb-error', style: { marginBottom: 0 } }, pullError) : null,
+                          pullNotice ? h('div', { className: 'eb-desc' }, pullNotice) : null,
+                          pullResults.length > 0
+                            ? h(
+                                'div',
+                                { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                                pullResults.map((sk) =>
+                                  h(
+                                    'div',
+                                    { key: sk.slug, className: 'eb-val-row', style: { background: '#ffffff', border: '1px solid rgba(15,23,42,0.08)' } },
+                                    h(
+                                      'div',
+                                      { style: { minWidth: 0 } },
+                                      h('div', { style: { fontWeight: 650, fontSize: 12.5 } }, sk.title || sk.slug),
+                                      h('div', { className: 'eb-tk-tools' }, sk.description || sk.slug),
+                                    ),
+                                    h(
+                                      'button',
+                                      {
+                                        type: 'button',
+                                        className: 'eb-btn eb-btn-sm',
+                                        disabled: bakingSlug === sk.slug,
+                                        onClick: () => runBakeOrRefresh(sk.slug),
+                                      },
+                                      bakingSlug === sk.slug ? 'Pulling...' : 'Pull & Bake',
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : null,
+                        )
+                      : null,
+                    skills.length === 0
+                      ? h('div', { className: 'eb-desc' }, 'No skills baked in yet.')
+                      : h(
+                          'div',
+                          { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                          skills.map((sk) => {
+                            const src = composioBySkill[sk.name] || null
+                            const isComp = Boolean(sk.fromComposio || src)
+                            const syncDate = src && src.syncedAt ? formatShortSyncDate(src.syncedAt) : ''
+                            return h(
+                              'div',
+                              { key: sk.name, className: 'eb-tk-card', style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+                              h(
+                                'div',
+                                { style: { minWidth: 0 } },
+                                h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } }, h('strong', { style: { fontSize: 12.5 } }, sk.name), h('span', { className: 'eb-pill-meta' }, isComp ? 'From Composio' + (syncDate ? ' · ' + syncDate : '') : 'Built-in')),
+                                sk.description ? h('div', { className: 'eb-tk-tools' }, sk.description) : null,
+                              ),
+                              isComp
+                                ? h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'eb-btn eb-btn-sm',
+                                      disabled: bakingSlug === ((src && src.slug) || sk.name),
+                                      onClick: () => runBakeOrRefresh((src && src.slug) || sk.name),
+                                    },
+                                    bakingSlug === ((src && src.slug) || sk.name) ? 'Syncing...' : 'Refresh',
+                                  )
+                                : null,
+                            )
+                          }),
+                        ),
+                  ),
                 )
               : null,
             tab === 'validation'
@@ -2124,7 +2114,7 @@ button[aria-label^='Context injection'] {
       )
     }
 
-    function BotBuilderModal({ mode, initialBot, availableSkills, availableWorkflows, presetAvatars, onClose, onSave }) {
+    function BotBuilderModal({ mode, initialBot, availableSkills, availableWorkflows, presetAvatars, onClose, onSave, onSearchComposio, onBakeComposio }) {
       const isEdit = mode === 'edit' && Boolean(initialBot)
       const initPerms = (isEdit && initialBot.permissions) || {}
       const initStyle = isEdit ? initialBot.communicationStyle || '' : TONE_PRESETS[0].text
@@ -2175,8 +2165,64 @@ button[aria-label^='Context injection'] {
       const [starterSkillDesc, setStarterSkillDesc] = React.useState('')
       const [starterSkillBody, setStarterSkillBody] = React.useState('')
       const [showAdvanced, setShowAdvanced] = React.useState(false)
+      const [compQuery, setCompQuery] = React.useState('')
+      const [compBusy, setCompBusy] = React.useState(false)
+      const [compResults, setCompResults] = React.useState([])
+      const [compMsg, setCompMsg] = React.useState('')
+      const [stagedComposio, setStagedComposio] = React.useState([])
       const [saving, setSaving] = React.useState(false)
       const [err, setErr] = React.useState('')
+
+      const runModalComposioSearch = async () => {
+        if (!onSearchComposio) return
+        setCompBusy(true)
+        setCompMsg('')
+        try {
+          const res = await onSearchComposio(compQuery)
+          if (!res || res.connected === false) {
+            setCompResults([])
+            setCompMsg((res && res.error) || 'Connect Composio in Settings first.')
+            return
+          }
+          const list = Array.isArray(res.skills) ? res.skills : []
+          setCompResults(list)
+          if (list.length === 0) setCompMsg('No matching skills found in Composio.')
+        } catch (error) {
+          setCompMsg(error instanceof Error ? error.message : String(error))
+        } finally {
+          setCompBusy(false)
+        }
+      }
+
+      const handleStageComposioSkill = async (slug) => {
+        if (!onBakeComposio || !slug) return
+        setCompBusy(true)
+        setCompMsg('')
+        try {
+          if (isEdit && initialBot && initialBot.id) {
+            await onBakeComposio(initialBot.id, slug)
+            if (!selectedSkills.includes(slug)) setSelectedSkills([...selectedSkills, slug])
+            setCompMsg('Baked "' + slug + '" from Composio.')
+          } else {
+            const pulled = await onBakeComposio(null, slug)
+            if (pulled && pulled.content) {
+              setStagedComposio((prev) => [...prev.filter((x) => x.composioSlug !== pulled.slug), {
+                name: pulled.slug,
+                composioSlug: pulled.slug,
+                title: pulled.title,
+                description: pulled.description,
+                content: pulled.content,
+              }])
+              if (!selectedSkills.includes(pulled.slug)) setSelectedSkills([...selectedSkills, pulled.slug])
+              setCompMsg('Staged "' + pulled.slug + '" to bake on launch.')
+            }
+          }
+        } catch (error) {
+          setCompMsg(error instanceof Error ? error.message : String(error))
+        } finally {
+          setCompBusy(false)
+        }
+      }
 
       const toggleItem = (list, setList, value) => {
         if (list.includes(value)) setList(list.filter((x) => x !== value))
@@ -2253,6 +2299,7 @@ button[aria-label^='Context injection'] {
             agentPreset: 'standard',
             instructions: instructions.trim(),
             skills: selectedSkills,
+            ...(stagedComposio.length > 0 ? { bakedSkills: stagedComposio } : {}),
             toolkits: PRESET_TOOLKITS.filter((tk) => selectedToolkits.includes(tk.id)),
           }
           if (!isEdit && starterSkillName.trim()) {
@@ -2500,6 +2547,42 @@ button[aria-label^='Context injection'] {
                       h('div', { style: { fontWeight: 700, fontSize: 14 } }, 'Ready to launch ' + (name.trim() || 'your bot') + '!'),
                       h('div', { className: 'eb-desc' }, 'It gets its own dedicated chat with 350k smart memory, ' + selectedToolkits.length + ' enabled powers, and ' + permissionLabel(permMode).toLowerCase() + ' safety rules.'),
                     ),
+                    h(
+                      'div',
+                      { className: 'eb-tk-card', style: { marginBottom: 14, gap: 8 } },
+                      h('div', { style: { fontWeight: 700, fontSize: 13.5 } }, 'Pull Once from Composio (Optional)'),
+                      h('div', { className: 'eb-desc' }, 'Bake saved organization skills straight into this bot so it never wastes tokens re-fetching.'),
+                      h(
+                        'div',
+                        { style: { display: 'flex', gap: 8 } },
+                        h('input', {
+                          className: 'eb-input',
+                          placeholder: 'Search Composio skills...',
+                          value: compQuery,
+                          onChange: (e) => setCompQuery(e.target.value),
+                          onKeyDown: (e) => { if (e.key === 'Enter') void runModalComposioSearch() },
+                        }),
+                        h('button', { type: 'button', className: 'eb-btn eb-btn-sm', disabled: compBusy, onClick: runModalComposioSearch }, compBusy ? 'Searching...' : 'Search'),
+                      ),
+                      compMsg ? h('div', { className: 'eb-desc' }, compMsg) : null,
+                      stagedComposio.length > 0
+                        ? h('div', { className: 'eb-chip-row eb-chip-row-left' }, stagedComposio.map((s) => h('span', { key: s.composioSlug, className: 'eb-pill-meta', style: { color: '#059669' } }, 'Staged: ' + s.composioSlug)))
+                        : null,
+                      compResults.length > 0
+                        ? h(
+                            'div',
+                            { style: { display: 'flex', flexDirection: 'column', gap: 5 } },
+                            compResults.map((sk) =>
+                              h(
+                                'div',
+                                { key: sk.slug, className: 'eb-val-row', style: { background: '#ffffff', border: '1px solid rgba(15,23,42,0.08)' } },
+                                h('span', { style: { fontWeight: 600, fontSize: 12 } }, sk.title || sk.slug),
+                                h('button', { type: 'button', className: 'eb-btn eb-btn-sm', disabled: compBusy, onClick: () => handleStageComposioSkill(sk.slug) }, isEdit ? 'Pull & Bake' : 'Add'),
+                              ),
+                            ),
+                          )
+                        : null,
+                    ),
                     h('button', { type: 'button', className: 'eb-adv-toggle', onClick: () => setShowAdvanced(!showAdvanced) }, h('span', null, 'Advanced: Steps, Skills, Workflows & Rules'), h('span', { className: 'eb-tk-tools' }, showAdvanced ? 'Hide' : 'Customize')),
                     showAdvanced
                       ? h(
@@ -2638,6 +2721,27 @@ button[aria-label^='Context injection'] {
           const res = await ctx.connection.rpc.call('/ecom-bots', 'validate', { botId })
           if (!res || !res.ok) throw new Error((res && res.error && res.error.message) || 'Validation failed')
           return res.value
+        }
+
+        const handleSearchComposio = async (query) => {
+          const res = await ctx.connection.rpc.call('/ecom-bots', 'composio.search', { query: query || '', limit: 10 })
+          if (!res || !res.ok) throw new Error((res && res.error && res.error.message) || 'Composio search failed')
+          return res.value
+        }
+
+        const handleBakeComposio = async (botId, slug) => {
+          if (!botId) {
+            const pullRes = await ctx.connection.rpc.call('/ecom-composio', 'skills.pull', { slug })
+            if (!pullRes || !pullRes.ok) throw new Error((pullRes && pullRes.error && pullRes.error.message) || 'Could not pull skill from Composio')
+            return pullRes.value
+          }
+          const res = await ctx.connection.rpc.call('/ecom-bots', 'composio.bake', { botId, slug })
+          if (!res || !res.ok) throw new Error((res && res.error && res.error.message) || 'Could not bake Composio skill')
+          if (res.value && res.value.bot) {
+            setInspector((prev) => (prev && prev.bot && prev.bot.id === botId ? { ...prev, bot: res.value.bot } : prev))
+          }
+          await loadBots()
+          return res.value && res.value.pulled
         }
 
         const toggleHideReadiness = (hide) => {
@@ -2825,8 +2929,8 @@ button[aria-label^='Context injection'] {
                     : null,
                 ),
           ),
-          inspector ? h(InspectorModal, { bot: inspector.bot, initialTab: inspector.initialTab, onClose: () => setInspector(null), onChat: handleChat, onEdit: openEditor, onValidate: handleValidateBot }) : null,
-          formModal ? h(BotBuilderModal, { mode: formModal.mode, initialBot: formModal.bot, availableSkills, availableWorkflows, presetAvatars, onClose: () => setFormModal(null), onSave: handleSaveBot }) : null,
+          inspector ? h(InspectorModal, { bot: inspector.bot, initialTab: inspector.initialTab, onClose: () => setInspector(null), onChat: handleChat, onEdit: openEditor, onValidate: handleValidateBot, onSearchComposio: handleSearchComposio, onBakeComposio: handleBakeComposio }) : null,
+          formModal ? h(BotBuilderModal, { mode: formModal.mode, initialBot: formModal.bot, availableSkills, availableWorkflows, presetAvatars, onClose: () => setFormModal(null), onSave: handleSaveBot, onSearchComposio: handleSearchComposio, onBakeComposio: handleBakeComposio }) : null,
         )
       }
     }

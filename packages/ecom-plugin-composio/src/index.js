@@ -297,11 +297,301 @@ async function restartAndMaybeProbe(ctx, { doRestart = true, doProbe = false } =
   return probe
 }
 
-export async function handleComposioRpc(endpoint, payload, { ctx = null } = {}) {
+function parseMcpJsonRpcPayload(rawText, contentType = '') {
+  const text = String(rawText ?? '').trim()
+  if (!text) return null
+  if (/text\/event-stream/i.test(contentType) || text.startsWith('event:') || text.startsWith('data:')) {
+    let last = null
+    for (const line of text.split(/\r?\n/)) {
+      const m = line.match(/^data:\s*(.+)$/)
+      if (!m) continue
+      const dataStr = m[1].trim()
+      if (!dataStr || dataStr === '[DONE]') continue
+      try {
+        last = JSON.parse(dataStr)
+      } catch {
+        // skip non-JSON SSE keepalives
+      }
+    }
+    return last
+  }
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+async function readComposioAccessToken(ctx) {
+  const credentials = ctx?.get?.('credentials')
+  if (!credentials || typeof credentials.readRecord !== 'function') {
+    return null
+  }
+  try {
+    const record = await credentials.readRecord('mcp-client/composio')
+    const token = record?.payload?.tokens?.access_token
+    return typeof token === 'string' && token.length > 0 ? token : null
+  } catch {
+    return null
+  }
+}
+
+function redactToken(text, token) {
+  let out = redactError(text) || ''
+  if (token) out = out.replaceAll(token, '[redacted]')
+  return out
+}
+
+export async function callComposioMcpTool(ctx, toolName, args = {}, { timeoutMs = 15000 } = {}) {
+  const token = await readComposioAccessToken(ctx)
+  if (!token) {
+    throw new Error('Connect Composio first under ... More -> Settings -> Composio.')
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  timer.unref?.()
+  const baseHeaders = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+  }
+  try {
+    const initRes = await fetch(MCP_URL, {
+      method: 'POST',
+      headers: baseHeaders,
+      signal: controller.signal,
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-03-26',
+          capabilities: {},
+          clientInfo: { name: 'ecom-dsh-composio-skills', version: '0.1.0' },
+        },
+      }),
+    })
+    if (initRes.status === 401 || initRes.status === 403) {
+      throw new Error('Composio session expired. Reconnect under ... More -> Settings -> Composio.')
+    }
+    if (!initRes.ok) {
+      throw new Error(`Composio MCP initialize failed (HTTP ${initRes.status}).`)
+    }
+    const sessionId = initRes.headers.get('mcp-session-id')
+    await initRes.text().catch(() => '')
+
+    const callHeaders = sessionId ? { ...baseHeaders, 'mcp-session-id': sessionId } : baseHeaders
+    const callRes = await fetch(MCP_URL, {
+      method: 'POST',
+      headers: callHeaders,
+      signal: controller.signal,
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {
+          name: toolName,
+          arguments: args && typeof args === 'object' ? args : {},
+        },
+      }),
+    })
+    if (callRes.status === 401 || callRes.status === 403) {
+      throw new Error('Composio session expired. Reconnect under ... More -> Settings -> Composio.')
+    }
+    const rawBody = await callRes.text()
+    if (!callRes.ok) {
+      throw new Error(redactToken(`Composio tool ${toolName} failed (HTTP ${callRes.status}).`, token))
+    }
+    const parsed = parseMcpJsonRpcPayload(rawBody, callRes.headers.get('content-type') || '')
+    if (!parsed) {
+      throw new Error(`Unexpected response from Composio tool ${toolName}.`)
+    }
+    if (parsed.error) {
+      throw new Error(redactToken(parsed.error.message || `Composio tool ${toolName} error.`, token))
+    }
+    const result = parsed.result
+    if (result?.isError) {
+      const errText = Array.isArray(result.content)
+        ? result.content.map((c) => c?.text || '').filter(Boolean).join('\n')
+        : 'Tool execution failed'
+      throw new Error(redactToken(errText, token))
+    }
+    return result
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Composio request timed out. Try again in a moment.')
+    }
+    throw new Error(redactToken(err instanceof Error ? err.message : String(err), token))
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function extractResultText(result) {
+  if (!result) return ''
+  if (typeof result === 'string') return result
+  if (Array.isArray(result.content)) {
+    return result.content
+      .filter((c) => c && c.type === 'text' && typeof c.text === 'string')
+      .map((c) => c.text)
+      .join('\n')
+  }
+  if (typeof result.text === 'string') return result.text
+  if (result.structuredContent && typeof result.structuredContent === 'object') {
+    return JSON.stringify(result.structuredContent)
+  }
+  return ''
+}
+
+function normalizeSkillItem(item) {
+  if (!item || typeof item !== 'object') return null
+  const slug = String(item.slug || item.id || item.name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  if (!slug) return null
+  return {
+    slug,
+    title: String(item.title || item.name || slug).trim() || slug,
+    description: String(item.summary || item.description || '').trim(),
+  }
+}
+
+export async function searchComposioSkills(ctx, { query = '', limit = 10, callMcpTool } = {}) {
+  const invoke = typeof callMcpTool === 'function' ? callMcpTool : (t, a) => callComposioMcpTool(ctx, t, a)
+  const cleanQuery = String(query ?? '').trim() || 'workflow'
+  const cappedLimit = Math.min(10, Math.max(1, Number(limit) || 10))
+  const result = await invoke('COMPOSIO_SEARCH_SKILLS', { query: cleanQuery, limit: cappedLimit })
+
+  let candidates = []
+  const structured = result?.structuredContent
+  if (structured && typeof structured === 'object') {
+    if (Array.isArray(structured.skills)) candidates = structured.skills
+    else if (Array.isArray(structured.data?.skills)) candidates = structured.data.skills
+    else if (Array.isArray(structured.results)) candidates = structured.results
+    else if (Array.isArray(structured.items)) candidates = structured.items
+  }
+  if (!candidates.length) {
+    const rawText = extractResultText(result).trim()
+    if (rawText) {
+      try {
+        const parsed = JSON.parse(rawText)
+        if (Array.isArray(parsed)) candidates = parsed
+        else if (Array.isArray(parsed?.skills)) candidates = parsed.skills
+        else if (Array.isArray(parsed?.data?.skills)) candidates = parsed.data.skills
+        else if (Array.isArray(parsed?.results)) candidates = parsed.results
+        else if (Array.isArray(parsed?.data?.results)) candidates = parsed.data.results
+        else if (Array.isArray(parsed?.items)) candidates = parsed.items
+      } catch {
+        // Fallback: parse markdown bullet lines containing slug hints
+        for (const line of rawText.split(/\r?\n/)) {
+          const m = line.match(/`([a-z0-9]+(?:-[a-z0-9]+)*)`/)
+          if (m) {
+            candidates.push({
+              slug: m[1],
+              title: line.replace(/^[-*\s]+/, '').replace(/`[^`]+`/g, '').replace(/^[:\s-]+/, '').trim() || m[1],
+              description: '',
+            })
+          }
+        }
+      }
+    }
+  }
+
+  const seen = new Set()
+  const skills = []
+  for (const item of candidates) {
+    const norm = normalizeSkillItem(item)
+    if (!norm || seen.has(norm.slug)) continue
+    seen.add(norm.slug)
+    skills.push(norm)
+  }
+  return {
+    connected: true,
+    query: cleanQuery,
+    skills,
+  }
+}
+
+export async function pullComposioSkill(ctx, { slug, callMcpTool } = {}) {
+  const cleanSlug = String(slug ?? '').trim().toLowerCase()
+  if (!cleanSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)) {
+    throw new Error(`Invalid Composio skill slug: ${JSON.stringify(slug)}`)
+  }
+  const invoke = typeof callMcpTool === 'function' ? callMcpTool : (t, a) => callComposioMcpTool(ctx, t, a)
+  const result = await invoke('COMPOSIO_USE_SKILL', { slug: cleanSlug })
+
+  let title = cleanSlug
+  let description = ''
+  let content = ''
+
+  const structured = result?.structuredContent
+  if (structured && typeof structured === 'object') {
+    const sk = structured.skill || structured.data || structured
+    if (sk && typeof sk === 'object') {
+      title = String(sk.title || sk.name || cleanSlug).trim() || cleanSlug
+      description = String(sk.summary || sk.description || '').trim()
+      content = String(sk.markdown || sk.content || sk.body || '').trim()
+    }
+  }
+
+  if (!content) {
+    const rawText = extractResultText(result).trim()
+    if (rawText) {
+      try {
+        const parsed = JSON.parse(rawText)
+        const sk = parsed?.skill || parsed?.data || parsed
+        if (sk && typeof sk === 'object' && (sk.markdown || sk.content || sk.body)) {
+          title = String(sk.title || sk.name || title).trim() || cleanSlug
+          description = String(sk.summary || sk.description || description).trim()
+          content = String(sk.markdown || sk.content || sk.body).trim()
+        } else {
+          content = rawText
+        }
+      } catch {
+        content = rawText
+      }
+    }
+  }
+
+  if (!content) {
+    throw new Error(`Composio returned empty content for skill "${cleanSlug}".`)
+  }
+  const fm = parseSkillFrontmatter(content)
+  return {
+    slug: cleanSlug,
+    title: fm.name || title || cleanSlug,
+    description: fm.description || description || `Baked from Composio (${cleanSlug})`,
+    content,
+  }
+}
+
+export async function handleComposioRpc(endpoint, payload, { ctx = null, callMcpTool = null } = {}) {
   try {
     const body = payload && typeof payload === 'object' ? payload : {}
     if (endpoint === 'status') {
       return { ok: true, value: getComposioStatus(ctx) }
+    }
+    if (endpoint === 'skills.search') {
+      return {
+        ok: true,
+        value: await searchComposioSkills(ctx, {
+          query: body.query,
+          limit: body.limit,
+          callMcpTool,
+        }),
+      }
+    }
+    if (endpoint === 'skills.pull') {
+      return {
+        ok: true,
+        value: await pullComposioSkill(ctx, {
+          slug: body.slug,
+          callMcpTool,
+        }),
+      }
     }
     if (endpoint === 'startAuth') {
       return {

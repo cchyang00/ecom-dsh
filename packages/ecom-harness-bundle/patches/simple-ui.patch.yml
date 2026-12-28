@@ -1,0 +1,43 @@
+# Antigravity-simple shell: hide extra coding presets and recommendation clutter.
+# Keep only Standard + user-selected Bots (Bot Builder, Workflow Builder, and custom bots).
+
+- id: preset-chat
+  disabled: true
+
+- id: preset-ptc
+  disabled: true
+
+- id: preset-minimal
+  disabled: true
+
+- id: preset-cordis
+  disabled: true
+
+- id: cua-windows
+  config:
+    agentPreset: standard
+
+- id: cua-macos
+  config:
+    agentPreset: standard
+
+- id: action-cards
+  disabled: true
+
+- id: client-ui-action-cards
+  disabled: true
+
+- id: creation-recommendations
+  disabled: true
+
+- id: client-ui-creation-recommendations
+  disabled: true
+
+- id: plugin-recommendations
+  disabled: true
+
+- id: client-ui-plugin-recommendations
+  disabled: true
+
+- id: deepseek-chat-import
+  disabled: true

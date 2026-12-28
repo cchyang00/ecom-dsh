@@ -52,6 +52,28 @@ async function loadCompactionConfig() {
 }
 
 let cachedWorkflowCompiler = null
+let cachedComposioMod = null
+async function loadComposioMod() {
+  if (cachedComposioMod) return cachedComposioMod
+  try {
+    cachedComposioMod = await import('ecom-dsh-composio')
+  } catch {
+    const fallbackPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '..',
+      '..',
+      'ecom-plugin-composio',
+      'src',
+      'index.js',
+    )
+    if (fs.existsSync(fallbackPath)) {
+      cachedComposioMod = await import(new URL(`file:///${fallbackPath.replaceAll('\\', '/')}`).href)
+    } else {
+      cachedComposioMod = { searchComposioSkills: null, pullComposioSkill: null }
+    }
+  }
+  return cachedComposioMod
+}
 async function loadWorkflowCompiler() {
   if (cachedWorkflowCompiler) return cachedWorkflowCompiler
   try {
@@ -207,10 +229,76 @@ export async function syncBotPresets(agentPresets, rootDir, { includePluginManag
 
 let livePresetSync = null
 
-export async function handleBotsRpc(endpoint, payload, rootOverride, { ctx = null } = {}) {
+export async function handleBotsRpc(endpoint, payload, rootOverride, { ctx = null, callMcpTool = null } = {}) {
   try {
     const root = rootOverride || findBotsRoot()
     const body = payload && typeof payload === 'object' ? payload : {}
+    if (endpoint === 'composio.search') {
+      const mod = await loadComposioMod()
+      if (typeof mod?.searchComposioSkills !== 'function') {
+        return { ok: true, value: { connected: false, skills: [], error: 'Composio plugin is unavailable.' } }
+      }
+      try {
+        const res = await mod.searchComposioSkills(ctx, {
+          query: body.query,
+          limit: body.limit,
+          callMcpTool,
+        })
+        return { ok: true, value: res }
+      } catch (err) {
+        return {
+          ok: true,
+          value: {
+            connected: false,
+            skills: [],
+            error: err instanceof Error ? err.message : String(err),
+          },
+        }
+      }
+    }
+    if (endpoint === 'composio.bake') {
+      const botId = body.botId
+      if (!botId) throw new Error('botId is required to bake a Composio skill.')
+      let pulled = null
+      if (body.content && body.slug) {
+        pulled = {
+          slug: String(body.slug).trim().toLowerCase(),
+          title: String(body.title || body.slug).trim(),
+          description: String(body.description || `Baked from Composio (${body.slug})`).trim(),
+          content: String(body.content),
+        }
+      } else {
+        const mod = await loadComposioMod()
+        if (typeof mod?.pullComposioSkill !== 'function') {
+          throw new Error('Composio plugin is unavailable.')
+        }
+        pulled = await mod.pullComposioSkill(ctx, {
+          slug: body.slug,
+          callMcpTool,
+        })
+      }
+      const updated = updateBot(root, botId, {
+        bakedSkills: [
+          {
+            name: pulled.slug,
+            composioSlug: pulled.slug,
+            title: pulled.title,
+            description: pulled.description,
+            content: pulled.content,
+          },
+        ],
+      })
+      if (!rootOverride && livePresetSync) {
+        await livePresetSync(root)
+      }
+      return {
+        ok: true,
+        value: {
+          bot: updated,
+          pulled,
+        },
+      }
+    }
     if (endpoint === 'list') {
       return {
         ok: true,
