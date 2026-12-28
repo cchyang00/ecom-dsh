@@ -109,10 +109,10 @@ export function getOnboardingStatus({ workspaceRoot = process.cwd(), ctx = null,
     },
     {
       id: 'browser',
-      title: 'Sign in to Google Flow',
+      title: 'Launch Persistent Browser',
       desc: browserReady
         ? 'Browser profile ready'
-        : 'Launch Persistent Browser (port 9355) once to save Google & research logins.',
+        : 'Launch Persistent Browser (port 9355) once to keep logins saved across workflows.',
       ready: browserReady,
     },
     {

@@ -1,12 +1,14 @@
 export const NODE_TYPE_META = {
-  trigger: { label: 'Trigger', color: '#4d6bfe', hint: 'Starting goal and inputs' },
-  bot: { label: 'Bot', color: '#7c3aed', hint: 'Specialist bot step' },
-  composio: { label: 'Composio', color: '#d97706', hint: 'Connected app or saved skill' },
-  browser: { label: 'Browser', color: '#0284c7', hint: 'Persistent Agent Browser (CDP 9355)' },
-  'computer-use': { label: 'Computer Use', color: '#0d9488', hint: 'Skydive window control' },
-  validate: { label: 'Validator Gate', color: '#059669', hint: 'Hard mechanical verification' },
-  approval: { label: 'Approval', color: '#e11d48', hint: 'Pause for owner confirmation' },
-  output: { label: 'Output', color: '#334155', hint: 'Final verified deliverable' },
+  trigger: { label: 'Trigger', color: '#4d6bfe', category: 'Triggers', hint: 'Starting goal, inputs, or schedule' },
+  skill: { label: 'Skill', color: '#7c3aed', category: 'Skills & Apps', hint: 'Composio saved skill or local SKILL.md' },
+  composio: { label: 'Composio App', color: '#d97706', category: 'Skills & Apps', hint: 'Shopify, Meta Ads, Gmail, Drive, 500+ apps' },
+  browser: { label: 'Browser', color: '#0284c7', category: 'Browser & Screen', hint: 'Persistent Agent Browser (CDP 9355)' },
+  subagent: { label: 'Parallel Subagent', color: '#0ea5e9', category: 'Flow & Safety', hint: 'Run parallel helper on a disjoint lane' },
+  'computer-use': { label: 'Computer Use', color: '#0d9488', category: 'Browser & Screen', hint: 'Desktop window control' },
+  validate: { label: 'Validator Gate', color: '#059669', category: 'Flow & Safety', hint: 'Hard mechanical verification check' },
+  approval: { label: 'Human Approval', color: '#e11d48', category: 'Flow & Safety', hint: 'Pause for explicit owner confirmation' },
+  output: { label: 'Output', color: '#334155', category: 'Output', hint: 'Final verified deliverable and /learn capture' },
+  bot: { label: 'Agent Step', color: '#6366f1', category: 'Legacy', hidden: true, hint: 'Legacy agent step' },
 }
 
 export function compileWorkflowBlueprint(workflow, { botsMap = null } = {}) {
@@ -155,16 +157,28 @@ export function compileWorkflowBlueprint(workflow, { botsMap = null } = {}) {
 
       lines.push(`- **[${meta.label}] ${node.title || node.id}** (\`${node.id}\`)`)
       if (node.subtitle) lines.push(`  - Summary: ${node.subtitle}`)
+      if (cfg.skillRef) {
+        lines.push(`  - Skill: \`${cfg.skillRef}\` (load via COMPOSIO_USE_SKILL or local SKILL.md before executing).`)
+      }
+      if (cfg.composioToolkit) {
+        lines.push(`  - Connected App: \`${cfg.composioToolkit}\` (via Composio OAuth; check ACTIVE connection first).`)
+      }
+      if (cfg.targetUrl) {
+        lines.push(`  - Target URL: ${cfg.targetUrl} (via Persistent Browser CDP 9355).`)
+      }
+      if (cfg.outputLane) {
+        lines.push(`  - Disjoint Output Lane: \`${cfg.outputLane}\`.`)
+      }
       if (cfg.botId) {
         const botName = botsMap?.get?.(cfg.botId)?.name || cfg.botId
-        lines.push(`  - Assigned Bot: \`${cfg.botId}\` (${botName}). Use \`bot_run\` or its dedicated chat preset \`bot-${cfg.botId}\`.`)
+        lines.push(`  - Assigned Agent: \`${cfg.botId}\` (${botName}).`)
       }
       if (cfg.toolHint) lines.push(`  - Tool / App: ${cfg.toolHint}`)
       if (cfg.instructions) lines.push(`  - Exact Steps: ${cfg.instructions.replace(/\r?\n/g, ' ')}`)
       if (cfg.expectedOutput) lines.push(`  - Expected Output: ${cfg.expectedOutput}`)
       if (node.type === 'validate' || cfg.validatorScript) {
         lines.push(
-          `  - HARD VALIDATION GATE: Verify every deliverable on disk${cfg.validatorScript ? ` (run \`${cfg.validatorScript}\`)` : ' (call `bot_validate` or inspect real files)'}. Fix any failure before moving forward.`,
+          `  - HARD VALIDATION GATE: Verify every deliverable on disk${cfg.validatorScript ? ` (run \`${cfg.validatorScript}\`)` : ' (inspect real files, run checks, and confirm zero placeholders)'}. Fix any failure before moving forward.`,
         )
       }
       if (node.type === 'approval' || cfg.requireApproval) {

@@ -30,8 +30,8 @@ export function resolveInside(root, ...segments) {
 
 function normalizeNode(raw, idx) {
   if (!raw || typeof raw !== 'object') return null
-  const rawType = String(raw.type || 'bot').trim().toLowerCase()
-  const type = ALLOWED_TYPES.has(rawType) ? rawType : 'bot'
+  const rawType = String(raw.type || 'skill').trim().toLowerCase()
+  const type = ALLOWED_TYPES.has(rawType) ? rawType : 'skill'
   const id = (() => {
     try {
       return sanitizeSlug(raw.id || `step-${idx + 1}`)
@@ -48,6 +48,10 @@ function normalizeNode(raw, idx) {
     x: Number.isFinite(Number(raw.x)) ? Math.round(Number(raw.x)) : 60 + idx * 260,
     y: Number.isFinite(Number(raw.y)) ? Math.round(Number(raw.y)) : 120,
     config: {
+      ...(cfg.skillRef ? { skillRef: String(cfg.skillRef).trim() } : {}),
+      ...(cfg.composioToolkit ? { composioToolkit: String(cfg.composioToolkit).trim() } : {}),
+      ...(cfg.targetUrl ? { targetUrl: String(cfg.targetUrl).trim() } : {}),
+      ...(cfg.outputLane ? { outputLane: String(cfg.outputLane).trim() } : {}),
       ...(cfg.botId ? { botId: String(cfg.botId).trim() } : {}),
       ...(cfg.toolHint ? { toolHint: String(cfg.toolHint).trim() } : {}),
       ...(cfg.instructions ? { instructions: String(cfg.instructions).trim() } : {}),
@@ -107,13 +111,13 @@ export function createStarterWorkflowSpec(name = 'New Workflow') {
         config: { instructions: 'Clarify exact inputs and constraints before starting.' },
       },
       {
-        id: 'execute',
-        type: 'bot',
-        title: 'Specialist Bot',
-        subtitle: 'Draft or execute main work',
+        id: 'run-skill',
+        type: 'skill',
+        title: 'Run Saved Skill',
+        subtitle: 'Composio or local SKILL.md',
         x: 340,
         y: 120,
-        config: { instructions: 'Execute the core task following baked-in skills.' },
+        config: { instructions: 'Load the bound skill first and follow every step and rule.' },
       },
       {
         id: 'verify',
@@ -135,8 +139,8 @@ export function createStarterWorkflowSpec(name = 'New Workflow') {
       },
     ],
     edges: [
-      { id: 'e1', from: 'trigger', to: 'execute' },
-      { id: 'e2', from: 'execute', to: 'verify' },
+      { id: 'e1', from: 'trigger', to: 'run-skill' },
+      { id: 'e2', from: 'run-skill', to: 'verify' },
       { id: 'e3', from: 'verify', to: 'output', label: 'Pass' },
     ],
   })
@@ -215,6 +219,45 @@ export function saveWorkflow(workspaceRoot, spec, { applyAutoLayout = false } = 
     ...finalWf,
     compiled: compileWorkflowBlueprint(finalWf),
   }
+}
+
+export function exportWorkflowJson(workspaceRoot, workflowId) {
+  const wf = getWorkflow(workspaceRoot, workflowId)
+  return {
+    schemaVersion: 1,
+    id: wf.id,
+    name: wf.name,
+    description: wf.description,
+    accent: wf.accent,
+    nodes: wf.nodes,
+    edges: wf.edges,
+  }
+}
+
+export function importWorkflowSpec(workspaceRoot, rawInput, { applyAutoLayout = true } = {}) {
+  let parsed = rawInput
+  if (typeof rawInput === 'string') {
+    const trimmed = rawInput.trim()
+    if (!trimmed) throw new Error('Workflow JSON is empty.')
+    try {
+      parsed = JSON.parse(trimmed)
+    } catch {
+      throw new Error('Could not parse workflow JSON. Make sure it is valid JSON.')
+    }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Workflow JSON must be an object with nodes and edges arrays.')
+  }
+  if (!Array.isArray(parsed.nodes)) {
+    throw new Error('Workflow JSON is missing a nodes array.')
+  }
+  if (!Array.isArray(parsed.edges)) {
+    throw new Error('Workflow JSON is missing an edges array.')
+  }
+  const hasPositions = parsed.nodes.every((n) => n && Number.isFinite(Number(n.x)) && Number.isFinite(Number(n.y)))
+  return saveWorkflow(workspaceRoot, parsed, {
+    applyAutoLayout: applyAutoLayout || !hasPositions,
+  })
 }
 
 export function deleteWorkflow(workspaceRoot, workflowId) {

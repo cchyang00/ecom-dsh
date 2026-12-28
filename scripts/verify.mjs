@@ -46,12 +46,11 @@ const needles = [
   'credentialKey: mcp-client/composio',
   'ecom-browser',
   'ecom-browser-skills',
-  'ecom-creative',
-  'ecom-creative-skills',
   'ecom-computer-use',
   'ecom-computer-use-skills',
   'ecom-memory',
   'ecom-memory-skills',
+  'ecom-workflows',
   'thresholdRatio: 0.334',
   'thresholdRatio: 0.35',
 ]
@@ -63,7 +62,7 @@ for (const needle of needles) {
     process.exit(1)
   }
 }
-for (const disabledNeedle of ['ecom-bots', 'ecom-workflows']) {
+for (const disabledNeedle of ['ecom-bots', 'ecom-creative']) {
   if (dumpOut.includes(disabledNeedle)) {
     console.error(`  SHOULD BE DISABLED: ${disabledNeedle}`)
     process.exit(1)
@@ -472,18 +471,18 @@ for (const expectedBundle of [
   './packages/ecom-harness-bundle',
   './packages/ecom-plugin-composio',
   './packages/ecom-plugin-browser',
-  './packages/ecom-plugin-creative',
   './packages/ecom-plugin-computer-use',
   './packages/ecom-plugin-memory',
   './packages/ecom-plugin-ops',
+  './packages/ecom-workflows',
 ]) {
   assert.ok(Array.isArray(updInfo.bundles) && updInfo.bundles.includes(expectedBundle), `expected ${expectedBundle}`)
 }
-for (const offBundle of ['./packages/ecom-bots', './packages/ecom-workflows']) {
+for (const offBundle of ['./packages/ecom-bots', './packages/ecom-plugin-creative']) {
   assert.ok(!updInfo.bundles.includes(offBundle), `expected ${offBundle} disabled`)
 }
 assert.ok(Array.isArray(updInfo.disabledBundles) && updInfo.disabledBundles.includes('ecom-dsh-bots'))
-assert.ok(updInfo.disabledBundles.includes('ecom-dsh-workflows'))
+assert.ok(updInfo.disabledBundles.includes('ecom-dsh-creative'))
 
 const scRes = runNodeScriptOrExit(
   path.join(ROOT_DIR, 'scripts', 'install-shortcuts.mjs'),
@@ -836,15 +835,17 @@ const starterWfs = wfStore.listWorkflows(ROOT_DIR)
 const researchWf = starterWfs.find((w) => w.id === 'research-to-action')
 assert.ok(researchWf && researchWf.valid, 'expected valid starter workflow research-to-action')
 const fullWf = wfStore.getWorkflow(ROOT_DIR, 'research-to-action')
+assert.ok(fullWf.nodes.some((n) => n.type === 'skill' && n.config?.skillRef === 'product-ssot-brain'))
 assert.ok(fullWf.compiled.markdown.includes('HARD VALIDATION GATE'))
 assert.ok(fullWf.compiled.markdown.includes('HUMAN APPROVAL PAUSE'))
+assert.ok(fullWf.compiled.markdown.includes('product-ssot-brain'))
 
 const cyclicCompiled = wfCompiler.compileWorkflowBlueprint({
   id: 'cycle-test',
   name: 'Cycle Test',
   nodes: [
     { id: 'a', type: 'trigger', title: 'A' },
-    { id: 'b', type: 'bot', title: 'B' },
+    { id: 'b', type: 'skill', title: 'B', config: { skillRef: 'winning-statics' } },
   ],
   edges: [
     { id: 'e1', from: 'a', to: 'b' },
@@ -857,15 +858,33 @@ assert.ok(cyclicCompiled.errors.some((e) => /cycle/i.test(e)))
 const wfTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-test-'))
 try {
   const starter = wfStore.createStarterWorkflowSpec('Demo Flow')
+  assert.ok(starter.nodes.some((n) => n.type === 'skill'), 'expected starter workflow to use skill node')
   const savedWf = wfStore.saveWorkflow(wfTmp, starter, { applyAutoLayout: true })
   assert.equal(savedWf.id, 'demo-flow')
   assert.equal(savedWf.compiled.ok, true)
   const rpcWfList = await wfMod.handleWorkflowsRpc('list', {}, wfTmp)
   assert.equal(rpcWfList.ok, true)
   assert.equal(rpcWfList.value.workflows.length, 1)
+
+  const rpcWfExp = await wfMod.handleWorkflowsRpc('export', { workflowId: 'demo-flow' }, wfTmp)
+  assert.equal(rpcWfExp.ok, true)
+  assert.equal(rpcWfExp.value.schemaVersion, 1)
+  const importedSpec = {
+    ...rpcWfExp.value,
+    id: 'imported-flow',
+    name: 'Imported Flow',
+    nodes: rpcWfExp.value.nodes.map((n) =>
+      n.type === 'skill' ? { ...n, config: { ...n.config, skillRef: 'winning-statics' } } : n,
+    ),
+  }
+  const rpcWfImp = await wfMod.handleWorkflowsRpc('import', { json: JSON.stringify(importedSpec) }, wfTmp)
+  assert.equal(rpcWfImp.ok, true)
+  assert.equal(rpcWfImp.value.id, 'imported-flow')
+  assert.ok(rpcWfImp.value.compiled.markdown.includes('winning-statics'))
+
   const rpcWfDel = await wfMod.handleWorkflowsRpc('delete', { workflowId: 'demo-flow' }, wfTmp)
   assert.equal(rpcWfDel.ok, true)
-  console.log('  OK: Mind-map workflows starter, compiler, cycle detection, auto-layout, and CRUD RPC passed')
+  console.log('  OK: n8n Workflows starter, skill nodes, compiler, export/import RPC, cycle detection, and CRUD passed')
 } finally {
   await fsp.rm(wfTmp, { recursive: true, force: true })
 }
