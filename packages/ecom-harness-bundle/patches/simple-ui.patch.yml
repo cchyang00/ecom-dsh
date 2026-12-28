@@ -44,3 +44,6 @@
 
 - id: ui-agent-preset
   disabled: true
+
+- id: ui-permission
+  disabled: true

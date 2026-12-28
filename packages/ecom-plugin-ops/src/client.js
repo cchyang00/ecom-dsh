@@ -400,7 +400,162 @@ window.__ModuleLoader__.load({
         max-height: 220px;
         overflow-y: auto;
       }
+      html[data-ecom-auto-intel="on"] [class*='_triggerEffort'] {
+        display: none !important;
+      }
+      .eo-auto-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 999px;
+        border: 1px solid var(--dsw-alias-border-l1, rgba(15, 23, 42, 0.12));
+        background: transparent;
+        color: var(--dsw-alias-label-secondary, #64748b);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      }
+      .eo-auto-pill:hover {
+        background: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.05));
+      }
+      .eo-auto-pill-on {
+        border-color: rgba(16, 185, 129, 0.35);
+        background: rgba(16, 185, 129, 0.08);
+        color: #047857;
+      }
+      .eo-auto-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #94a3b8;
+        flex-shrink: 0;
+      }
+      .eo-auto-dot-on {
+        background: #10b981;
+      }
     `
+
+    let autoIntelState = { enabled: true, lastDecision: null, loaded: false }
+    const autoIntelListeners = new Set()
+
+    function syncAutoIntelDom(enabled) {
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.setAttribute('data-ecom-auto-intel', enabled ? 'on' : 'off')
+      }
+    }
+
+    function setAutoIntelLocal(next) {
+      autoIntelState = { ...autoIntelState, ...next }
+      syncAutoIntelDom(autoIntelState.enabled)
+      for (const fn of autoIntelListeners) {
+        try { fn(autoIntelState) } catch { /* ignore */ }
+      }
+    }
+
+    function useAutoIntel(ctx) {
+      const [state, setState] = React.useState(autoIntelState)
+      React.useEffect(() => {
+        autoIntelListeners.add(setState)
+        syncAutoIntelDom(autoIntelState.enabled)
+        if (!autoIntelState.loaded && ctx && ctx.connection && ctx.connection.rpc) {
+          ctx.connection.rpc
+            .call('/ecom-auto-intelligence', 'status', {})
+            .then((res) => {
+              if (res && res.ok && res.value) {
+                setAutoIntelLocal({
+                  enabled: res.value.enabled !== false,
+                  lastDecision: res.value.lastDecision || null,
+                  loaded: true,
+                })
+              }
+            })
+            .catch(() => {})
+        }
+        return () => {
+          autoIntelListeners.delete(setState)
+        }
+      }, [])
+
+      const toggle = React.useCallback(async () => {
+        const nextEnabled = !autoIntelState.enabled
+        setAutoIntelLocal({ enabled: nextEnabled })
+        try {
+          const res = await ctx.connection.rpc.call('/ecom-auto-intelligence', 'setEnabled', {
+            enabled: nextEnabled,
+          })
+          if (res && res.ok && res.value) {
+            setAutoIntelLocal({
+              enabled: res.value.enabled !== false,
+              lastDecision: res.value.lastDecision || null,
+              loaded: true,
+            })
+          }
+        } catch {
+          setAutoIntelLocal({ enabled: !nextEnabled })
+        }
+      }, [])
+
+      return { state, toggle }
+    }
+
+    function createAutoIntelligencePill(ctx) {
+      return function AutoIntelligencePill() {
+        const { state, toggle } = useAutoIntel(ctx)
+        const scaled = state.lastDecision && state.lastDecision.tier
+          ? ' Last scaled: ' + state.lastDecision.tier + '.'
+          : ''
+        const title = state.enabled
+          ? 'Auto Intelligence ON: fast & cheap on simple tasks, deeper thinking on hard tasks. Click to switch to Manual.' + scaled
+          : 'Auto Intelligence OFF (Manual effort). Click to turn Auto back ON.'
+        return h(
+          'button',
+          {
+            type: 'button',
+            className: 'eo-auto-pill' + (state.enabled ? ' eo-auto-pill-on' : ''),
+            title,
+            onClick: toggle,
+          },
+          h('span', { className: 'eo-auto-dot' + (state.enabled ? ' eo-auto-dot-on' : '') }),
+          h('span', null, state.enabled ? 'Auto' : 'Manual'),
+        )
+      }
+    }
+
+    function AutoIntelligenceSettingsCard({ ctx }) {
+      const { state, toggle } = useAutoIntel(ctx)
+      return h(
+        'div',
+        { className: 'eo-card', style: { marginTop: 14 } },
+        h(
+          'div',
+          { className: 'eo-row' },
+          h(
+            'div',
+            null,
+            h('strong', { style: { fontSize: 14 } }, 'Auto Intelligence'),
+            h(
+              'div',
+              { className: 'eo-sub' },
+              'Automatically uses light, fast thinking on simple chats and deeper thinking on harder tasks or error recovery to save tokens.',
+            ),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'eo-btn eo-btn-sm' + (state.enabled ? ' eo-btn-primary' : ''),
+              onClick: toggle,
+            },
+            state.enabled ? 'Auto (Recommended)' : 'Manual',
+          ),
+        ),
+      )
+    }
 
     function ensureStyles() {
       if (typeof document === 'undefined') return () => {}
@@ -1340,6 +1495,7 @@ window.__ModuleLoader__.load({
                 )
               : null,
           ),
+          h(AutoIntelligenceSettingsCard, { ctx }),
         )
       }
     }
@@ -1494,6 +1650,7 @@ window.__ModuleLoader__.load({
     function apply(ctx) {
       if (typeof document !== 'undefined' && document.documentElement) {
         try { document.documentElement.removeAttribute('data-ecom-side-mode') } catch { /* ignore */ }
+        syncAutoIntelDom(autoIntelState.enabled)
       }
       try {
         if (typeof localStorage !== 'undefined') localStorage.removeItem('eb-side-mode')
@@ -1509,6 +1666,22 @@ window.__ModuleLoader__.load({
       const OnboardingPage = createOnboardingPage(ctx)
       const SafetySettings = createSafetyContent(ctx)
       const RemoteSettings = createOnboardingContent(ctx)
+      const AutoIntelligencePill = createAutoIntelligencePill(ctx)
+
+      try {
+        ctx.effect(
+          () =>
+            ctx.slots.inject('conversation.input.right', () =>
+              ctx.slots.register(
+                { name: 'conversation.input.right', id: 'ecom-auto-intel', order: -10 },
+                AutoIntelligencePill,
+              ),
+            ),
+          'ecom-ops: auto intelligence pill',
+        )
+      } catch {
+        // non-fatal
+      }
 
       try {
         ctx.effect(

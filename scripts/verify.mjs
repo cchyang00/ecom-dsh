@@ -85,6 +85,7 @@ for (const rowId of [
   'client-ui-plugin-recommendations',
   'deepseek-chat-import',
   'ui-agent-preset',
+  'ui-permission',
 ]) {
   const re = new RegExp(`- id: ${rowId}\\b[\\s\\S]*?(?=\\n- id: |\\n# ==|$)`)
   const m = dumpOut.match(re)
@@ -198,7 +199,97 @@ assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', '
 assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'bot-self-improve', 'rules.json')))
 assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'skills', 'bot-self-improve', 'references', 'recursive-loop.md')))
 assert.ok(mod.buildTeamworkPrompt('audit competitors').includes('subagent-teamwork'))
-console.log('  OK: /learn + /teamwork commands + core skills (incl. subagent-teamwork & bot-self-improve) passed')
+
+// Verify Adaptive Auto Intelligence classifier, clamping, mid-turn escalation, and RPC persistence
+const autoIntelMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-harness-bundle', 'src', 'auto-intelligence.js')).href
+)
+assert.equal(autoIntelMod.classifyTaskDifficulty({ text: 'hi thanks' }).tier, 'low')
+assert.equal(autoIntelMod.classifyTaskDifficulty({ text: 'Draft a short welcome email for new subscribers' }).tier, 'medium')
+assert.equal(
+  autoIntelMod.classifyTaskDifficulty({
+    text: 'Debug this AssertionError stack trace and design a multi-agent workflow architecture with security audit checks',
+  }).tier,
+  'high',
+)
+assert.ok(
+  ['medium', 'high', 'xhigh'].includes(
+    autoIntelMod.classifyTaskDifficulty({ text: 'check status', step: 5, hadToolError: true }).tier,
+  ),
+)
+assert.equal(autoIntelMod.pickEffortForModel('low', ['low', 'medium', 'high']), 'low')
+assert.equal(autoIntelMod.pickEffortForModel('xhigh', ['low', 'medium', 'high']), 'high')
+assert.equal(autoIntelMod.pickEffortForModel('xhigh', ['off', 'low', 'medium', 'high', 'xhigh']), 'xhigh')
+assert.equal(autoIntelMod.pickEffortForModel('high', []), undefined)
+
+const aiTmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-dsh-ai-'))
+try {
+  const aiCfgFile = path.join(aiTmpDir, 'auto-intel.json')
+  const aiListeners = new Map()
+  const aiSelected = []
+  let mockSel = { provider: 'kimi-code', model: 'k3.2-flash', reasoningEffort: 'medium' }
+  const mockAiCtx = {
+    on(evt, fn) {
+      if (!aiListeners.has(evt)) aiListeners.set(evt, [])
+      aiListeners.get(evt).push(fn)
+    },
+    get(key) {
+      if (key === 'agents') {
+        return {
+          get(id) {
+            if (id !== 'sess-1') return undefined
+            return {
+              model: {
+                current: () => ({ ...mockSel }),
+                select: (next) => {
+                  mockSel = { ...next }
+                  aiSelected.push({ ...next })
+                },
+              },
+            }
+          },
+        }
+      }
+      return undefined
+    },
+  }
+  const emitAi = (evt, a, b) => {
+    for (const fn of aiListeners.get(evt) || []) fn(a, b)
+  }
+  const aiInst = autoIntelMod.installAutoIntelligence(mockAiCtx, { configFile: aiCfgFile })
+  const sess = { id: 'sess-1' }
+
+  // Simple chat -> low
+  emitAi('session/event', sess, { type: 'agent/inbox/spliced', data: { inserted: [{ role: 'user', content: [{ type: 'text', text: 'thanks' }] }] } })
+  emitAi('session/event', sess, { type: 'turn/start', data: { turn: 1 } })
+  assert.equal(mockSel.reasoningEffort, 'low')
+
+  // Tool error + step/end escalates upward
+  emitAi('session/event', sess, { type: 'tool/result', data: { isError: true } })
+  emitAi('session/event', sess, { type: 'step/end', data: { step: 1 } })
+  assert.equal(mockSel.reasoningEffort, 'medium')
+
+  // Hard architecture prompt -> high
+  emitAi('session/event', sess, {
+    type: 'user/message',
+    data: { role: 'user', content: [{ type: 'text', text: 'Debug this AssertionError stack trace and design a multi-agent workflow architecture with security audit' }] },
+  })
+  emitAi('session/event', sess, { type: 'turn/start', data: { turn: 2 } })
+  assert.equal(mockSel.reasoningEffort, 'high')
+  assert.ok(aiSelected.length >= 3)
+
+  // RPC toggle persistence
+  const offRes = await aiInst.handleRpc('setEnabled', { enabled: false })
+  assert.equal(offRes.ok, true)
+  assert.equal(offRes.value.enabled, false)
+  const stOff = await aiInst.handleRpc('status', {})
+  assert.equal(stOff.value.enabled, false)
+  const onRes = await aiInst.handleRpc('setEnabled', { enabled: true })
+  assert.equal(onRes.value.enabled, true)
+} finally {
+  await fsp.rm(aiTmpDir, { recursive: true, force: true })
+}
+console.log('  OK: /learn + /teamwork commands + Auto Intelligence + core skills passed')
 
 console.log('\n=== 6. Bot Hub & RPC smoke test ===')
 const botsStore = await import(pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-bots', 'src', 'store.js')).href)

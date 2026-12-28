@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { installAutoIntelligence } from './auto-intelligence.js'
 
 export const name = 'ecom-core'
 
@@ -100,6 +101,7 @@ export function executeTeamworkCommand(invocation) {
 }
 
 export function apply(ctx) {
+  installAutoIntelligence(ctx)
   if (typeof ctx.inject === 'function') {
     ctx.inject(['commands'], (cCtx) => {
       cCtx.commands.register({
