@@ -830,7 +830,14 @@ browserMod.apply({
     }
   },
 })
-for (const tn of ['browser_status', 'browser_ensure', 'browser_open_setup']) {
+for (const tn of [
+  'browser_status',
+  'browser_ensure',
+  'browser_open_setup',
+  'browser_paced_action',
+  'browser_pacing_cooldown',
+  'browser_transfer_media',
+]) {
   assert.ok(browserTools.has(tn), `expected ${tn}`)
 }
 assert.ok(browserRpc)
@@ -846,7 +853,138 @@ const brTest = await browserMod.handleBrowserRpc('test', { ensure: false, runCli
 assert.equal(brTest.ok, true)
 assert.equal(brTest.value.port, 9355)
 assert.equal(typeof brTest.value.profilePersisted, 'boolean')
-console.log('  OK: ecom-plugin-browser tools, port 9355 isolation, test RPC, and skill loader passed')
+
+// 10b-ii. Human-paced browser actions, cooldowns, human-gate detection, and media transfer
+const pacingMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'pacing.js')).href
+)
+const pauseVal = pacingMod.pickHumanPauseMs({ minMs: 900, maxMs: 2400, rng: () => 0.5 })
+assert.ok(pauseVal >= 900 && pauseVal <= 2400, `expected pause in [900,2400], got ${pauseVal}`)
+assert.equal(pacingMod.detectHumanGate('Google Flow workspace ready').blocked, false)
+assert.equal(pacingMod.detectHumanGate('https://accounts.google.com/v3/signin/identifier').kind, 'login')
+assert.equal(pacingMod.detectHumanGate('2-Step Verification required').kind, '2fa')
+assert.equal(pacingMod.detectHumanGate('Please verify you are human (CAPTCHA)').kind, 'captcha')
+assert.equal(pacingMod.detectHumanGate('PUBLIC_ERROR_UNUSUAL_ACTIVITY').kind, 'rate_limit')
+
+const brTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-br-pacing-'))
+const brStateFile = path.join(brTmp, 'pacing.json')
+const brWs = path.join(brTmp, 'ws')
+const brTempDir = path.join(brTmp, 'temp-upload')
+const brDlDir = path.join(brTmp, 'downloads')
+fs.mkdirSync(brWs, { recursive: true })
+fs.mkdirSync(brTempDir, { recursive: true })
+fs.mkdirSync(brDlDir, { recursive: true })
+try {
+  const t0 = 1_700_100_000_000
+  assert.equal(pacingMod.checkPacingCooldown({ action: 'image', stateFile: brStateFile, now: t0 }).allowed, true)
+  pacingMod.recordPacingEvent({ event: 'image', stateFile: brStateFile, now: t0 })
+  assert.equal(pacingMod.checkPacingCooldown({ action: 'image', stateFile: brStateFile, now: t0 + 5_000 }).allowed, false)
+  assert.equal(pacingMod.checkPacingCooldown({ action: 'image', stateFile: brStateFile, now: t0 + 13_000 }).allowed, true)
+
+  for (let i = 0; i < 6; i += 1) {
+    pacingMod.recordPacingEvent({ event: 'video_draft', stateFile: brStateFile, now: t0 + 20_000 + i * 35_000 })
+  }
+  const vidSpaced = pacingMod.checkPacingCooldown({ action: 'video_draft', stateFile: brStateFile, now: t0 + 20_000 + 5 * 35_000 + 10_000 })
+  assert.equal(vidSpaced.allowed, false)
+  const vidCapped = pacingMod.checkPacingCooldown({ action: 'video_draft', stateFile: brStateFile, now: t0 + 260_000 })
+  assert.equal(vidCapped.allowed, false)
+  assert.equal(vidCapped.batchClipsUsed, 6)
+
+  pacingMod.recordPacingEvent({ event: 'unusual_activity', note: 'test', stateFile: brStateFile, now: t0 + 300_000 })
+  const brLocked = pacingMod.checkPacingCooldown({ action: 'image', stateFile: brStateFile, now: t0 + 305_000 })
+  assert.equal(brLocked.lockoutActive, true)
+  pacingMod.resetPacingCooldown({ stateFile: brStateFile })
+  assert.equal(pacingMod.checkPacingCooldown({ action: 'video_draft', stateFile: brStateFile, now: t0 + 305_000 }).allowed, true)
+
+  // Mocked paced click (hover -> pause -> click)
+  const clickCalls = []
+  const clickSleeps = []
+  const clickRes = await pacingMod.runPacedBrowserAction({
+    port: 9355,
+    action: 'click',
+    target: '@e12',
+    hoverFirst: true,
+    rng: () => 0.25,
+    sleepFn: async (ms) => clickSleeps.push(ms),
+    execFn: ({ args }) => {
+      clickCalls.push(args)
+      return { status: 0, stdout: 'clicked', stderr: '' }
+    },
+  })
+  assert.equal(clickRes.ok, true)
+  assert.equal(clickRes.pausedForHuman, false)
+  assert.deepEqual(clickCalls, [['hover', '@e12'], ['click', '@e12']])
+  assert.equal(clickSleeps.length, 2)
+
+  // Mocked human-paced typing (focus -> chunked keyboard type with pauses)
+  const typeCalls = []
+  const typeSleeps = []
+  const typeRes = await pacingMod.runPacedBrowserAction({
+    port: 9355,
+    action: 'type',
+    target: '@e5',
+    value: 'Warm morning sunlight across a minimal ceramic coffee mug on wood table',
+    humanTyping: true,
+    rng: () => 0.5,
+    sleepFn: async (ms) => typeSleeps.push(ms),
+    execFn: ({ args }) => {
+      typeCalls.push(args)
+      return { status: 0, stdout: 'ok', stderr: '' }
+    },
+  })
+  assert.equal(typeRes.ok, true)
+  assert.deepEqual(typeCalls[0], ['focus', '@e5'])
+  const kbCalls = typeCalls.filter((c) => c[0] === 'keyboard' && c[1] === 'type')
+  assert.ok(kbCalls.length >= 2, 'expected multi-chunk human typing')
+  assert.ok(typeSleeps.length >= 2, 'expected pauses between typing chunks')
+
+  // Human-gate stop check on snapshot
+  const gateRes = await pacingMod.runPacedBrowserAction({
+    port: 9355,
+    action: 'snapshot',
+    sleepFn: async () => {},
+    execFn: () => ({ status: 0, stdout: 'Sign in to continue - https://accounts.google.com/v3/signin', stderr: '' }),
+  })
+  assert.equal(gateRes.ok, true)
+  assert.equal(gateRes.pausedForHuman, true)
+  assert.equal(gateRes.gate.kind, 'login')
+
+  // Media transfer bridge (PNG/MP4 magic-byte check, fake reject, traversal block)
+  const validPngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52])
+  const validMp4Bytes = Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0x00, 0x00, 0x02, 0x00])
+  const goodSrc = path.join(brWs, 'ref.png')
+  const fakeSrc = path.join(brWs, 'fake.png')
+  fs.writeFileSync(goodSrc, validPngBytes)
+  fs.writeFileSync(fakeSrc, 'not an image at all', 'utf8')
+  const brStaged = pacingMod.stageUploadToTemp({ sourcePath: goodSrc, workspaceRoot: brWs, tempDir: brTempDir })
+  assert.equal(brStaged.ok, true)
+  assert.equal(brStaged.kind, 'image')
+  assert.throws(() => pacingMod.stageUploadToTemp({ sourcePath: fakeSrc, workspaceRoot: brWs, tempDir: brTempDir }), /not a valid image/i)
+  const brCleaned = pacingMod.cleanupTempUploads({ tempPath: brStaged.tempPath, tempDir: brTempDir })
+  assert.equal(brCleaned.removedCount, 1)
+
+  const brDlMp4 = path.join(brDlDir, 'clip.mp4')
+  fs.writeFileSync(brDlMp4, validMp4Bytes)
+  await assert.rejects(
+    () => pacingMod.ingestDownloads({ workspaceRoot: brWs, downloadsDir: brDlDir, folder: '../outside', waitForActiveDownloads: false }),
+    /escapes workspace/i,
+  )
+  const brIngested = await pacingMod.ingestDownloads({
+    workspaceRoot: brWs,
+    downloadsDir: brDlDir,
+    folder: 'outputs/google-flow',
+    kind: 'video',
+    prefix: 'flow-demo',
+    move: true,
+    waitForActiveDownloads: false,
+  })
+  assert.equal(brIngested.ingestedCount, 1)
+  assert.ok(brIngested.ingested[0].relPath.endsWith('flow-demo.mp4'))
+  assert.ok(!fs.existsSync(brDlMp4))
+} finally {
+  await fsp.rm(brTmp, { recursive: true, force: true })
+}
+console.log('  OK: ecom-plugin-browser tools, port 9355 isolation, human pacing, cooldowns, gate stop, and media transfer passed')
 
 // 10c. Computer Use plugin
 const cuaMod = await import(
@@ -1009,6 +1147,13 @@ assert.equal(wfMod.name, 'ecom-workflows')
 const starterWfs = wfStore.listWorkflows(ROOT_DIR)
 const researchWf = starterWfs.find((w) => w.id === 'research-to-action')
 assert.ok(researchWf && researchWf.valid, 'expected valid starter workflow research-to-action')
+const flowWf = starterWfs.find((w) => w.id === 'google-flow-media')
+assert.ok(flowWf && flowWf.valid, 'expected valid workflow google-flow-media')
+const fullFlowWf = wfStore.getWorkflow(ROOT_DIR, 'google-flow-media')
+assert.ok(fullFlowWf.nodes.some((n) => n.type === 'bot' && n.config?.botId === 'google-flow-creator'))
+assert.ok(fullFlowWf.compiled.markdown.includes('https://labs.google/fx/tools/flow'))
+assert.ok(fullFlowWf.compiled.markdown.includes('HARD VALIDATION GATE'))
+assert.ok(fullFlowWf.compiled.markdown.includes('HUMAN APPROVAL PAUSE'))
 const fullWf = wfStore.getWorkflow(ROOT_DIR, 'research-to-action')
 assert.ok(fullWf.nodes.some((n) => n.type === 'bot' && n.config?.botId === 'harness-builder'))
 assert.ok(fullWf.compiled.markdown.includes('HARD VALIDATION GATE'))

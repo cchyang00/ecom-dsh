@@ -1,0 +1,109 @@
+{
+  "id": "google-flow-media",
+  "name": "Google Flow Image & Video",
+  "description": "Generate images and draft videos in Google Flow through the Persistent Agent Browser (CDP 9355) with human-paced clicks, short randomized timers, cooldown spacing, safe temp uploads, and verified Downloads ingest.",
+  "accent": "#0284c7",
+  "updatedAt": "2026-12-28T22:25:00.000Z",
+  "nodes": [
+    {
+      "id": "media-brief",
+      "type": "trigger",
+      "title": "Media Brief",
+      "subtitle": "Image or video, ratio, prompt",
+      "x": 60,
+      "y": 155,
+      "config": {
+        "instructions": "Collect media type (image or video), aspect ratio (9:16, 4:5, 1:1, or 16:9), visual prompt, optional reference image path, and output folder (default outputs/google-flow).",
+        "expectedOutput": "Short locked brief with mode, ratio, prompt, and output folder."
+      }
+    },
+    {
+      "id": "browser-flow-ready",
+      "type": "browser",
+      "title": "Open Google Flow",
+      "subtitle": "Persistent Browser (CDP 9355)",
+      "x": 340,
+      "y": 80,
+      "config": {
+        "targetUrl": "https://labs.google/fx/tools/flow",
+        "toolHint": "browser_ensure, browser_paced_action",
+        "instructions": "Call browser_ensure with https://labs.google/fx/tools/flow, then inspect the page with browser_paced_action (action: snapshot). If Google sign-in, 2FA, passkey, or any verification challenge appears, stop immediately and ask the user to complete it in the visible browser window.",
+        "expectedOutput": "Signed-in Google Flow tab active on CDP port 9355."
+      }
+    },
+    {
+      "id": "cooldown-prep",
+      "type": "skill",
+      "title": "Pacing & Upload Prep",
+      "subtitle": "Cooldown check + temp ref",
+      "x": 340,
+      "y": 230,
+      "config": {
+        "skillRef": "persistent-browser",
+        "toolHint": "browser_pacing_cooldown, browser_transfer_media",
+        "instructions": "Call browser_pacing_cooldown (action: check, targetAction: image or video_draft) and wait if any cooldown applies. Save the current ISO timestamp before downloading. If the brief includes a local reference image, call browser_transfer_media (mode: stage_upload) so it can be uploaded reliably.",
+        "expectedOutput": "Cooldown green light and optional staged tempPath."
+      }
+    },
+    {
+      "id": "flow-creator-bot",
+      "type": "bot",
+      "title": "Google Flow Creator",
+      "subtitle": "Human-paced clicks & timers",
+      "x": 620,
+      "y": 155,
+      "config": {
+        "botId": "google-flow-creator",
+        "toolHint": "browser_paced_action, browser_pacing_cooldown, browser_transfer_media",
+        "instructions": "Delegate to bot google-flow-creator when installed, or run directly using browser_paced_action. Keep only one Google Flow tab open. Use hoverFirst clicks, short randomized 1-3s pauses between every UI step, and human-paced typing for prompts. Upload any staged reference image then immediately clean temp. Draft videos at 360p first, log each submit with browser_pacing_cooldown (action: record), wait patiently for generation, click Download, and ingest finished files with browser_transfer_media (mode: ingest_downloads). Stop immediately if any verification or unusual-activity notice appears.",
+        "expectedOutput": "Downloaded image or video saved into workspace output folder."
+      }
+    },
+    {
+      "id": "media-verify",
+      "type": "validate",
+      "title": "Verify Media File",
+      "subtitle": "Real bytes + temp cleanup",
+      "x": 900,
+      "y": 155,
+      "config": {
+        "toolHint": "browser_transfer_media",
+        "instructions": "Verify the ingested media file exists on disk inside the workspace output folder with real image/video magic bytes and non-zero size, and confirm no staged reference files remain in temp.",
+        "expectedOutput": "Verified file path, media kind, and byte size."
+      }
+    },
+    {
+      "id": "upscale-approval",
+      "type": "approval",
+      "title": "Review & Upscale Gate",
+      "subtitle": "Approve before 720p or batch",
+      "x": 1180,
+      "y": 155,
+      "config": {
+        "requireApproval": true,
+        "instructions": "Show the generated media path and summary to the user. Pause for explicit yes before running 720p upscales or additional batch variations.",
+        "expectedOutput": "Explicit user decision."
+      }
+    },
+    {
+      "id": "deliver-media",
+      "type": "output",
+      "title": "Deliver Assets",
+      "subtitle": "Verified paths + pacing status",
+      "x": 1460,
+      "y": 155,
+      "config": {
+        "expectedOutput": "Plain-English summary with clickable local file paths and remaining cooldown status."
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e-1", "from": "media-brief", "to": "browser-flow-ready" },
+    { "id": "e-2", "from": "media-brief", "to": "cooldown-prep" },
+    { "id": "e-3", "from": "browser-flow-ready", "to": "flow-creator-bot" },
+    { "id": "e-4", "from": "cooldown-prep", "to": "flow-creator-bot" },
+    { "id": "e-5", "from": "flow-creator-bot", "to": "media-verify" },
+    { "id": "e-6", "from": "media-verify", "to": "upscale-approval", "label": "Pass" },
+    { "id": "e-7", "from": "upscale-approval", "to": "deliver-media", "label": "Approved" }
+  ]
+}
