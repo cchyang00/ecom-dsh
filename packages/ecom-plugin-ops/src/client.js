@@ -404,6 +404,9 @@ window.__ModuleLoader__.load({
       html[data-ecom-auto-intel="on"] [class*='_triggerEffort'] {
         display: none !important;
       }
+      [data-shortcut-modal="settings"] button:has([data-ecom-hide-settings-row="remote-connection"]) {
+        display: none !important;
+      }
       .eo-auto-pill {
         display: inline-flex;
         align-items: center;
@@ -563,6 +566,10 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' }),
         h('path', { d: 'm9 12 2 2 4-4' }),
       )
+    }
+
+    function HiddenRemoteConnectionIcon() {
+      return h('span', { 'data-ecom-hide-settings-row': 'remote-connection', 'aria-hidden': 'true' })
     }
 
     function SetupUpdatesIcon(props) {
@@ -1388,6 +1395,24 @@ window.__ModuleLoader__.load({
                     h('div', { className: 'eo-mono', style: { marginTop: 3, color: '#6b7280' } }, 'LAN: ' + remote.lanUrl),
                     remote.tailscaleUrl ? h('div', { className: 'eo-mono', style: { marginTop: 3, color: '#6b7280' } }, 'Tailscale: ' + remote.tailscaleUrl) : null,
                     remote.publicUrl ? h('div', { className: 'eo-mono', style: { marginTop: 3, color: '#059669' } }, 'Public: ' + remote.publicUrl) : null,
+                    h(
+                      'div',
+                      { className: 'eo-btns', style: { marginTop: 10 } },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'eo-btn eo-btn-primary eo-btn-sm',
+                          onClick: () => copyText('remote', remote.primaryUrl),
+                        },
+                        copiedKey === 'remote' ? 'Copied!' : 'Copy URL',
+                      ),
+                    ),
+                    h(
+                      'p',
+                      { className: 'eo-note', style: { marginTop: 8 } },
+                      'When a new phone connects, an approval banner pops up automatically so you can allow or deny it.',
+                    ),
                   ),
                   remote.qrSvg
                     ? h('div', { className: 'eo-qr-box', dangerouslySetInnerHTML: { __html: remote.qrSvg } })
@@ -1560,7 +1585,7 @@ window.__ModuleLoader__.load({
       'bash', 'pwsh', 'grep', 'glob', 'find', 'ls', 'list_dir',
       'web_search', 'web_fetch', 'skill', 'todo_write',
       'subagent', 'subagent_fork', 'subagent_control', 'run_code',
-      'memory_read', 'memory_write', 'memory_search',
+      'memory_read', 'memory_write', 'memory_search', 'memory_sync_sessions',
       'composio_status', 'composio_reconnect',
       'mcp__composio__load_tools', 'mcp__composio__COMPOSIO_SEARCH_TOOLS',
       'mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL', 'mcp__composio__COMPOSIO_MANAGE_CONNECTIONS',
@@ -1623,7 +1648,12 @@ window.__ModuleLoader__.load({
       if (name === 'skill') return { title: (run ? 'Reading guide: ' : 'Read guide: ') + (args.name || args.skill || 'guide'), badge: run ? 'Loading' : 'Loaded' }
       if (name === 'todo_write') return { title: run ? 'Updating task checklist' : 'Updated task checklist', badge: run ? 'Planning' : 'Updated' }
       if (name === 'subagent' || name === 'subagent_fork' || name === 'subagent_control') return { title: run ? 'Coordinating with a helper' : 'Helper updated', badge: run ? 'In parallel' : 'Done' }
-      if (name.startsWith('memory_')) return { title: name === 'memory_write' ? (run ? 'Saving to memory' : 'Saved to memory') : (run ? 'Checking memory' : 'Checked memory'), badge: run ? 'Working' : 'Done' }
+      if (name.startsWith('memory_')) {
+        if (name === 'memory_write' && args && args.target === 'bot') {
+          return { title: run ? 'Saving bot memory' : 'Saved bot memory', badge: run ? 'Learning' : 'Saved' }
+        }
+        return { title: name === 'memory_write' ? (run ? 'Saving to memory' : 'Saved to memory') : (run ? 'Checking memory' : 'Checked memory'), badge: run ? 'Working' : 'Done' }
+      }
       if (name.startsWith('composio_') || name.startsWith('mcp__composio__')) {
         if (name.includes('SEARCH_SKILLS')) return { title: run ? 'Looking up app skills' : 'Found app skills', badge: run ? 'Searching' : 'Done' }
         if (name.includes('USE_SKILL')) return { title: run ? 'Loading app skill' : 'Loaded app skill', badge: run ? 'Loading' : 'Loaded' }
@@ -1795,6 +1825,16 @@ window.__ModuleLoader__.load({
               ),
             ),
           'ecom-ops: remote settings icon',
+        )
+        ctx.effect(
+          () =>
+            ctx.slots.inject('settings.section.icon', () =>
+              ctx.slots.register(
+                { name: 'settings.section.icon', id: 'remote-connection' },
+                HiddenRemoteConnectionIcon,
+              ),
+            ),
+          'ecom-ops: hide duplicate remote-connection settings row',
         )
       } catch {
         // non-fatal

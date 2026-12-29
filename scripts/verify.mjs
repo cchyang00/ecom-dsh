@@ -1140,7 +1140,126 @@ try {
   const rpcMemSkill = await memMod.handleMemoryRpc('skill', { slug: 'hermes-memory' }, { memoryDir: memTmp, sessionsRoot: sessTmp })
   assert.equal(rpcMemSkill.ok, true)
   assert.ok(rpcMemSkill.value.content.includes('USER.md'))
-  console.log('  OK: Hermes memory budgets, secret blocker, frozen snapshots, fact supersede, and SQLite FTS5 search passed')
+
+  // Deep Bot Memory (BOT.md budget, secret block, isolation, bot:<id> lessons, compaction checkpoints)
+  const botMemA = memStore.mutateBotEntry(memTmp, 'google-flow-creator', { action: 'add', content: 'Always use 4:5 vertical framing for static ads.' }, 'Google Flow Creator')
+  assert.ok(botMemA.chars > 0 && botMemA.limit === memStore.BOT_CHAR_LIMIT)
+  assert.throws(
+    () => memStore.writeBotMemory(memTmp, 'google-flow-creator', 'x'.repeat(memStore.BOT_CHAR_LIMIT + 10)),
+    /limit exceeded/i,
+  )
+  assert.throws(
+    () => memStore.mutateBotEntry(memTmp, 'google-flow-creator', { action: 'add', content: `key=${fakeSecret}` }),
+    /Blocked secret/i,
+  )
+  memStore.mutateBotEntry(memTmp, 'harness-builder', { action: 'add', content: 'Keep starter bots minimal.' }, 'Bot Builder')
+  assert.equal(memStore.listBotMemories(memTmp).length, 2)
+
+  const botLesson1 = memStore.recordFact(memTmp, { scope: 'bot:google-flow-creator', key: 'aspect-ratio', value: '1:1', kind: 'lesson' })
+  assert.equal(botLesson1.kind, 'lesson')
+  const botLesson2 = memStore.recordFact(memTmp, { scope: 'bot:google-flow-creator', key: 'aspect-ratio', value: '4:5 vertical', kind: 'lesson' })
+  assert.equal(botLesson2.kind, 'lesson')
+  const flowFacts = memStore.listFacts(memTmp, { scope: 'bot:google-flow-creator' })
+  assert.equal(flowFacts.length, 1)
+  assert.equal(flowFacts[0].value, '4:5 vertical')
+
+  const cp1 = memStore.recordCompactionCheckpoint(memTmp, {
+    botId: 'google-flow-creator',
+    sessionId: 'sess-flow-1',
+    compactionId: 'cmp-001',
+    summary: `<compacted-summary>Finished 3 hero ads. Never leak ${fakeSecret}.</compacted-summary>`,
+    tokenCount: 350000,
+  })
+  assert.ok(cp1 && !cp1.summary.includes(fakeSecret) && cp1.summary.includes('[redacted]'), 'checkpoint must redact secrets')
+  const cpDup = memStore.recordCompactionCheckpoint(memTmp, {
+    botId: 'google-flow-creator',
+    sessionId: 'sess-flow-1',
+    compactionId: 'cmp-001',
+    summary: 'Duplicate summary should not insert again.',
+  })
+  assert.equal(cpDup.id, cp1.id, 'checkpoint compactionId must deduplicate')
+  assert.equal(memStore.listBotCheckpoints(memTmp, { botId: 'google-flow-creator' }).length, 1)
+
+  const cpSearch = memStore.searchMemory(memTmp, { query: 'hero ads', scope: 'checkpoints', botId: 'google-flow-creator' })
+  assert.equal(cpSearch.checkpoints.length, 1)
+  const flowBlock = memStore.buildMemoryPromptBlock(memTmp, { cwd: projA, botId: 'google-flow-creator' })
+  const builderBlock = memStore.buildMemoryPromptBlock(memTmp, { cwd: projA, botId: 'harness-builder' })
+  assert.ok(flowBlock.includes('Always use 4:5 vertical framing') && flowBlock.includes('Forever-Chat Compaction Trail'), 'expected bot brain + checkpoint trail')
+  assert.ok(!builderBlock.includes('Always use 4:5 vertical framing') && !builderBlock.includes('Finished 3 hero ads'), 'bot memory must stay isolated')
+
+  // Live automatic memory hooks: compaction/summary checkpoint + turn-stopping steer + already-wrote skip + auto-off suppress
+  memStore.writeMemorySettings(memTmp, { autoMemory: true, reviewEveryTurns: 6 })
+  const memListeners = new Map()
+  const steered = []
+  memMod.apply(
+    {
+      inject() {},
+      on(evt, fn) {
+        if (!memListeners.has(evt)) memListeners.set(evt, [])
+        memListeners.get(evt).push(fn)
+      },
+    },
+    { memoryDir: memTmp, sessionsRoot: sessTmp },
+  )
+  const emitMem = async (evt, ...args) => {
+    for (const fn of memListeners.get(evt) || []) await fn(...args)
+  }
+  const flowSess = { id: 'sess-auto-1', header: { agentPreset: 'bot-google-flow-creator' } }
+  const flowAgent = { id: 'sess-auto-1', session: flowSess, steer: (m) => steered.push(m) }
+
+  // 1) compaction/summary records checkpoint and triggers post-compaction steer
+  await emitMem('session/event', flowSess, { type: 'turn/start' })
+  await emitMem('session/event', flowSess, {
+    type: 'compaction/summary',
+    data: { compactionId: 'cmp-live-1', summary: [{ type: 'text', text: 'Completed pacing test on Google Flow tab.' }], shadowedTokenCount: 352000 },
+  })
+  assert.ok(memStore.listBotCheckpoints(memTmp, { botId: 'google-flow-creator' }).some((c) => c.compactionId === 'cmp-live-1'))
+  await emitMem('agent/turn-stopping', { agent: flowAgent })
+  assert.equal(steered.length, 1, 'expected automatic post-compaction memory steer')
+  assert.ok(steered[0].content[0].text.includes('google-flow-creator'))
+
+  // 2) writing memory during turn skips redundant steer
+  await emitMem('session/event', flowSess, { type: 'turn/start' })
+  await emitMem('session/event', flowSess, { type: 'user/message', data: { content: [{ type: 'text', text: 'Always use 4:5 vertical framing for static ads' }] } })
+  await emitMem('tools/result', { name: 'memory_write', agent: flowAgent }, { ok: true })
+  await emitMem('agent/turn-stopping', { agent: flowAgent })
+  assert.equal(steered.length, 1, 'must skip steer when memory_write already succeeded')
+
+  // 3) preference cue triggers steer; short thanks does not
+  await emitMem('session/event', flowSess, { type: 'turn/start' })
+  await emitMem('session/event', flowSess, { type: 'user/message', data: { content: [{ type: 'text', text: 'Always use 4:5 vertical framing for static ads' }] } })
+  await emitMem('agent/turn-stopping', { agent: flowAgent })
+  assert.equal(steered.length, 2, 'expected preference cue steer')
+
+  await emitMem('session/event', flowSess, { type: 'turn/start' })
+  await emitMem('session/event', flowSess, { type: 'user/message', data: { content: [{ type: 'text', text: 'ok thanks' }] } })
+  await emitMem('agent/turn-stopping', { agent: flowAgent })
+  assert.equal(steered.length, 2, 'short thanks must not trigger steer')
+
+  // 4) autoMemory: false suppresses steers
+  memStore.writeMemorySettings(memTmp, { autoMemory: false })
+  await emitMem('session/event', flowSess, { type: 'turn/start' })
+  await emitMem('session/event', flowSess, { type: 'user/message', data: { content: [{ type: 'text', text: 'Always remember this new preference forever.' }] } })
+  await emitMem('agent/turn-stopping', { agent: flowAgent })
+  assert.equal(steered.length, 2, 'autoMemory off must suppress steers')
+
+  // RPC tests for deep bot memory
+  const rpcBotSave = await memMod.handleMemoryRpc('saveFile', { target: 'bot', botId: 'google-flow-creator', content: '- Wait 1-2s between clicks.' }, { memoryDir: memTmp, sessionsRoot: sessTmp })
+  assert.equal(rpcBotSave.ok, true)
+  const rpcBotStatus = await memMod.handleMemoryRpc('status', { botId: 'google-flow-creator' }, { memoryDir: memTmp, sessionsRoot: sessTmp })
+  assert.equal(rpcBotStatus.ok, true)
+  assert.ok(rpcBotStatus.value.activeBot.content.includes('Wait 1-2s'))
+  const rpcCps = await memMod.handleMemoryRpc('checkpoints', { botId: 'google-flow-creator' }, { memoryDir: memTmp, sessionsRoot: sessTmp })
+  assert.equal(rpcCps.ok, true)
+  assert.ok(rpcCps.value.length >= 2)
+
+  // Verify ops client hides duplicate remote-connection row and offers Copy URL
+  const opsClientSrc = fs.readFileSync(path.join(ROOT_DIR, 'packages', 'ecom-plugin-ops', 'src', 'client.js'), 'utf8')
+  assert.ok(opsClientSrc.includes("data-ecom-hide-settings-row"), 'expected hidden remote-connection marker')
+  assert.ok(opsClientSrc.includes("id: 'remote-connection'"), 'expected remote-connection icon override')
+  assert.ok(opsClientSrc.includes("'Copy URL'"), 'expected Copy URL button inside Setup & Updates')
+
+  console.log('  OK: Hermes memory + deep bot memory + compaction checkpoints + auto-steer + unified Settings passed')
 } finally {
   memMod.invalidateMemorySnapshot()
   await fsp.rm(memTmp, { recursive: true, force: true })

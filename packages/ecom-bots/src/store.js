@@ -1239,7 +1239,7 @@ export function deleteBot(workspaceRoot, botId, opts = {}) {
   return { deleted: true, id }
 }
 
-export function buildBotPersonaPrefix(bot, { compiledWorkflows = [] } = {}) {
+export function buildBotPersonaPrefix(bot, { compiledWorkflows = [], botMemoryPrompt = '' } = {}) {
   const parts = [
     `You are "${bot.name}" (bot id: \`${bot.id}\`), a dedicated specialist bot powered by the {{model}} model.`,
   ]
@@ -1263,10 +1263,16 @@ export function buildBotPersonaPrefix(bot, { compiledWorkflows = [] } = {}) {
     '- You can call teammate specialist bots simultaneously in parallel using `bot_team_run` (or `bot_run`) whenever parallel help speeds up a task, then combine their answers cleanly.',
     '- Write progress updates and final answers in plain, non-technical worker language unless the user explicitly asks for code or technical details.',
     '',
-    '## Recursive Self-Improvement (`bot-self-improve`)',
-    '- Learn from doing: when corrected or after discovering a sharper workflow, follow `bot-self-improve` to capture durable lessons via `memory_write` and refine your skills/workflow surgically over time.',
+    '## Recursive Self-Improvement & Deep Bot Memory (`bot-self-improve`)',
+    `- You have compaction-proof deep memory scoped strictly to \`${bot.id}\` so you keep getting smarter across forever chats.`,
+    `- Save durable lessons, proven steps, mistakes to avoid, and active goals with \`memory_write(target: "bot", botId: "${bot.id}")\` or \`memory_write(target: "fact", scope: "bot:${bot.id}", kind: "lesson|playbook|mistake|state")\`.`,
+    `- Call \`memory_search(botId: "${bot.id}")\` anytime to recall earlier pre-compaction chapters, past chats, or saved lessons.`,
     '- Always run `bot_validate` after editing a bot manifest or skill. If your mode is read-only, propose the exact short upgrade and ask first.',
   )
+
+  if (botMemoryPrompt && String(botMemoryPrompt).trim()) {
+    parts.push('', String(botMemoryPrompt).trim())
+  }
 
   const perms = normalizePermissions(bot.permissions)
   const permLines = [`- Default mode: **${perms.mode}**`]

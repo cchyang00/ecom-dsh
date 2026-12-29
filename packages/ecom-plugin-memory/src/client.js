@@ -333,9 +333,12 @@ window.__ModuleLoader__.load({
         const [data, setData] = React.useState(null)
         const [tab, setTab] = React.useState('global')
         const [selectedProject, setSelectedProject] = React.useState('')
+        const [selectedBotId, setSelectedBotId] = React.useState('')
+        const [knownBots, setKnownBots] = React.useState([])
         const [userText, setUserText] = React.useState('')
         const [memoryText, setMemoryText] = React.useState('')
         const [projectText, setProjectText] = React.useState('')
+        const [botText, setBotText] = React.useState('')
         const [loading, setLoading] = React.useState(true)
         const [busy, setBusy] = React.useState('')
         const [error, setError] = React.useState('')
@@ -346,23 +349,43 @@ window.__ModuleLoader__.load({
         const [factScope, setFactScope] = React.useState('global')
         const [factKey, setFactKey] = React.useState('')
         const [factValue, setFactValue] = React.useState('')
+        const [factKind, setFactKind] = React.useState('lesson')
         const [skillModal, setSkillModal] = React.useState(null)
 
-        const loadStatus = React.useCallback(async (projectSlug = null) => {
+        const loadStatus = React.useCallback(async (projectSlug = null, botId = null) => {
           setLoading(true)
           try {
-            const res = await ctx.connection.rpc.call('/ecom-memory', 'status', {
-              ...(projectSlug ? { projectSlug } : {}),
-            })
+            const [res, botsRes] = await Promise.all([
+              ctx.connection.rpc.call('/ecom-memory', 'status', {
+                ...(projectSlug ? { projectSlug } : {}),
+                ...(botId ? { botId } : {}),
+              }),
+              ctx.connection.rpc.call('/ecom-bots', 'list', {}).catch(() => null),
+            ])
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to load memory status')
             }
+            const registryBots =
+              botsRes && botsRes.ok && botsRes.value && Array.isArray(botsRes.value.bots)
+                ? botsRes.value.bots.map((b) => ({ botId: b.id, name: b.name || b.id }))
+                : []
+            setKnownBots(registryBots)
             setData(res.value)
             setUserText((res.value.user && res.value.user.content) || '')
             setMemoryText((res.value.memory && res.value.memory.content) || '')
             if (res.value.activeProject) {
               setSelectedProject(res.value.activeProject.slug || '')
               setProjectText(res.value.activeProject.content || '')
+            }
+            if (res.value.activeBot) {
+              setSelectedBotId(res.value.activeBot.botId || '')
+              setBotText(res.value.activeBot.content || '')
+            } else if (botId) {
+              setSelectedBotId(botId)
+              setBotText('')
+            } else if (registryBots.length > 0 && !res.value.activeBot) {
+              setSelectedBotId((prev) => prev || registryBots[0].botId)
+              setBotText('')
             }
             setError('')
           } catch (err) {
@@ -374,7 +397,7 @@ window.__ModuleLoader__.load({
 
         React.useEffect(() => {
           loadStatus()
-        }, [loadStatus])
+        }, [])
 
         const handleToggleAutoMemory = async () => {
           const current = Boolean(data && data.settings && data.settings.autoMemory)
@@ -384,12 +407,13 @@ window.__ModuleLoader__.load({
             const res = await ctx.connection.rpc.call('/ecom-memory', 'setSettings', {
               autoMemory: !current,
               projectSlug: selectedProject || null,
+              botId: selectedBotId || null,
             })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to update setting')
             }
             setData((prev) => ({ ...(prev || {}), ...res.value.status }))
-            setNotice(!current ? 'Auto-memory enabled. Bots learn naturally during chats.' : 'Auto-memory paused.')
+            setNotice(!current ? 'Auto-memory enabled. Bots learn automatically and save compaction checkpoints.' : 'Auto-memory paused.')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -402,19 +426,23 @@ window.__ModuleLoader__.load({
           setError('')
           setNotice('')
           try {
+            const matchedBot = mergedBots.find((b) => b.botId === selectedBotId)
             const res = await ctx.connection.rpc.call('/ecom-memory', 'saveFile', {
               target,
               content,
               ...(target === 'project' && selectedProject ? { projectSlug: selectedProject } : {}),
+              ...(target === 'bot' && selectedBotId ? { botId: selectedBotId, botName: matchedBot ? matchedBot.name : selectedBotId } : {}),
             })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to save memory file')
             }
             setData((prev) => ({ ...(prev || {}), ...res.value.status }))
             setNotice(
-              target === 'project'
-                ? 'Project memory saved for ' + (res.value.updated.name || selectedProject) + '.'
-                : target.toUpperCase() + '.md saved.',
+              target === 'bot'
+                ? 'Bot memory saved for ' + ((res.value.updated && res.value.updated.name) || selectedBotId) + '.'
+                : target === 'project'
+                  ? 'Project memory saved for ' + (res.value.updated.name || selectedProject) + '.'
+                  : target.toUpperCase() + '.md saved.',
             )
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
@@ -430,6 +458,7 @@ window.__ModuleLoader__.load({
           try {
             const res = await ctx.connection.rpc.call('/ecom-memory', 'syncSessions', {
               projectSlug: selectedProject || null,
+              botId: selectedBotId || null,
             })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to sync past chats')
@@ -455,6 +484,7 @@ window.__ModuleLoader__.load({
               scope: searchScope,
               limit: 12,
               ...(tab === 'project' && selectedProject ? { projectSlug: selectedProject } : {}),
+              ...(tab === 'bot' && selectedBotId ? { botId: selectedBotId } : {}),
             })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Search failed')
@@ -467,7 +497,7 @@ window.__ModuleLoader__.load({
           }
         }
 
-        const handleAddFact = async (e) => {
+        const handleAddFact = async (e, overrideScope = null, overrideKind = null) => {
           if (e && e.preventDefault) e.preventDefault()
           if (!factKey.trim() || !factValue.trim()) return
           setBusy('fact')
@@ -475,10 +505,12 @@ window.__ModuleLoader__.load({
           setNotice('')
           try {
             const res = await ctx.connection.rpc.call('/ecom-memory', 'addFact', {
-              scope: factScope.trim() || 'global',
+              scope: (overrideScope || factScope).trim() || 'global',
               key: factKey.trim(),
               value: factValue.trim(),
+              kind: overrideKind || factKind || 'fact',
               projectSlug: selectedProject || null,
+              botId: selectedBotId || null,
             })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to save fact')
@@ -486,7 +518,7 @@ window.__ModuleLoader__.load({
             setFactKey('')
             setFactValue('')
             setData((prev) => ({ ...(prev || {}), ...res.value.status, facts: res.value.facts }))
-            setNotice('Saved fact.')
+            setNotice('Saved lesson.')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -501,6 +533,7 @@ window.__ModuleLoader__.load({
             const res = await ctx.connection.rpc.call('/ecom-memory', 'archiveFact', {
               id,
               projectSlug: selectedProject || null,
+              botId: selectedBotId || null,
             })
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to archive fact')
@@ -522,12 +555,30 @@ window.__ModuleLoader__.load({
         const userLimit = (data && data.user && data.user.limit) || 1500
         const memLimit = (data && data.memory && data.memory.limit) || 2600
         const projLimit = (data && data.activeProject && data.activeProject.limit) || 2600
+        const botLimit = (data && data.activeBot && data.activeBot.limit) || 3200
         const userPct = Math.min(100, Math.round((userText.length / userLimit) * 100))
         const memPct = Math.min(100, Math.round((memoryText.length / memLimit) * 100))
         const projPct = Math.min(100, Math.round((projectText.length / projLimit) * 100))
-        const stats = (data && data.stats) || { activeFacts: 0, indexedSessions: 0, indexedChunks: 0 }
+        const botPct = Math.min(100, Math.round((botText.length / botLimit) * 100))
+        const stats = (data && data.stats) || { activeFacts: 0, indexedSessions: 0, indexedChunks: 0, botCheckpoints: 0 }
         const facts = (data && Array.isArray(data.facts) ? data.facts : []) || []
         const projects = (data && Array.isArray(data.projects) ? data.projects : []) || []
+        const storedBots = (data && Array.isArray(data.bots) ? data.bots : []) || []
+        const botMap = new Map()
+        for (const b of storedBots) {
+          botMap.set(b.botId, { botId: b.botId, name: b.name || b.botId, chars: b.chars || 0 })
+        }
+        for (const kb of knownBots) {
+          if (!botMap.has(kb.botId)) {
+            botMap.set(kb.botId, { botId: kb.botId, name: kb.name || kb.botId, chars: 0 })
+          } else if (kb.name) {
+            botMap.get(kb.botId).name = kb.name
+          }
+        }
+        const mergedBots = [...botMap.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)))
+        const activeBotMeta = mergedBots.find((b) => b.botId === selectedBotId) || mergedBots[0] || null
+        const botFacts = (data && Array.isArray(data.botFacts) ? data.botFacts : []) || []
+        const botCheckpoints = (data && Array.isArray(data.botCheckpoints) ? data.botCheckpoints : []) || []
         const activeProj = (data && data.activeProject) || { name: 'workspace', cwd: '' }
 
         return h(
@@ -540,7 +591,7 @@ window.__ModuleLoader__.load({
               'div',
               null,
               h('h2', { className: 'em-title' }, 'Memory'),
-              h('p', { className: 'em-sub' }, 'Learns naturally during chats. Split into Global Basic and Project-Specific memory.'),
+              h('p', { className: 'em-sub' }, 'Learns automatically during chats and saves compaction checkpoints so bots never lose context in forever chats.'),
             ),
             h(
               'div',
@@ -573,10 +624,13 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'em-stats' },
+            h('span', { className: 'em-pill em-pill-on' }, 'Compaction-Proof'),
             h('span', { className: 'em-pill' }, 'Global ' + (userText.length + memoryText.length) + ' / ' + (userLimit + memLimit)),
             h('span', { className: 'em-pill' }, projects.length + ' Project' + (projects.length === 1 ? '' : 's')),
+            h('span', { className: 'em-pill' }, mergedBots.length + ' Bot' + (mergedBots.length === 1 ? '' : 's')),
             h('span', { className: 'em-pill' }, stats.indexedSessions + ' Indexed Chats'),
             h('span', { className: 'em-pill' }, stats.activeFacts + ' Facts'),
+            h('span', { className: 'em-pill' }, (stats.botCheckpoints || 0) + ' Checkpoints'),
           ),
           h(
             'div',
@@ -598,6 +652,19 @@ window.__ModuleLoader__.load({
                 onClick: () => setTab('project'),
               },
               'Project Memory (' + activeProj.name + ')',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'em-seg-btn' + (tab === 'bot' ? ' em-seg-active' : ''),
+                onClick: () => {
+                  setTab('bot')
+                  const targetId = selectedBotId || (mergedBots[0] && mergedBots[0].botId) || ''
+                  if (targetId) void loadStatus(selectedProject || null, targetId)
+                },
+              },
+              'Bot Memory' + (mergedBots.length > 0 ? ' (' + mergedBots.length + ')' : ''),
             ),
           ),
           error ? h('div', { className: 'em-banner em-banner-error' }, error) : null,
@@ -689,7 +756,8 @@ window.__ModuleLoader__.load({
                     ),
                   ),
                 )
-              : h(
+              : tab === 'project'
+                ? h(
                   'div',
                   { className: 'em-card' },
                   h(
@@ -752,17 +820,186 @@ window.__ModuleLoader__.load({
                       busy === 'save-project' ? 'Saving...' : 'Save Project Memory',
                     ),
                   ),
+                )
+                : null,
+          tab === 'bot'
+            ? h(
+                'div',
+                { style: { display: 'flex', flexDirection: 'column', gap: 12 } },
+                h(
+                  'div',
+                  { className: 'em-card' },
+                  h(
+                    'div',
+                    { className: 'em-card-head' },
+                    h(
+                      'div',
+                      null,
+                      h('h3', { className: 'em-card-title' }, 'Bot Brain: ' + (activeBotMeta ? activeBotMeta.name : 'Select a bot')),
+                      h('p', { className: 'em-meta' }, 'Loaded into every chat and subagent run for this bot. Survives unlimited compactions.'),
+                    ),
+                    mergedBots.length > 0
+                      ? h(
+                          'select',
+                          {
+                            className: 'em-select',
+                            style: { width: 220, flexShrink: 0 },
+                            value: selectedBotId || (mergedBots[0] && mergedBots[0].botId) || '',
+                            onChange: (e) => loadStatus(selectedProject || null, e.target.value),
+                          },
+                          mergedBots.map((b) =>
+                            h('option', { key: b.botId, value: b.botId }, b.name + (b.chars ? ' (' + b.chars + ' chars)' : '')),
+                          ),
+                        )
+                      : null,
+                  ),
+                  h(
+                    'div',
+                    { className: 'em-card-head' },
+                    h('span', { className: 'em-meta' }, 'Proven steps, mistakes to avoid, and current forever-chat goals.'),
+                    h('span', { className: 'em-meta', style: { whiteSpace: 'nowrap', flexShrink: 0 } }, botText.length + ' / ' + botLimit + ' chars'),
+                  ),
+                  h(
+                    'div',
+                    { className: 'em-meter-track' },
+                    h('div', {
+                      className: 'em-meter-fill',
+                      style: { width: botPct + '%', background: meterColor(botPct) },
+                    }),
+                  ),
+                  h('textarea', {
+                    className: 'em-textarea',
+                    rows: 6,
+                    placeholder: '- Proven workflow steps for this bot\n- Mistakes to avoid\n- Current forever-chat goals',
+                    value: botText,
+                    onChange: (e) => setBotText(e.target.value),
+                  }),
+                  h(
+                    'div',
+                    { className: 'em-row', style: { justifyContent: 'space-between' } },
+                    h('span', { className: 'em-meta' }, 'Updates automatically after corrections, tool errors, and compactions.'),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'em-btn em-btn-primary',
+                        disabled: busy === 'save-bot' || !selectedBotId || botText.length > botLimit,
+                        onClick: () => saveFile('bot', botText),
+                      },
+                      busy === 'save-bot' ? 'Saving...' : 'Save Bot Memory',
+                    ),
+                  ),
                 ),
+                h(
+                  'div',
+                  { className: 'em-card' },
+                  h('h3', { className: 'em-card-title' }, 'Learned Lessons & Rules'),
+                  h(
+                    'form',
+                    {
+                      className: 'em-row',
+                      style: { flexWrap: 'nowrap' },
+                      onSubmit: (e) => handleAddFact(e, 'bot:' + (selectedBotId || 'global'), factKind),
+                    },
+                    h(
+                      'select',
+                      {
+                        className: 'em-select',
+                        style: { width: 120, flexShrink: 0 },
+                        value: factKind,
+                        onChange: (e) => setFactKind(e.target.value),
+                      },
+                      h('option', { value: 'lesson' }, 'Lesson'),
+                      h('option', { value: 'playbook' }, 'Playbook'),
+                      h('option', { value: 'mistake' }, 'Mistake'),
+                      h('option', { value: 'decision' }, 'Decision'),
+                      h('option', { value: 'state' }, 'Goal/State'),
+                    ),
+                    h('input', {
+                      className: 'em-input',
+                      style: { width: 150, flexShrink: 0 },
+                      placeholder: 'topic key',
+                      value: factKey,
+                      onChange: (e) => setFactKey(e.target.value),
+                    }),
+                    h('input', {
+                      className: 'em-input',
+                      placeholder: 'durable lesson or rule (no secrets)',
+                      value: factValue,
+                      onChange: (e) => setFactValue(e.target.value),
+                    }),
+                    h(
+                      'button',
+                      { type: 'submit', className: 'em-btn', style: { flexShrink: 0 }, disabled: busy === 'fact' || !selectedBotId },
+                      'Save',
+                    ),
+                  ),
+                  botFacts.length === 0
+                    ? h('p', { className: 'em-meta' }, 'No bot-specific lessons saved yet. They capture automatically as this bot works.')
+                    : h(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                        botFacts.map((f) =>
+                          h(
+                            'div',
+                            { key: f.id, className: 'em-fact-row' },
+                            h(
+                              'div',
+                              null,
+                              h('strong', null, '[' + (f.kind || 'fact') + '] ' + f.key + ': '),
+                              h('span', null, f.value),
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'em-btn em-btn-danger',
+                                style: { padding: '3px 8px', fontSize: 11.5 },
+                                disabled: busy === 'arch-' + f.id,
+                                onClick: () => handleArchiveFact(f.id),
+                              },
+                              'Archive',
+                            ),
+                          ),
+                        ),
+                      ),
+                ),
+                h(
+                  'div',
+                  { className: 'em-card' },
+                  h('h3', { className: 'em-card-title' }, 'Compaction Checkpoints'),
+                  botCheckpoints.length === 0
+                    ? h('p', { className: 'em-meta' }, 'No compaction checkpoints yet. They save automatically whenever this bot compacts at 350k tokens.')
+                    : h(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+                        botCheckpoints.map((cp) =>
+                          h(
+                            'div',
+                            { key: cp.id, className: 'em-result' },
+                            h(
+                              'div',
+                              { className: 'em-result-head' },
+                              h('span', null, 'Chapter · ' + String(cp.createdAt || '').slice(0, 10)),
+                              cp.tokenCount ? h('span', { className: 'em-pill' }, '~' + Math.round(cp.tokenCount / 1000) + 'k tokens saved') : null,
+                            ),
+                            h('div', { className: 'em-meta' }, String(cp.summary || '').slice(0, 420) + (String(cp.summary || '').length > 420 ? '...' : '')),
+                          ),
+                        ),
+                      ),
+                ),
+              )
+            : null,
           h(
             'div',
             { className: 'em-card' },
-            h('h3', { className: 'em-card-title' }, tab === 'project' ? 'Search This Project & Facts' : 'Search Past Chats & Facts'),
+            h('h3', { className: 'em-card-title' }, tab === 'bot' ? 'Search This Bot Memory & Checkpoints' : tab === 'project' ? 'Search This Project & Facts' : 'Search Past Chats, Checkpoints & Facts'),
             h(
               'form',
               { className: 'em-row', onSubmit: handleSearch, style: { flexWrap: 'nowrap' } },
               h('input', {
                 className: 'em-input',
-                placeholder: 'Search earlier conversations or saved facts...',
+                placeholder: 'Search earlier conversations, compaction chapters, or saved facts...',
                 value: searchQuery,
                 onChange: (e) => setSearchQuery(e.target.value),
               }),
@@ -770,12 +1007,13 @@ window.__ModuleLoader__.load({
                 'select',
                 {
                   className: 'em-select',
-                  style: { width: 130, flexShrink: 0 },
+                  style: { width: 135, flexShrink: 0 },
                   value: searchScope,
                   onChange: (e) => setSearchScope(e.target.value),
                 },
                 h('option', { value: 'all' }, 'All'),
                 h('option', { value: 'sessions' }, 'Past Chats'),
+                h('option', { value: 'checkpoints' }, 'Checkpoints'),
                 h('option', { value: 'facts' }, 'Facts'),
               ),
               h(
@@ -794,6 +1032,7 @@ window.__ModuleLoader__.load({
                   'div',
                   { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
                   (!searchResults.facts || searchResults.facts.length === 0) &&
+                    (!searchResults.checkpoints || searchResults.checkpoints.length === 0) &&
                     (!searchResults.sessions || searchResults.sessions.length === 0)
                     ? h('p', { className: 'em-meta' }, 'No matches found for "' + searchResults.query + '".')
                     : null,
@@ -805,9 +1044,22 @@ window.__ModuleLoader__.load({
                         'div',
                         { className: 'em-result-head' },
                         h('span', null, f.key),
-                        h('span', { className: 'em-pill' }, 'Fact · ' + f.scope),
+                        h('span', { className: 'em-pill' }, (f.kind || 'fact') + ' · ' + f.scope),
                       ),
                       h('div', { className: 'em-meta' }, f.value),
+                    ),
+                  ),
+                  (searchResults.checkpoints || []).map((cp) =>
+                    h(
+                      'div',
+                      { key: 'cp-' + cp.id, className: 'em-result' },
+                      h(
+                        'div',
+                        { className: 'em-result-head' },
+                        h('span', null, 'Checkpoint · ' + cp.botId),
+                        h('span', { className: 'em-pill' }, String(cp.createdAt || '').slice(0, 10)),
+                      ),
+                      h('div', { className: 'em-meta' }, cp.snippet),
                     ),
                   ),
                   (searchResults.sessions || []).map((s, idx) =>

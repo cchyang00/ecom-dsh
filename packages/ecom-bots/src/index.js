@@ -53,6 +53,61 @@ async function loadCompactionConfig() {
 
 let cachedWorkflowCompiler = null
 let cachedComposioMod = null
+let cachedMemoryStore = null
+async function loadMemoryStore() {
+  if (cachedMemoryStore) return cachedMemoryStore
+  try {
+    cachedMemoryStore = await import('ecom-dsh-memory/store')
+  } catch {
+    const fallbackPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '..',
+      '..',
+      'ecom-plugin-memory',
+      'src',
+      'store.js',
+    )
+    if (fs.existsSync(fallbackPath)) {
+      cachedMemoryStore = await import(new URL(`file:///${fallbackPath.replaceAll('\\', '/')}`).href)
+    } else {
+      cachedMemoryStore = null
+    }
+  }
+  return cachedMemoryStore
+}
+async function loadBotMemorySection(bot) {
+  if (!bot?.id) return ''
+  try {
+    const memStore = await loadMemoryStore()
+    if (!memStore) return ''
+    const memDir = memStore.getDefaultMemoryDir()
+    const botMem = memStore.readBotMemory(memDir, bot.id, bot.name)
+    const botFacts = memStore.listFacts(memDir, { scope: `bot:${botMem.botId}`, status: 'active', limit: 8 })
+    const checkpoints = memStore.listBotCheckpoints(memDir, { botId: botMem.botId, limit: 2 })
+    const lines = []
+    if (botMem.content.trim()) {
+      lines.push(`### Saved Bot Brain (${botMem.chars}/${botMem.limit} chars)`, botMem.content.trim())
+    }
+    if (botFacts.length > 0) {
+      lines.push('### Active Bot Lessons & Rules')
+      for (const f of botFacts) {
+        lines.push(`- [${f.kind || 'fact'}] ${f.key}: ${f.value}`)
+      }
+    }
+    if (checkpoints.length > 0) {
+      lines.push('### Recent Forever-Chat Checkpoints')
+      for (const cp of checkpoints) {
+        const dt = String(cp.createdAt || '').slice(0, 10) || 'chapter'
+        const excerpt = String(cp.summary || '').replace(/\s+/g, ' ').trim().slice(0, 320)
+        lines.push(`- [${dt}] ${excerpt}${String(cp.summary || '').length > 320 ? '...' : ''}`)
+      }
+    }
+    if (!lines.length) return ''
+    return ['## Your Persistent Bot Memory', ...lines].join('\n')
+  } catch {
+    return ''
+  }
+}
 async function loadComposioMod() {
   if (cachedComposioMod) return cachedComposioMod
   try {
@@ -491,7 +546,11 @@ async function startBotActivation({ root, botId, task, outputPath, sharedSsot, w
   const fullTask = extra.length > 0 ? `${String(task).trim()}\n\n${extra.join('\n')}` : task
 
   const compiledInfo = await loadCompiledWorkflowsForBot(root, bot, workflowIds)
-  const prompt = buildBotSubagentPrompt(bot, fullTask, { compiledWorkflows: compiledInfo.markdowns })
+  const botMemoryPrompt = await loadBotMemorySection(bot)
+  const prompt = buildBotSubagentPrompt(bot, fullTask, {
+    compiledWorkflows: compiledInfo.markdowns,
+    botMemoryPrompt,
+  })
   const overrideProvider = provider || bot.defaultModel?.provider
   const overrideModel = model || bot.defaultModel?.model
   const agentOptions =

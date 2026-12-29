@@ -8,9 +8,13 @@ import { DatabaseSync } from 'node:sqlite'
 export const USER_CHAR_LIMIT = 1500
 export const MEMORY_CHAR_LIMIT = 2600
 export const PROJECT_CHAR_LIMIT = 2600
+export const BOT_CHAR_LIMIT = 3200
 const MAX_CHUNKS_PER_SESSION = 200
 const MAX_CHUNK_CHARS = 1500
+const MAX_CHECKPOINT_CHARS = 1800
 const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
+
+const VALID_FACT_KINDS = new Set(['fact', 'lesson', 'playbook', 'decision', 'mistake', 'state'])
 
 const DEFAULT_SETTINGS = {
   autoMemory: true,
@@ -18,7 +22,7 @@ const DEFAULT_SETTINGS = {
 }
 
 const MEMORY_CUE_RE =
-  /\b(always|never|from now on|remember that|i prefer|my preference|call me|my name is|for this project|in this project|in this repo|we always|make sure you)\b/i
+  /\b(always|never|from now on|remember that|remember to|i prefer|my preference|call me|my name is|for this project|in this project|in this repo|we always|make sure you|don't do|do not do|stop doing|instead use|next time|actually use|lesson learned)\b/i
 
 const SECRET_PATTERNS = [
   { label: 'API key (sk-...)', re: /\bsk-[a-zA-Z0-9_-]{16,}/ },
@@ -337,6 +341,130 @@ export function listProjects(memoryDir) {
   return items.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
 }
 
+function normalizeFactKind(kind) {
+  const cleaned = String(kind ?? 'fact').trim().toLowerCase()
+  return VALID_FACT_KINDS.has(cleaned) ? cleaned : 'fact'
+}
+
+function resolveBotMemoryDir(memoryDir, botId) {
+  const dir = ensureMemoryDir(memoryDir)
+  const botsRoot = path.join(dir, 'bots')
+  fs.mkdirSync(botsRoot, { recursive: true })
+  const cleanId = sanitizeSlug(botId)
+  if (!cleanId) {
+    throw new Error('A valid botId is required for bot memory.')
+  }
+  return {
+    botsRoot,
+    botId: cleanId,
+    botDir: path.join(botsRoot, cleanId),
+  }
+}
+
+export function ensureBotMemory(memoryDir, botId, botName = '') {
+  const { botId: cleanId, botDir } = resolveBotMemoryDir(memoryDir, botId)
+  fs.mkdirSync(botDir, { recursive: true })
+  const filePath = path.join(botDir, 'BOT.md')
+  const metaPath = path.join(botDir, 'meta.json')
+  if (!fs.existsSync(filePath)) {
+    atomicWriteFile(filePath, '')
+  }
+  let meta = {
+    botId: cleanId,
+    name: String(botName || cleanId).trim() || cleanId,
+    updatedAt: new Date().toISOString(),
+  }
+  if (fs.existsSync(metaPath)) {
+    try {
+      const existing = JSON.parse(fs.readFileSync(metaPath, 'utf8'))
+      meta = {
+        ...meta,
+        ...existing,
+        botId: cleanId,
+        name: String(botName || existing.name || cleanId).trim() || cleanId,
+      }
+    } catch {
+      // ignore malformed meta
+    }
+  } else {
+    atomicWriteFile(metaPath, JSON.stringify(meta, null, 2) + '\n')
+  }
+  return { botDir, filePath, metaPath, meta }
+}
+
+export function readBotMemory(memoryDir, botId, botName = '') {
+  const { filePath, meta } = ensureBotMemory(memoryDir, botId, botName)
+  const content = fs.readFileSync(filePath, 'utf8')
+  return formatBudgetInfo('bot', content, BOT_CHAR_LIMIT, {
+    botId: meta.botId,
+    name: meta.name,
+    updatedAt: meta.updatedAt || '',
+  })
+}
+
+export function writeBotMemory(memoryDir, botId, rawContent, botName = '') {
+  const { filePath, metaPath, meta } = ensureBotMemory(memoryDir, botId, botName)
+  const content = String(rawContent ?? '').replace(/\r\n/g, '\n').trimEnd()
+  const finalContent = content ? `${content}\n` : ''
+  assertNoSecrets(finalContent)
+  if (finalContent.length > BOT_CHAR_LIMIT) {
+    throw new Error(
+      `BOT.md limit exceeded (${finalContent.length} / ${BOT_CHAR_LIMIT} chars) for bot "${meta.name}". Condense or remove an older entry first.`,
+    )
+  }
+  atomicWriteFile(filePath, finalContent)
+  const nextMeta = {
+    ...meta,
+    botId: meta.botId,
+    name: String(botName || meta.name || meta.botId).trim() || meta.botId,
+    updatedAt: new Date().toISOString(),
+  }
+  atomicWriteFile(metaPath, JSON.stringify(nextMeta, null, 2) + '\n')
+  return formatBudgetInfo('bot', finalContent, BOT_CHAR_LIMIT, {
+    botId: nextMeta.botId,
+    name: nextMeta.name,
+    updatedAt: nextMeta.updatedAt,
+  })
+}
+
+export function mutateBotEntry(memoryDir, botId, mutation = {}, botName = '') {
+  const { filePath, meta } = ensureBotMemory(memoryDir, botId, botName)
+  const current = fs.readFileSync(filePath, 'utf8')
+  const next = applyEntryMutation(current, `BOT.md (${meta.botId})`, mutation)
+  return writeBotMemory(memoryDir, meta.botId, next, botName || meta.name)
+}
+
+export function listBotMemories(memoryDir) {
+  const dir = ensureMemoryDir(memoryDir)
+  const botsRoot = path.join(dir, 'bots')
+  if (!fs.existsSync(botsRoot)) return []
+  const items = []
+  for (const entry of fs.readdirSync(botsRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const botDir = path.join(botsRoot, entry.name)
+    const filePath = path.join(botDir, 'BOT.md')
+    const metaPath = path.join(botDir, 'meta.json')
+    let meta = { botId: entry.name, name: entry.name, updatedAt: '' }
+    if (fs.existsSync(metaPath)) {
+      try {
+        meta = { ...meta, ...JSON.parse(fs.readFileSync(metaPath, 'utf8')) }
+      } catch {
+        // ignore malformed meta
+      }
+    }
+    const content = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : ''
+    items.push({
+      botId: meta.botId || entry.name,
+      name: meta.name || entry.name,
+      updatedAt: meta.updatedAt || '',
+      chars: content.length,
+      limit: BOT_CHAR_LIMIT,
+      percent: Math.min(100, Math.round((content.length / BOT_CHAR_LIMIT) * 100)),
+    })
+  }
+  return items.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+}
+
 export function readCuratedMemory(memoryDir) {
   const dir = ensureCuratedFiles(memoryDir)
   const userContent = fs.readFileSync(path.join(dir, 'USER.md'), 'utf8')
@@ -378,13 +506,22 @@ export function shouldNudgeAutoMemory({
   wroteMemoryThisTurn = false,
   lastUserText = '',
   reviewEveryTurns = DEFAULT_SETTINGS.reviewEveryTurns,
+  compactedSinceReview = false,
+  hadToolErrorThisTurn = false,
+  isBotSession = false,
 } = {}) {
   if (wroteMemoryThisTurn) {
     return { shouldNudge: false, reason: 'already-wrote' }
   }
+  if (compactedSinceReview) {
+    return { shouldNudge: true, reason: 'post-compaction' }
+  }
   const text = String(lastUserText || '').trim()
   if (text.length >= 16 && MEMORY_CUE_RE.test(text)) {
     return { shouldNudge: true, reason: 'preference-or-decision' }
+  }
+  if (hadToolErrorThisTurn && isBotSession) {
+    return { shouldNudge: true, reason: 'error-lesson' }
   }
   if (Number(userTurnsSinceReview) >= Number(reviewEveryTurns || DEFAULT_SETTINGS.reviewEveryTurns)) {
     return { shouldNudge: true, reason: 'periodic-review' }
@@ -392,14 +529,22 @@ export function shouldNudgeAutoMemory({
   return { shouldNudge: false, reason: 'none' }
 }
 
-export function buildMemoryPromptBlock(memoryDir, { cwd = null, autoMemory = null } = {}) {
+export function buildMemoryPromptBlock(memoryDir, { cwd = null, botId = null, botName = '', autoMemory = null } = {}) {
   const data = readCuratedMemory(memoryDir)
   const settings = readMemorySettings(memoryDir)
   const autoOn = typeof autoMemory === 'boolean' ? autoMemory : settings.autoMemory
   const project = cwd ? readProjectMemory(memoryDir, cwd) : null
+  const cleanBotId = botId ? sanitizeSlug(botId) : ''
+  const botMem = cleanBotId ? readBotMemory(memoryDir, cleanBotId, botName) : null
+  const botFacts = cleanBotId
+    ? listFacts(memoryDir, { scope: `bot:${cleanBotId}`, status: 'active', limit: 10 })
+    : []
+  const botCheckpoints = cleanBotId
+    ? listBotCheckpoints(memoryDir, { botId: cleanBotId, limit: 3 })
+    : []
 
   const parts = [
-    '## Persistent Memory (Global Basic + Active Project, Frozen Session Snapshot)',
+    '## Persistent Memory (Global Basic + Active Project + Deep Bot Memory, Frozen Session Snapshot)',
   ]
 
   const userText = data.user.content.trim()
@@ -422,20 +567,48 @@ export function buildMemoryPromptBlock(memoryDir, { cwd = null, autoMemory = nul
       parts.push('(No project-specific notes saved yet.)')
     }
   }
+  if (botMem) {
+    const botText = botMem.content.trim()
+    parts.push(`### Deep Bot Memory: ${botMem.name || botMem.botId} (${botMem.chars}/${botMem.limit} chars, scope \`bot:${botMem.botId}\`)`)
+    if (botText) {
+      parts.push(botText)
+    } else {
+      parts.push('(No bot-specific lessons saved yet.)')
+    }
+    if (botFacts.length > 0) {
+      parts.push('### Bot Active Lessons & Rules')
+      for (const f of botFacts) {
+        parts.push(`- [${f.kind || 'fact'}] ${f.key}: ${f.value}`)
+      }
+    }
+    if (botCheckpoints.length > 0) {
+      parts.push(`### Forever-Chat Compaction Trail (Last ${botCheckpoints.length} Chapters)`)
+      for (const cp of botCheckpoints) {
+        const dateLabel = String(cp.createdAt || '').slice(0, 10) || 'chapter'
+        const excerpt = String(cp.summary || '').replace(/\s+/g, ' ').trim().slice(0, 380)
+        parts.push(`- [${dateLabel}] ${excerpt}${String(cp.summary || '').length > 380 ? '...' : ''}`)
+      }
+    }
+  }
 
-  parts.push(
-    autoOn
-      ? [
-          '### Natural Memory Capture (Automatic)',
-          'Learn naturally during conversations without interrupting or asking permission for obvious durable details:',
-          '- Standing personal preferences, tone, or habits -> `memory_write(target: "user")`',
-          '- Global facts, tools, or rules useful across every project -> `memory_write(target: "memory")`',
-          `- Architecture, goals, decisions, or quirks specific to **${project ? project.name : 'the current workspace'}** -> \`memory_write(target: "project")\``,
-          '- Never save secrets, tokens, passwords, or one-off chatter. Condense with `replace` when near a cap.',
-        ].join('\n')
-      : 'Use `memory_search` to recall past chats and `memory_write` only when asked to save a note.',
-  )
+  const autoLines = autoOn
+    ? [
+        '### Natural Memory Capture (Automatic)',
+        'Learn naturally during conversations without interrupting or asking permission for obvious durable details:',
+        '- Standing personal preferences, tone, or habits -> `memory_write(target: "user")`',
+        '- Global facts, tools, or rules useful across every project -> `memory_write(target: "memory")`',
+        `- Architecture, goals, decisions, or quirks specific to **${project ? project.name : 'the current workspace'}** -> \`memory_write(target: "project")\``,
+        ...(botMem
+          ? [
+              `- Bot-specific lessons, proven steps, mistakes to avoid, and active forever-chat goals for **${botMem.name || botMem.botId}** -> \`memory_write(target: "bot")\` or \`memory_write(target: "fact", scope: "bot:${botMem.botId}", kind: "lesson|playbook|mistake|state")\``,
+            ]
+          : []),
+        '- Never save secrets, tokens, passwords, or one-off chatter. Condense with `replace` when near a cap.',
+        '- Use `memory_search` anytime to recall earlier pre-compaction chapters, past chats, or older lessons.',
+      ]
+    : ['Use `memory_search` to recall past chats or pre-compaction chapters, and `memory_write` only when asked to save a note.']
 
+  parts.push(autoLines.join('\n'))
   return parts.join('\n')
 }
 
@@ -450,6 +623,7 @@ function openDb(memoryDir) {
       scope TEXT NOT NULL,
       fact_key TEXT NOT NULL,
       value TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'fact',
       status TEXT NOT NULL DEFAULT 'active',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -459,6 +633,21 @@ function openDb(memoryDir) {
       scope,
       fact_key,
       value
+    );
+    CREATE TABLE IF NOT EXISTS bot_checkpoints (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      bot_id TEXT NOT NULL,
+      session_id TEXT NOT NULL,
+      compaction_id TEXT NOT NULL DEFAULT '',
+      summary TEXT NOT NULL,
+      token_count INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE VIRTUAL TABLE IF NOT EXISTS bot_checkpoints_fts USING fts5(
+      checkpoint_id UNINDEXED,
+      bot_id,
+      session_id UNINDEXED,
+      summary
     );
     CREATE TABLE IF NOT EXISTS indexed_sessions (
       session_id TEXT PRIMARY KEY,
@@ -485,6 +674,10 @@ function openDb(memoryDir) {
       content
     );
   `)
+  const factCols = db.prepare('PRAGMA table_info(facts)').all()
+  if (!factCols.some((c) => c.name === 'kind')) {
+    db.exec("ALTER TABLE facts ADD COLUMN kind TEXT NOT NULL DEFAULT 'fact'")
+  }
   return db
 }
 
@@ -501,10 +694,11 @@ export function withMemoryDb(memoryDir, fn) {
   }
 }
 
-export function recordFact(memoryDir, { scope = 'global', key, value } = {}) {
+export function recordFact(memoryDir, { scope = 'global', key, value, kind = 'fact' } = {}) {
   const cleanScope = String(scope || 'global').trim().toLowerCase() || 'global'
   const cleanKey = String(key ?? '').trim()
   const cleanValue = String(value ?? '').trim()
+  const cleanKind = normalizeFactKind(kind)
   if (!cleanKey || !cleanValue) {
     throw new Error('Both key and value are required to record a fact.')
   }
@@ -522,9 +716,9 @@ export function recordFact(memoryDir, { scope = 'global', key, value } = {}) {
     }
     const res = db
       .prepare(
-        "INSERT INTO facts (scope, fact_key, value, status, created_at, updated_at) VALUES (?, ?, ?, 'active', ?, ?)",
+        "INSERT INTO facts (scope, fact_key, value, kind, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'active', ?, ?)",
       )
-      .run(cleanScope, cleanKey, cleanValue, now, now)
+      .run(cleanScope, cleanKey, cleanValue, cleanKind, now, now)
     const id = Number(res.lastInsertRowid)
     db.prepare('INSERT INTO facts_fts (fact_id, scope, fact_key, value) VALUES (?, ?, ?, ?)').run(
       String(id),
@@ -537,6 +731,7 @@ export function recordFact(memoryDir, { scope = 'global', key, value } = {}) {
       scope: cleanScope,
       key: cleanKey,
       value: cleanValue,
+      kind: cleanKind,
       status: 'active',
       createdAt: now,
       updatedAt: now,
@@ -544,29 +739,134 @@ export function recordFact(memoryDir, { scope = 'global', key, value } = {}) {
   })
 }
 
-export function listFacts(memoryDir, { scope = null, status = 'active', limit = 100 } = {}) {
+export function listFacts(memoryDir, { scope = null, status = 'active', kind = null, limit = 100 } = {}) {
   const safeLimit = Math.max(1, Math.min(500, Number(limit) || 100))
+  const cleanScope = scope ? String(scope).trim().toLowerCase() : null
+  const cleanKind = kind ? normalizeFactKind(kind) : null
   return withMemoryDb(memoryDir, (db) => {
-    let rows
-    if (scope && status) {
-      rows = db
-        .prepare('SELECT * FROM facts WHERE scope = ? AND status = ? ORDER BY updated_at DESC LIMIT ?')
-        .all(String(scope).trim().toLowerCase(), String(status), safeLimit)
-    } else if (status) {
-      rows = db
-        .prepare('SELECT * FROM facts WHERE status = ? ORDER BY updated_at DESC LIMIT ?')
-        .all(String(status), safeLimit)
-    } else {
-      rows = db.prepare('SELECT * FROM facts ORDER BY updated_at DESC LIMIT ?').all(safeLimit)
+    const where = []
+    const params = []
+    if (cleanScope) {
+      where.push('scope = ?')
+      params.push(cleanScope)
     }
+    if (status) {
+      where.push('status = ?')
+      params.push(String(status))
+    }
+    if (cleanKind) {
+      where.push('kind = ?')
+      params.push(cleanKind)
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
+    const rows = db
+      .prepare(`SELECT * FROM facts ${whereSql} ORDER BY updated_at DESC LIMIT ?`)
+      .all(...params, safeLimit)
     return rows.map((r) => ({
       id: r.id,
       scope: r.scope,
       key: r.fact_key,
       value: r.value,
+      kind: r.kind || 'fact',
       status: r.status,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
+    }))
+  })
+}
+
+function cleanCheckpointSummary(summary) {
+  return redactSecrets(
+    String(summary ?? '')
+      .replace(/<\/?compacted-summary>/gi, '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim(),
+  ).slice(0, MAX_CHECKPOINT_CHARS)
+}
+
+export function recordCompactionCheckpoint(
+  memoryDir,
+  { botId = '_general', sessionId = '', compactionId = '', summary = '', tokenCount = 0 } = {},
+) {
+  const cleanedSummary = cleanCheckpointSummary(summary)
+  if (!cleanedSummary) return null
+  const rawBot = String(botId || '_general').trim().toLowerCase()
+  const cleanBotId = rawBot === '_general' ? '_general' : sanitizeSlug(rawBot)
+  const cleanSessionId = String(sessionId || '').trim()
+  const cleanCompactionId = String(compactionId || '').trim()
+  const safeTokens = Math.max(0, Math.round(Number(tokenCount) || 0))
+  const now = new Date().toISOString()
+
+  return withMemoryDb(memoryDir, (db) => {
+    if (cleanCompactionId) {
+      const existing = db
+        .prepare('SELECT * FROM bot_checkpoints WHERE compaction_id = ? LIMIT 1')
+        .get(cleanCompactionId)
+      if (existing) {
+        return {
+          id: existing.id,
+          botId: existing.bot_id,
+          sessionId: existing.session_id,
+          compactionId: existing.compaction_id,
+          summary: existing.summary,
+          tokenCount: Number(existing.token_count) || 0,
+          createdAt: existing.created_at,
+        }
+      }
+    }
+    const res = db
+      .prepare(
+        'INSERT INTO bot_checkpoints (bot_id, session_id, compaction_id, summary, token_count, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(cleanBotId, cleanSessionId, cleanCompactionId, cleanedSummary, safeTokens, now)
+    const id = Number(res.lastInsertRowid)
+    db.prepare(
+      'INSERT INTO bot_checkpoints_fts (checkpoint_id, bot_id, session_id, summary) VALUES (?, ?, ?, ?)',
+    ).run(String(id), cleanBotId, cleanSessionId, cleanedSummary)
+    return {
+      id,
+      botId: cleanBotId,
+      sessionId: cleanSessionId,
+      compactionId: cleanCompactionId,
+      summary: cleanedSummary,
+      tokenCount: safeTokens,
+      createdAt: now,
+    }
+  })
+}
+
+export function listBotCheckpoints(memoryDir, { botId = null, sessionId = null, limit = 5 } = {}) {
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 5))
+  const cleanBotId = botId
+    ? String(botId).trim().toLowerCase() === '_general'
+      ? '_general'
+      : sanitizeSlug(botId)
+    : null
+  const cleanSessionId = sessionId ? String(sessionId).trim() : null
+  return withMemoryDb(memoryDir, (db) => {
+    const where = []
+    const params = []
+    if (cleanBotId) {
+      where.push('bot_id = ?')
+      params.push(cleanBotId)
+    }
+    if (cleanSessionId) {
+      where.push('session_id = ?')
+      params.push(cleanSessionId)
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
+    const rows = db
+      .prepare(`SELECT * FROM bot_checkpoints ${whereSql} ORDER BY id DESC LIMIT ?`)
+      .all(...params, safeLimit)
+    return rows.map((r) => ({
+      id: r.id,
+      botId: r.bot_id,
+      sessionId: r.session_id,
+      compactionId: r.compaction_id || '',
+      summary: r.summary,
+      tokenCount: Number(r.token_count) || 0,
+      createdAt: r.created_at,
     }))
   })
 }
@@ -797,43 +1097,52 @@ export function sanitizeFtsQuery(rawQuery) {
   return tokens.map((t) => `"${t.replace(/"/g, '')}"`).join(' ')
 }
 
-export function searchMemory(memoryDir, { query, scope = 'all', limit = 10, projectSlug = null } = {}) {
+export function searchMemory(memoryDir, { query, scope = 'all', limit = 10, projectSlug = null, botId = null } = {}) {
   const ftsQuery = sanitizeFtsQuery(query)
   const safeLimit = Math.max(1, Math.min(50, Number(limit) || 10))
   const mode = String(scope || 'all').trim().toLowerCase()
   const filterSlug = projectSlug ? sanitizeSlug(projectSlug) : null
+  const filterBot = botId ? sanitizeSlug(botId) : null
   if (!ftsQuery) {
-    return { query: String(query ?? ''), facts: [], sessions: [] }
+    return { query: String(query ?? ''), facts: [], sessions: [], checkpoints: [] }
   }
 
   return withMemoryDb(memoryDir, (db) => {
     let facts = []
     let sessions = []
+    let checkpoints = []
 
-    if (mode === 'all' || mode === 'facts') {
+    if (mode === 'all' || mode === 'facts' || mode === 'bot') {
       const rows = db
         .prepare(`
-          SELECT f.id, f.scope, f.fact_key, f.value, f.updated_at,
+          SELECT f.id, f.scope, f.fact_key, f.value, f.kind, f.updated_at,
                  snippet(facts_fts, 3, '', '', '...', 18) AS snippet
           FROM facts_fts
           JOIN facts f ON f.id = CAST(facts_fts.fact_id AS INTEGER)
           WHERE facts_fts MATCH ? AND f.status = 'active'
           LIMIT ?
         `)
-        .all(ftsQuery, safeLimit)
+        .all(ftsQuery, filterSlug || filterBot || mode === 'bot' ? safeLimit * 3 : safeLimit)
       facts = rows
-        .filter((r) => !filterSlug || r.scope === `project:${filterSlug}` || r.scope === filterSlug)
+        .filter((r) => {
+          if (filterSlug && r.scope !== `project:${filterSlug}` && r.scope !== filterSlug) return false
+          if (filterBot && r.scope !== `bot:${filterBot}` && r.scope !== filterBot) return false
+          if (mode === 'bot' && !filterBot && !String(r.scope || '').startsWith('bot:')) return false
+          return true
+        })
+        .slice(0, safeLimit)
         .map((r) => ({
           id: r.id,
           scope: r.scope,
           key: r.fact_key,
           value: r.value,
+          kind: r.kind || 'fact',
           snippet: r.snippet || r.value,
           updatedAt: r.updated_at,
         }))
     }
 
-    if (mode === 'all' || mode === 'sessions') {
+    if (mode === 'all' || mode === 'sessions' || mode === 'bot') {
       const rows = db
         .prepare(`
           SELECT session_chunks_fts.session_id,
@@ -848,9 +1157,14 @@ export function searchMemory(memoryDir, { query, scope = 'all', limit = 10, proj
           WHERE session_chunks_fts MATCH ?
           LIMIT ?
         `)
-        .all(ftsQuery, filterSlug ? safeLimit * 3 : safeLimit)
+        .all(ftsQuery, filterSlug || filterBot ? safeLimit * 3 : safeLimit)
       sessions = rows
-        .filter((r) => !filterSlug || (r.cwd && projectInfoFromCwd(r.cwd).slug === filterSlug))
+        .filter((r) => {
+          if (filterSlug && !(r.cwd && projectInfoFromCwd(r.cwd).slug === filterSlug)) return false
+          if (filterBot && r.preset_id !== `bot-${filterBot}`) return false
+          if (mode === 'bot' && !filterBot && !String(r.preset_id || '').startsWith('bot-')) return false
+          return true
+        })
         .slice(0, safeLimit)
         .map((r) => ({
           sessionId: r.session_id,
@@ -863,7 +1177,35 @@ export function searchMemory(memoryDir, { query, scope = 'all', limit = 10, proj
         }))
     }
 
-    return { query: String(query ?? ''), facts, sessions }
+    if (mode === 'all' || mode === 'checkpoints' || mode === 'bot') {
+      const rows = db
+        .prepare(`
+          SELECT c.id, c.bot_id, c.session_id, c.summary, c.token_count, c.created_at,
+                 snippet(bot_checkpoints_fts, 3, '', '', '...', 24) AS snippet
+          FROM bot_checkpoints_fts
+          JOIN bot_checkpoints c ON c.id = CAST(bot_checkpoints_fts.checkpoint_id AS INTEGER)
+          WHERE bot_checkpoints_fts MATCH ?
+          LIMIT ?
+        `)
+        .all(ftsQuery, filterBot ? safeLimit * 3 : safeLimit)
+      checkpoints = rows
+        .filter((r) => {
+          if (filterBot && r.bot_id !== filterBot) return false
+          return true
+        })
+        .slice(0, safeLimit)
+        .map((r) => ({
+          id: r.id,
+          botId: r.bot_id,
+          sessionId: r.session_id,
+          summary: r.summary,
+          snippet: r.snippet || r.summary.slice(0, 180),
+          tokenCount: Number(r.token_count) || 0,
+          createdAt: r.created_at,
+        }))
+    }
+
+    return { query: String(query ?? ''), facts, sessions, checkpoints }
   })
 }
 
@@ -872,26 +1214,41 @@ export function getMemoryStats(memoryDir) {
     const activeFacts = db.prepare("SELECT COUNT(*) AS cnt FROM facts WHERE status = 'active'").get()?.cnt ?? 0
     const indexedSessions = db.prepare('SELECT COUNT(*) AS cnt FROM indexed_sessions').get()?.cnt ?? 0
     const indexedChunks = db.prepare('SELECT COUNT(*) AS cnt FROM session_chunks').get()?.cnt ?? 0
+    const botCheckpoints = db.prepare('SELECT COUNT(*) AS cnt FROM bot_checkpoints').get()?.cnt ?? 0
     return {
       activeFacts: Number(activeFacts),
       indexedSessions: Number(indexedSessions),
       indexedChunks: Number(indexedChunks),
+      botCheckpoints: Number(botCheckpoints),
     }
   })
 }
 
-export function getMemoryStatus(memoryDir, { cwd = null, projectSlug = null } = {}) {
+export function getMemoryStatus(memoryDir, { cwd = null, projectSlug = null, botId = null } = {}) {
   const curated = readCuratedMemory(memoryDir)
   const settings = readMemorySettings(curated.memoryDir)
   const stats = getMemoryStats(curated.memoryDir)
   const targetProject = projectSlug || cwd || process.cwd()
   const activeProject = readProjectMemory(curated.memoryDir, targetProject)
   const projects = listProjects(curated.memoryDir)
+  const bots = listBotMemories(curated.memoryDir)
+  const targetBotId = botId ? sanitizeSlug(botId) : bots[0]?.botId || ''
+  const activeBot = targetBotId ? readBotMemory(curated.memoryDir, targetBotId) : null
+  const botCheckpoints = activeBot
+    ? listBotCheckpoints(curated.memoryDir, { botId: activeBot.botId, limit: 8 })
+    : []
+  const botFacts = activeBot
+    ? listFacts(curated.memoryDir, { scope: `bot:${activeBot.botId}`, status: 'active', limit: 30 })
+    : []
   return {
     ...curated,
     settings,
     activeProject,
     projects,
+    activeBot,
+    bots,
+    botCheckpoints,
+    botFacts,
     stats,
   }
 }
