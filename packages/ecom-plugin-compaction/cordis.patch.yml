@@ -1,0 +1,11 @@
+- insert:
+    - id: ecom-compaction
+      name: ecom-dsh-compaction
+
+    - id: ecom-compaction-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: ecom-compaction
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-compaction/package.json')), 'skills')

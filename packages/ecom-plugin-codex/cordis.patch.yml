@@ -1,0 +1,11 @@
+- insert:
+    - id: ecom-codex
+      name: ecom-dsh-codex
+
+    - id: ecom-codex-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: ecom-codex
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-codex/package.json')), 'skills')

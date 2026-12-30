@@ -17,6 +17,7 @@ window.__ModuleLoader__.load({
       { type: 'trigger', label: 'Trigger', category: 'Triggers', color: '#4d6bfe', short: 'T', hint: 'Starting goal, inputs, or schedule' },
       { type: 'skill', label: 'Skill', category: 'Skills & AI', color: '#7c3aed', short: 'S', hint: 'Composio saved skill or local SKILL.md' },
       { type: 'antigravity', label: 'Antigravity', category: 'Skills & AI', color: '#1f2937', short: 'G', hint: 'Delegate step to Google Antigravity (Neon / Carbon / Orchestrator)' },
+      { type: 'codex', label: 'Codex', category: 'Skills & AI', color: '#0f172a', short: 'X', hint: 'Delegate step or review to official OpenAI Codex CLI' },
       { type: 'composio', label: 'Composio App', category: 'Apps & Browser', color: '#d97706', short: 'C', hint: 'Shopify, Meta Ads, Gmail, Drive, 500+ apps' },
       { type: 'browser', label: 'Browser', category: 'Apps & Browser', color: '#0284c7', short: 'W', hint: 'Attached Main Browser (default CDP 9355)' },
       { type: 'computer-use', label: 'Computer Use', category: 'Apps & Browser', color: '#0d9488', short: 'U', hint: 'Desktop window control' },
@@ -1239,7 +1240,14 @@ window.__ModuleLoader__.load({
                           h('div', { className: 'ew-node-sub' }, node.subtitle || meta.label),
                           cfg.agyModel
                             ? h('span', { className: 'ew-node-chip' }, 'Model: ' + cfg.agyModel)
-                            : cfg.workflowId
+                            : node.type === 'codex'
+                              ? h(
+                                  'span',
+                                  { className: 'ew-node-chip' },
+                                  (cfg.codexTaskType === 'review' ? 'Codex Review' : 'Codex') +
+                                    (cfg.codexModel ? ': ' + cfg.codexModel : ''),
+                                )
+                              : cfg.workflowId
                               ? h('span', { className: 'ew-node-chip ew-node-chip-bot' }, 'Workflow: ' + cfg.workflowId)
                               : cfg.skillRef
                                 ? h('span', { className: 'ew-node-chip' }, 'Skill: ' + cfg.skillRef)
@@ -1484,6 +1492,53 @@ window.__ModuleLoader__.load({
                               h('option', { value: 'accept-edits' }, 'Accept Edits'),
                               h('option', { value: 'auto' }, 'Auto'),
                             ),
+                          ),
+                        )
+                      : null,
+                    selectedNode.type === 'codex'
+                      ? h(
+                          React.Fragment,
+                          null,
+                          h(
+                            'div',
+                            { className: 'ew-field' },
+                            h('label', { className: 'ew-label' }, 'Codex Task'),
+                            h(
+                              'select',
+                              {
+                                className: 'ew-select',
+                                value: (selectedNode.config && selectedNode.config.codexTaskType) || 'run',
+                                onChange: (e) => updateSelectedConfig({ codexTaskType: e.target.value }),
+                              },
+                              h('option', { value: 'run' }, 'Run Prompt (codex_run)'),
+                              h('option', { value: 'review' }, 'Code Review (codex_review)'),
+                            ),
+                          ),
+                          h(
+                            'div',
+                            { className: 'ew-field' },
+                            h('label', { className: 'ew-label' }, 'Sandbox Mode'),
+                            h(
+                              'select',
+                              {
+                                className: 'ew-select',
+                                value: (selectedNode.config && selectedNode.config.codexSandbox) || 'read-only',
+                                onChange: (e) => updateSelectedConfig({ codexSandbox: e.target.value }),
+                              },
+                              h('option', { value: 'read-only' }, 'Read-Only (Safe)'),
+                              h('option', { value: 'workspace-write' }, 'Workspace Write'),
+                            ),
+                          ),
+                          h(
+                            'div',
+                            { className: 'ew-field' },
+                            h('label', { className: 'ew-label' }, 'Model Override (optional)'),
+                            h('input', {
+                              className: 'ew-input',
+                              placeholder: 'Default CLI model',
+                              value: (selectedNode.config && selectedNode.config.codexModel) || '',
+                              onChange: (e) => updateSelectedConfig({ codexModel: e.target.value }),
+                            }),
                           ),
                         )
                       : null,

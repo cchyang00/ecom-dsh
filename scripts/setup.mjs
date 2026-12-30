@@ -11,6 +11,9 @@ const CORE_BUNDLES = [
   'packages/ecom-plugin-browser',
   'packages/ecom-workflows',
   'packages/ecom-plugin-antigravity',
+  'packages/ecom-plugin-codex',
+  'packages/ecom-plugin-themes',
+  'packages/ecom-plugin-compaction',
 ]
 
 const LEGACY_BUNDLES = [
@@ -84,7 +87,7 @@ if (toRemove.length > 0) {
   console.log('  No legacy harness deps found.')
 }
 
-console.log('\n=== 5. Link the 4 standalone plugins ===')
+console.log('\n=== 5. Link the 7 standalone plugins ===')
 const bundlePaths = CORE_BUNDLES.map((rel) => path.join(ROOT_DIR, rel))
 runPnpmOrExit(['exec', 'dsh', 'plugin', '--profile', PROFILE, 'add', ...bundlePaths])
 

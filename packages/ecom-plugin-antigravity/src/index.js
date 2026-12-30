@@ -1,8 +1,12 @@
 import { execFileSync, spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import { AcpClient, AcpSessionPool, probeAgyAcp } from './acp.js'
+
+export { AcpClient, AcpSessionPool, probeAgyAcp }
 
 export const name = 'ecom-antigravity'
 
@@ -229,6 +233,7 @@ export function getAntigravityStatus({ execFn, binary } = {}) {
       modelsCount: 0,
       models: [],
       usage: [],
+      acpSupported: false,
       installHint: INSTALL_HINT,
     }
   }
@@ -269,6 +274,7 @@ export function getAntigravityStatus({ execFn, binary } = {}) {
     modelsCount: models.length,
     models,
     usage,
+    acpSupported: true,
     ...(authError && !signedIn ? { error: authError } : {}),
     installHint: signedIn ? '' : 'Run "agy login" in a terminal to sign in with Google.',
   }
@@ -433,14 +439,124 @@ export async function runAntigravityPrompt({
   }
 }
 
+function extractPromptText(contentBlocks) {
+  if (typeof contentBlocks === 'string') return contentBlocks.trim()
+  if (!Array.isArray(contentBlocks)) return ''
+  return contentBlocks
+    .filter((b) => b && b.type === 'text' && typeof b.text === 'string')
+    .map((b) => b.text)
+    .join('\n')
+    .trim()
+}
+
+export function createAntigravityAcpSubagentProvider(opts = {}) {
+  return {
+    name: 'antigravity-acp',
+    capabilities: {
+      agentOptions: false,
+      agentPreset: false,
+      depthLimit: false,
+    },
+    inheritsParentContext: false,
+    async start(request) {
+      const promptText = extractPromptText(request?.prompt)
+      const located = opts.binary ? { found: true, binary: opts.binary } : findAgyBinary()
+      const id = `agy-acp-${randomUUID()}`
+      if (!located.found) {
+        return {
+          id,
+          result: Promise.resolve({
+            output: [],
+            stopReason: 'error',
+            diagnostic: `Official agy CLI not found. ${INSTALL_HINT}`,
+          }),
+          async dispose() {},
+        }
+      }
+
+      const client = new AcpClient({
+        binary: located.binary,
+        cwd: request?.cwd || process.cwd(),
+        mode: 'plan',
+        spawnFn: opts.spawnFn,
+      })
+
+      const ac = new AbortController()
+      const parentSignal = request?.signal
+      const onParentAbort = () => ac.abort(parentSignal?.reason || new Error('Cancelled'))
+      if (parentSignal) {
+        if (parentSignal.aborted) onParentAbort()
+        else parentSignal.addEventListener('abort', onParentAbort, { once: true })
+      }
+
+      const resultPromise = (async () => {
+        try {
+          if (ac.signal.aborted) {
+            return { output: [], stopReason: 'aborted', diagnostic: 'Cancelled before start.' }
+          }
+          await client.initialize()
+          const session = await client.newSession({ cwd: request?.cwd || process.cwd() })
+          await client.setModel({ sessionId: session.sessionId, modelId: DEFAULT_AGY_MODEL })
+          const res = await client.prompt({
+            sessionId: session.sessionId,
+            text: promptText,
+            signal: ac.signal,
+          })
+          return {
+            output: res.response ? [{ type: 'text', text: res.response }] : [],
+            stopReason: 'completed',
+          }
+        } catch (err) {
+          if (ac.signal.aborted) {
+            return { output: [], stopReason: 'aborted', diagnostic: 'Antigravity ACP run was cancelled.' }
+          }
+          const msg = err instanceof Error ? err.message : String(err)
+          return {
+            output: [],
+            stopReason: 'error',
+            diagnostic: msg.slice(0, 1024),
+          }
+        } finally {
+          if (parentSignal) parentSignal.removeEventListener('abort', onParentAbort)
+          await client.close()
+        }
+      })()
+
+      let disposed = false
+      return {
+        id,
+        result: resultPromise,
+        async dispose() {
+          if (disposed) return
+          disposed = true
+          ac.abort(new Error('Disposed'))
+          if (parentSignal) parentSignal.removeEventListener('abort', onParentAbort)
+          await client.close()
+          await resultPromise
+        },
+      }
+    },
+  }
+}
+
 export function registerAntigravityTools(tCtx, opts = {}) {
   const sessionConversations = new Map()
+  const acpPool = opts.acpPool || new AcpSessionPool()
+
+  if (typeof tCtx.effect === 'function') {
+    tCtx.effect(
+      () => () => {
+        acpPool.closeAll().catch(() => {})
+      },
+      'ecom-antigravity: close ACP pool',
+    )
+  }
 
   tCtx.tools.register(
     defineTool({
       name: 'antigravity_status',
       description:
-        'Check official Google Antigravity CLI (agy) installation, sign-in status, available model count, and live account quota usage.',
+        'Check official Google Antigravity CLI (agy) installation, ACP readiness, sign-in status, available model count, and live account quota usage.',
       parameters: {},
       output: {
         schema: {
@@ -453,6 +569,7 @@ export function registerAntigravityTools(tCtx, opts = {}) {
           }
           const lines = [
             `Antigravity CLI: ${value.version || 'installed'} (${value.signedIn ? 'signed in' : 'sign-in required'})`,
+            `ACP protocol: ${value.acpSupported ? 'supported (agy acp --stdio)' : 'unavailable'}`,
             `Models available: ${value.modelsCount}`,
           ]
           if (Array.isArray(value.usage) && value.usage.length > 0) {
@@ -515,7 +632,7 @@ export function registerAntigravityTools(tCtx, opts = {}) {
     defineTool({
       name: 'antigravity_run',
       description:
-        'Run a prompt or coding/planning task through your official signed-in Google Antigravity CLI (agy -p). Zero OAuth hacks or proxies. Defaults to Gemini 4 Neon (High) in safe plan mode; pass mode="accept-edits" or "auto" only when asked to edit files.',
+        'Run a one-shot prompt or coding/planning task through your official signed-in Google Antigravity CLI (agy -p). Defaults to Gemini 4 Neon (High) in safe plan mode; pass mode="accept-edits" or "auto" only when asked to edit files.',
       parameters: {
         prompt: {
           type: 'string',
@@ -588,11 +705,162 @@ export function registerAntigravityTools(tCtx, opts = {}) {
       },
     }),
   )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'antigravity_acp_run',
+      description:
+        'Send a message over a persistent warm Agent Client Protocol (ACP) stdio session to official Google Antigravity (agy acp --stdio). Ideal for fast multi-turn collaboration in the same chat.',
+      parameters: {
+        prompt: {
+          type: 'string',
+          description: 'Message or task for the persistent ACP session (required unless action="close").',
+        },
+        model: {
+          type: 'string',
+          description:
+            'Model id or alias (default: gemini-4-neon-high). Aliases: neon, neon-xhigh, carbon, helium, hydrogen, orchestrator, opus, sonnet.',
+        },
+        mode: {
+          type: 'string',
+          description: 'Permission mode: "plan" (default, read-only), "accept-edits", or "auto".',
+        },
+        action: {
+          type: 'string',
+          description: '"prompt" (default) or "close" to terminate the warm ACP process for this chat.',
+        },
+        resetSession: {
+          type: 'boolean',
+          description: 'When true, restarts the ACP session fresh before sending the prompt.',
+        },
+        addDirs: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional extra directory paths to share with Antigravity.',
+        },
+        sandbox: {
+          type: 'boolean',
+          description: 'When true, enables ACP terminal sandbox restrictions.',
+        },
+        timeoutSeconds: {
+          type: 'number',
+          description: 'Timeout in seconds (15 to 900, default: 240).',
+        },
+      },
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: true,
+        },
+        render: (_args, value) => {
+          if (value.closed) {
+            return [{ type: 'text', text: 'Closed persistent Antigravity ACP session.' }]
+          }
+          const header = `[Antigravity ACP | ${value.model} | ${value.stopReason || 'ok'} | ${String(value.sessionId || '').slice(0, 8)}]`
+          return [{ type: 'text', text: value.response ? `${header}\n${value.response}` : header }]
+        },
+      },
+      async execute(args, exec) {
+        const sid = exec?.agent?.session?.id || exec?.agent?.id || '__default__'
+        const action = String(args?.action || 'prompt').trim().toLowerCase()
+        const cleanModeRaw = String(args?.mode || 'plan').trim().toLowerCase()
+        const cleanMode = VALID_MODES.has(cleanModeRaw) ? cleanModeRaw : 'plan'
+        const poolKey = `${sid}::${cleanMode}`
+
+        if (action === 'close') {
+          const closed = await acpPool.close(poolKey)
+          return { ok: true, closed }
+        }
+
+        const cleanPrompt = String(args?.prompt ?? '').trim()
+        if (!cleanPrompt) {
+          throw new Error('Provide a non-empty prompt for antigravity_acp_run.')
+        }
+
+        const located = opts.binary ? { found: true, binary: opts.binary } : findAgyBinary()
+        if (!located.found) {
+          throw new Error(`Official agy CLI not found. ${INSTALL_HINT}`)
+        }
+
+        if (args?.resetSession) {
+          await acpPool.close(poolKey)
+        }
+
+        const resolvedModel = resolveAgyModel(args?.model)
+        const safeTimeoutMs = Math.max(15, Math.min(900, Math.round(Number(args?.timeoutSeconds) || 240))) * 1000
+        const cwd = exec?.cwd || process.cwd()
+
+        const entry = await acpPool.getOrCreate(poolKey, async () => {
+          const client = new AcpClient({
+            binary: located.binary,
+            cwd,
+            mode: cleanMode,
+            addDirs: args?.addDirs,
+            sandbox: Boolean(args?.sandbox),
+            spawnFn: opts.spawnFn,
+          })
+          await client.initialize()
+          const session = await client.newSession({ cwd })
+          return { client, sessionId: session.sessionId }
+        })
+
+        await entry.client.setModel({ sessionId: entry.sessionId, modelId: resolvedModel })
+        const res = await entry.client.prompt({
+          sessionId: entry.sessionId,
+          text: cleanPrompt,
+          timeoutMs: safeTimeoutMs,
+          signal: exec?.signal,
+        })
+
+        return {
+          ok: true,
+          protocol: 'acp',
+          model: resolvedModel,
+          mode: cleanMode,
+          sessionId: res.sessionId,
+          stopReason: res.stopReason,
+          updatesCount: res.updatesCount,
+          response: res.response,
+        }
+      },
+    }),
+  )
+}
+
+export async function handleAntigravityRpc(action, _params = {}, opts = {}) {
+  try {
+    if (action === 'status') {
+      return { ok: true, value: getAntigravityStatus({ binary: opts.binary, execFn: opts.execFn }) }
+    }
+    if (action === 'probeAcp') {
+      const located = opts.binary ? { found: true, binary: opts.binary } : findAgyBinary()
+      if (!located.found) {
+        return { ok: true, value: { ok: false, error: `Official agy CLI not found. ${INSTALL_HINT}` } }
+      }
+      const probe = await probeAgyAcp({
+        binary: located.binary,
+        spawnFn: opts.spawnFn,
+      })
+      return { ok: true, value: probe }
+    }
+    return { ok: false, error: { message: `Unknown antigravity RPC action: ${String(action)}` } }
+  } catch (err) {
+    return { ok: false, error: { message: err instanceof Error ? err.message : String(err) } }
+  }
 }
 
 export function apply(ctx) {
   if (typeof ctx.inject === 'function') {
     ctx.inject(['tools'], (tCtx) => registerAntigravityTools(tCtx))
+
+    ctx.inject(['subagents'], (sCtx) => {
+      if (typeof sCtx.subagents?.registerProvider === 'function') {
+        sCtx.effect(
+          () => sCtx.subagents.registerProvider(createAntigravityAcpSubagentProvider()),
+          'ecom-antigravity: ACP subagent provider',
+        )
+      }
+    })
 
     ctx.inject(['systemPrompt'], (spCtx) => {
       spCtx.effect(
@@ -602,14 +870,24 @@ export function apply(ctx) {
             order: 48,
             text: () =>
               [
-                '## Official Google Antigravity Connector (`antigravity_status`, `antigravity_models`, `antigravity_run`)',
+                '## Official Google Antigravity Connector (`antigravity_status`, `antigravity_models`, `antigravity_run`, `antigravity_acp_run`)',
                 '- Delegates tasks directly through the official signed-in `agy` CLI (`shell: false`, zero OAuth proxies or token scraping).',
+                '- Supports both one-shot CLI (`antigravity_run`) and persistent warm Agent Client Protocol sessions (`antigravity_acp_run` over `agy acp --stdio`).',
+                '- Also registers native DSH subagent provider `antigravity-acp` for isolated read-only ACP delegation.',
                 '- Default model alias is `neon` (`gemini-4-neon-high`). Also supports `neon-xhigh`, `carbon`, `helium`, `hydrogen`, `orchestrator`, `opus`, and `sonnet`.',
-                '- Default to `mode: "plan"` for read-only analysis and reviews; use `mode: "accept-edits"` or `"auto"` only when explicitly asked to edit files. Pass `continueSession: true` for multi-turn continuity.',
+                '- Default to `mode: "plan"` for read-only analysis and reviews; use `mode: "accept-edits"` or `"auto"` only when explicitly asked to edit files.',
               ].join('\n'),
           }),
         'ecom-antigravity: system-prompt guidance',
       )
+    })
+
+    ctx.inject(['connection', 'webServer'], (wCtx) => {
+      wCtx.connection.rpc.handle('/ecom-antigravity', async (req) => {
+        const body = req && typeof req === 'object' ? req : {}
+        const action = String(body.action || body.method || 'status')
+        return handleAntigravityRpc(action, body.params || body)
+      })
     })
   } else if (ctx.tools) {
     registerAntigravityTools(ctx)

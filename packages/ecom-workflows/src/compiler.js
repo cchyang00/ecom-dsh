@@ -3,6 +3,7 @@ export const NODE_TYPE_META = {
   bot: { label: 'Bot', color: '#6366f1', category: 'Bots & Skills', hint: 'Delegate step to a dedicated bot' },
   skill: { label: 'Skill', color: '#7c3aed', category: 'Bots & Skills', hint: 'Composio saved skill or local SKILL.md' },
   antigravity: { label: 'Antigravity', color: '#1f2937', category: 'Bots & Skills', hint: 'Delegate step to Google Antigravity (Neon / Carbon / Orchestrator)' },
+  codex: { label: 'Codex', color: '#0f172a', category: 'Bots & Skills', hint: 'Delegate step or review to official OpenAI Codex CLI' },
   composio: { label: 'Composio App', color: '#d97706', category: 'Apps & Browser', hint: 'Shopify, Meta Ads, Gmail, Drive, 500+ apps' },
   browser: { label: 'Browser', color: '#0284c7', category: 'Apps & Browser', hint: 'Attached Main Browser (default CDP 9355)' },
   'computer-use': { label: 'Computer Use', color: '#0d9488', category: 'Apps & Browser', hint: 'Desktop window control' },
@@ -167,6 +168,20 @@ export function compileWorkflowBlueprint(workflow, { botsMap = null, currentBotI
         lines.push(
           `  - Google Antigravity Step: Call \`antigravity_run\` (model: \`${agyModel}\`, mode: \`${agyMode}\`) with the step goal and upstream context, then verify its output before passing downstream.`,
         )
+      }
+      if (node.type === 'codex' || cfg.codexTaskType) {
+        const codexTask = cfg.codexTaskType === 'review' ? 'review' : 'run'
+        const codexSandbox = cfg.codexSandbox || 'read-only'
+        const codexModel = cfg.codexModel ? `, model: \`${cfg.codexModel}\`` : ''
+        if (codexTask === 'review') {
+          lines.push(
+            `  - OpenAI Codex Review Step: Call \`codex_review\` (uncommitted: true${codexModel}) with the step focus, then address or report findings downstream.`,
+          )
+        } else {
+          lines.push(
+            `  - OpenAI Codex Step: Call \`codex_run\` (sandbox: \`${codexSandbox}\`${codexModel}) with the step goal and upstream context, then verify its output before passing downstream.`,
+          )
+        }
       }
       if (cfg.composioToolkit) {
         lines.push(`  - Connected App: \`${cfg.composioToolkit}\` (via Composio OAuth; check ACTIVE connection first).`)

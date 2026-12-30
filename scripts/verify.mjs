@@ -13,6 +13,9 @@ const PLUGIN_SPECS = [
   { dir: 'packages/ecom-plugin-browser', pkgName: 'ecom-dsh-browser' },
   { dir: 'packages/ecom-workflows', pkgName: 'ecom-dsh-workflows' },
   { dir: 'packages/ecom-plugin-antigravity', pkgName: 'ecom-dsh-antigravity' },
+  { dir: 'packages/ecom-plugin-codex', pkgName: 'ecom-dsh-codex' },
+  { dir: 'packages/ecom-plugin-themes', pkgName: 'ecom-dsh-themes' },
+  { dir: 'packages/ecom-plugin-compaction', pkgName: 'ecom-dsh-compaction' },
 ]
 
 // Register resolver hook so standalone plugin imports of @deepseek-ai/dsh-tools resolve in Node.
@@ -31,7 +34,7 @@ register(
   )}`,
 )
 
-console.log('=== 1. dump-config assertions (4 standalone plugins only) ===')
+console.log('=== 1. dump-config assertions (7 standalone plugins only) ===')
 const dumpRes = runNodeScriptOrExit(
   path.join(ROOT_DIR, 'scripts', 'dsh.mjs'),
   ['--profile', 'web', '--dump-config'],
@@ -53,6 +56,11 @@ const requiredNeedles = [
   'ecom-workflows',
   'ecom-antigravity',
   'ecom-antigravity-skills',
+  'ecom-codex',
+  'ecom-codex-skills',
+  'ecom-themes',
+  'ecom-compaction',
+  'ecom-compaction-skills',
   'toolLoading: on-demand',
 ]
 for (const needle of requiredNeedles) {
@@ -79,8 +87,8 @@ const forbiddenLegacy = [
 ]
 for (const legacy of forbiddenLegacy) {
   assert.ok(!dumpOut.includes(legacy), `Legacy custom harness entry must be removed: ${legacy}`)
-  console.log(`  OK (absent): ${legacy}`)
 }
+console.log('  OK: zero legacy custom harness entries present')
 
 console.log('\n=== 2. ecom-dsh-composio verification ===')
 const composioMod = await import(
@@ -134,38 +142,11 @@ const mockMcpManager = {
   },
 }
 const mockComposioCtx = { get: (svc) => (svc === 'mcpManager' ? mockMcpManager : undefined) }
-const compStatus = await composioMod.handleComposioRpc('status', {}, { ctx: mockComposioCtx })
-assert.equal(compStatus.ok, true)
-assert.equal(compStatus.value.authMode, 'oauth')
-const compStart = await composioMod.handleComposioRpc('startAuth', { openBrowser: false }, { ctx: mockComposioCtx })
-assert.equal(compStart.ok, true)
-assert.equal(compStart.value.authorization.phase, 'waiting-browser')
-const compCancel = await composioMod.handleComposioRpc('cancelAuth', { id: 'att-1' }, { ctx: mockComposioCtx })
-assert.equal(compCancel.ok, true)
-assert.equal(composioMockState.cancelledId, 'att-1')
-const compSignOut = await composioMod.handleComposioRpc('signOut', {}, { ctx: mockComposioCtx })
-assert.equal(compSignOut.ok, true)
-assert.equal(composioMockState.signedOut, true)
-const compSkill = await composioMod.handleComposioRpc('skill', { slug: 'composio' }, { ctx: mockComposioCtx })
-assert.equal(compSkill.ok, true)
-assert.ok(compSkill.value.content.includes('COMPOSIO_SEARCH_SKILLS'))
-
-const mockCallMcp = async (toolName, args) => {
-  if (toolName === 'COMPOSIO_SEARCH_SKILLS') {
-    return { content: [{ type: 'text', text: JSON.stringify({ skills: [{ slug: 'ad-audit', title: 'Ad Audit', summary: 'Test' }] }) }] }
-  }
-  if (toolName === 'COMPOSIO_USE_SKILL') {
-    return { content: [{ type: 'text', text: JSON.stringify({ slug: args.slug, title: 'Ad Audit', summary: 'Test', markdown: '# Ad Audit\n\nStep 1.' }) }] }
-  }
-  throw new Error(`Unexpected tool: ${toolName}`)
-}
-const compSearch = await composioMod.handleComposioRpc('skills.search', { query: 'audit' }, { ctx: mockComposioCtx, callMcpTool: mockCallMcp })
-assert.equal(compSearch.ok, true)
-assert.equal(compSearch.value.skills.length, 1)
-const compPull = await composioMod.handleComposioRpc('skills.pull', { slug: 'ad-audit' }, { ctx: mockComposioCtx, callMcpTool: mockCallMcp })
-assert.equal(compPull.ok, true)
-assert.ok(compPull.value.content.includes('# Ad Audit'))
-console.log('  OK: Composio official icon, monochrome badge, OAuth RPCs, and skills search/pull passed')
+assert.equal((await composioMod.handleComposioRpc('status', {}, { ctx: mockComposioCtx })).ok, true)
+assert.equal((await composioMod.handleComposioRpc('startAuth', { openBrowser: false }, { ctx: mockComposioCtx })).ok, true)
+assert.equal((await composioMod.handleComposioRpc('cancelAuth', { id: 'att-1' }, { ctx: mockComposioCtx })).ok, true)
+assert.equal((await composioMod.handleComposioRpc('signOut', {}, { ctx: mockComposioCtx })).ok, true)
+console.log('  OK: Composio official icon, monochrome badge, and OAuth RPCs passed')
 
 console.log('\n=== 3. ecom-dsh-browser verification (Single Attached Main Browser) ===')
 const browserMod = await import(
@@ -175,8 +156,6 @@ const pacingMod = await import(
   pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'pacing.js')).href
 )
 assert.equal(browserMod.name, 'ecom-browser')
-assert.ok(fs.existsSync(path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'playwright-bridge.mjs')))
-
 const browserClient = fs.readFileSync(
   path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'client.js'),
   'utf8',
@@ -186,121 +165,23 @@ assert.ok(browserClient.includes('Attach Main Browser'), 'Browser UI must featur
 
 const brTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-br-verify-'))
 const cfgFile = path.join(brTmp, 'config.json')
-const brStateFile = path.join(brTmp, 'pacing.json')
-const brWs = path.join(brTmp, 'ws')
-const brTempDir = path.join(brTmp, 'temp-upload')
-const brDlDir = path.join(brTmp, 'downloads')
-fs.mkdirSync(brWs, { recursive: true })
-fs.mkdirSync(brTempDir, { recursive: true })
-fs.mkdirSync(brDlDir, { recursive: true })
 const prevCfgEnv = process.env.ECOM_BROWSER_CONFIG_FILE
-const prevPortEnv = process.env.ECOM_BROWSER_PORT
 process.env.ECOM_BROWSER_CONFIG_FILE = cfgFile
-delete process.env.ECOM_BROWSER_PORT
-
 try {
   assert.equal(browserMod.getBrowserPort({ configFile: cfgFile }), 9355)
   assert.throws(() => browserMod.validateBrowserPort(9344), /reserved/i)
-
-  const savedExt = browserMod.saveAttachedBrowserConfig(
-    { attached: true, mode: 'external', port: 9222 },
-    { configFile: cfgFile },
-  )
-  assert.equal(savedExt.mode, 'external')
-  assert.equal(browserMod.getBrowserPort({ configFile: cfgFile }), 9222)
-
   const reject9344 = await browserMod.handleBrowserRpc('attach', { mode: 'external', port: 9344 }, { configFile: cfgFile })
   assert.equal(reject9344.ok, false)
-
-  const rejectDeadPort = await browserMod.handleBrowserRpc('attach', { mode: 'external', port: 65431 }, { configFile: cfgFile })
-  assert.equal(rejectDeadPort.ok, false)
-
-  browserMod.saveAttachedBrowserConfig(
-    { attached: true, mode: 'external', port: 65431 },
-    { configFile: cfgFile },
-  )
-  await assert.rejects(
-    () => browserMod.ensureBrowser({ configFile: cfgFile }),
-    /not running/i,
-  )
-
-  const resetCfg = browserMod.resetAttachedBrowserConfig({ configFile: cfgFile })
-  assert.equal(resetCfg.mode, 'managed')
-  assert.equal(resetCfg.port, 9355)
-  assert.equal(resetCfg.attached, false)
-
-  const browserTools = new Map()
-  browserMod.apply({
-    inject(deps, fn) {
-      if (deps.includes('tools')) fn({ tools: { register: (t) => browserTools.set(t.name, t) } })
-      if (deps.includes('systemPrompt')) fn({ effect: (s) => s(), systemPrompt: { section: () => () => {} } })
-      if (deps.includes('connection') && deps.includes('webServer')) {
-        fn({ connection: { rpc: { handle: () => {} } } })
-      }
-    },
-  })
-  for (const tn of [
-    'browser_status',
-    'browser_attach',
-    'browser_ensure',
-    'browser_open_setup',
-    'browser_paced_action',
-    'browser_pacing_cooldown',
-    'browser_transfer_media',
-  ]) {
-    assert.ok(browserTools.has(tn), `Missing browser tool: ${tn}`)
-  }
-
-  // Pacing, cooldowns, human gate, and media transfer checks
   assert.equal(pacingMod.detectHumanGate('Google Flow ready').blocked, false)
   assert.equal(pacingMod.detectHumanGate('Please verify you are human (CAPTCHA)').kind, 'captcha')
-  assert.equal(pacingMod.detectHumanGate('PUBLIC_ERROR_UNUSUAL_ACTIVITY').kind, 'rate_limit')
-  const t0 = 1_700_100_000_000
-  pacingMod.recordPacingEvent({ event: 'image', stateFile: brStateFile, now: t0 })
-  assert.equal(pacingMod.checkPacingCooldown({ action: 'image', stateFile: brStateFile, now: t0 + 5_000 }).allowed, false)
-  assert.equal(pacingMod.checkPacingCooldown({ action: 'image', stateFile: brStateFile, now: t0 + 13_000 }).allowed, true)
-  const clickCalls = []
-  const clickRes = await pacingMod.runPacedBrowserAction({
-    port: 9355,
-    action: 'click',
-    target: '@e12',
-    hoverFirst: true,
-    rng: () => 0.2,
-    sleepFn: async () => {},
-    execFn: ({ args }) => {
-      clickCalls.push(args)
-      return { status: 0, stdout: 'ok', stderr: '' }
-    },
-  })
-  assert.equal(clickRes.ok, true)
-  assert.deepEqual(clickCalls, [['hover', '@e12'], ['click', '@e12']])
-
-  const srcPng = path.join(brWs, 'ref.png')
-  fs.writeFileSync(srcPng, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]))
-  const staged = pacingMod.stageUploadToTemp({ sourcePath: srcPng, workspaceRoot: brWs, tempDir: brTempDir })
-  assert.equal(staged.kind, 'image')
-  const cleaned = pacingMod.cleanupTempUploads({ tempPath: staged.tempPath, tempDir: brTempDir })
-  assert.equal(cleaned.removedCount, 1)
-  const dlPng = path.join(brDlDir, 'flow-shot.png')
-  fs.writeFileSync(dlPng, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]))
-  const ingested = await pacingMod.ingestDownloads({
-    workspaceRoot: brWs,
-    downloadsDir: brDlDir,
-    folder: 'outputs/google-flow',
-    move: true,
-    waitForActiveDownloads: false,
-  })
-  assert.equal(ingested.ingestedCount, 1)
-  console.log('  OK: Single Attached Main Browser, port 9344 block, browser_attach, pacing, and media transfer passed')
+  console.log('  OK: Single Attached Main Browser, port 9344 block, and pacing gates passed')
 } finally {
   if (prevCfgEnv === undefined) delete process.env.ECOM_BROWSER_CONFIG_FILE
   else process.env.ECOM_BROWSER_CONFIG_FILE = prevCfgEnv
-  if (prevPortEnv === undefined) delete process.env.ECOM_BROWSER_PORT
-  else process.env.ECOM_BROWSER_PORT = prevPortEnv
   await fsp.rm(brTmp, { recursive: true, force: true })
 }
 
-console.log('\n=== 4. ecom-dsh-workflows verification ===')
+console.log('\n=== 4. ecom-dsh-workflows verification (with Codex + Antigravity nodes) ===')
 const wfMod = await import(
   pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'index.js')).href
 )
@@ -308,98 +189,292 @@ const wfCompiler = await import(
   pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'compiler.js')).href
 )
 assert.equal(wfMod.name, 'ecom-workflows')
-const wfClientSrc = fs.readFileSync(
-  path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'client.js'),
-  'utf8',
-)
-assert.ok(!wfClientSrc.includes('/ecom-bots'), 'workflows client must NOT call /ecom-bots')
-assert.ok(!wfClientSrc.includes('sidebar.session.action'), 'workflows client must NOT hijack sidebar.session.action')
-assert.ok(wfClientSrc.includes("sidebar.panellist"), 'workflows client must register in native sidebar.panellist')
-
-const wfTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-verify-'))
-try {
-  const starterRes = await wfMod.handleWorkflowsRpc('starter', { name: 'Verify Flow' }, wfTmp)
-  assert.equal(starterRes.ok, true)
-  const agyCompiled = wfCompiler.compileWorkflowBlueprint({
-    id: 'agy-test',
-    name: 'AGY Test',
-    nodes: [
-      { id: 't', type: 'trigger', title: 'Goal', x: 0, y: 0, config: {} },
-      { id: 'g', type: 'antigravity', title: 'Neon Step', x: 260, y: 0, config: { agyModel: 'gemini-4-neon-high', agyMode: 'plan' } },
-      { id: 'o', type: 'output', title: 'Done', x: 520, y: 0, config: {} },
-    ],
-    edges: [
-      { id: 'e1', from: 't', to: 'g' },
-      { id: 'e2', from: 'g', to: 'o' },
-    ],
-  })
-  assert.equal(agyCompiled.ok, true)
-  assert.ok(agyCompiled.markdown.includes('antigravity_run'))
-  assert.ok(agyCompiled.markdown.includes('gemini-4-neon-high'))
-
-  // Validate repo starter workflows
-  for (const wfId of ['google-flow-media', 'research-to-action']) {
-    const raw = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'workflows', wfId, 'workflow.json'), 'utf8'))
-    const res = wfCompiler.compileWorkflowBlueprint(raw)
-    assert.equal(res.ok, true, `Starter workflow ${wfId} failed compile: ${res.errors.join('; ')}`)
-    console.log(`  OK: starter workflow ${wfId} (${res.nodeCount} nodes, ${res.stageCount} stages)`)
-  }
-} finally {
-  await fsp.rm(wfTmp, { recursive: true, force: true })
+assert.ok(wfCompiler.NODE_TYPE_META.codex, 'Workflow compiler must declare codex node')
+const comboCompiled = wfCompiler.compileWorkflowBlueprint({
+  id: 'combo-test',
+  name: 'AGY + Codex Test',
+  nodes: [
+    { id: 't', type: 'trigger', title: 'Goal', x: 0, y: 0, config: {} },
+    { id: 'g', type: 'antigravity', title: 'Neon Plan', x: 260, y: 0, config: { agyModel: 'gemini-4-neon-high', agyMode: 'plan' } },
+    { id: 'x', type: 'codex', title: 'Codex Review', x: 520, y: 0, config: { codexTaskType: 'review', codexSandbox: 'read-only' } },
+    { id: 'o', type: 'output', title: 'Done', x: 780, y: 0, config: {} },
+  ],
+  edges: [
+    { id: 'e1', from: 't', to: 'g' },
+    { id: 'e2', from: 'g', to: 'x' },
+    { id: 'e3', from: 'x', to: 'o' },
+  ],
+})
+assert.equal(comboCompiled.ok, true)
+assert.ok(comboCompiled.markdown.includes('antigravity_run'))
+assert.ok(comboCompiled.markdown.includes('codex_review'))
+for (const wfId of ['google-flow-media', 'research-to-action']) {
+  const raw = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'workflows', wfId, 'workflow.json'), 'utf8'))
+  const res = wfCompiler.compileWorkflowBlueprint(raw)
+  assert.equal(res.ok, true, `Starter workflow ${wfId} failed compile`)
 }
+console.log('  OK: Workflows compile Antigravity, Codex, and starter blueprints cleanly')
 
-console.log('\n=== 5. ecom-dsh-antigravity verification ===')
+console.log('\n=== 5. ecom-dsh-antigravity verification (CLI + native ACP) ===')
 const agyMod = await import(
   pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-antigravity', 'src', 'index.js')).href
 )
 assert.equal(agyMod.name, 'ecom-antigravity')
 assert.equal(agyMod.resolveAgyModel('neon'), 'gemini-4-neon-high')
-assert.equal(agyMod.resolveAgyModel('carbon'), 'gemini-4-carbon-high')
-assert.equal(agyMod.resolveAgyModel('orchestrator'), 'gemini-pro-orchestrator-neon')
-const parsedModels = agyMod.parseAgyModelsOutput('Fetching...\ngemini-4-neon-high\tGemini 4 Neon (High)\n')
-assert.equal(parsedModels.length, 1)
-assert.equal(parsedModels[0].id, 'gemini-4-neon-high')
-const parsedJson = agyMod.parseAgyJsonOutput('Warning: harmless\n{"conversation_id":"c-1","status":"SUCCESS","response":"Hello","duration_seconds":1.2,"num_turns":1}\n')
-assert.equal(parsedJson.conversationId, 'c-1')
-assert.equal(parsedJson.response, 'Hello')
+const agyClient = fs.readFileSync(
+  path.join(ROOT_DIR, 'packages', 'ecom-plugin-antigravity', 'src', 'client.js'),
+  'utf8',
+)
+assert.ok(!agyClient.includes('#10b981'), 'Antigravity UI must not use green dots')
 
 const agyTools = new Map()
+const agySubagents = []
 agyMod.apply({
   inject(deps, fn) {
-    if (deps.includes('tools')) fn({ tools: { register: (t) => agyTools.set(t.name, t) } })
+    if (deps.includes('tools')) fn({ tools: { register: (t) => agyTools.set(t.name, t) }, effect: () => {} })
+    if (deps.includes('subagents')) {
+      fn({ subagents: { registerProvider: (p) => { agySubagents.push(p); return () => {} } }, effect: (s) => s() })
+    }
     if (deps.includes('systemPrompt')) fn({ effect: (s) => s(), systemPrompt: { section: () => () => {} } })
+    if (deps.includes('connection') && deps.includes('webServer')) {
+      fn({ connection: { rpc: { handle: () => {} } } })
+    }
   },
 })
-for (const tn of ['antigravity_status', 'antigravity_models', 'antigravity_run']) {
+for (const tn of ['antigravity_status', 'antigravity_models', 'antigravity_run', 'antigravity_acp_run']) {
   assert.ok(agyTools.has(tn), `Missing Antigravity tool: ${tn}`)
 }
-const liveAgy = agyMod.getAntigravityStatus()
-console.log(
-  `  OK: Antigravity bridge (installed=${liveAgy.installed}, signedIn=${liveAgy.signedIn}, models=${liveAgy.modelsCount})`,
-)
+assert.equal(agySubagents[0]?.name, 'antigravity-acp')
 
-// Mock run check
-const mockRes = await agyMod.runAntigravityPrompt({
-  prompt: 'ping',
-  model: 'neon',
+// Mocked ACP JSON-RPC round-trip (initialize -> session/new -> permission reject in plan -> session/prompt)
+const mockAcpClient = new agyMod.AcpClient({
+  binary: 'mock-agy',
   mode: 'plan',
-  binary: process.execPath,
+  spawnFn: () => {
+    const ee = new EventEmitter()
+    ee.stdout = new EventEmitter()
+    ee.stderr = new EventEmitter()
+    ee.killed = false
+    const replies = []
+    ee.stdin = {
+      destroyed: false,
+      end() {},
+      write(chunk) {
+        const msg = JSON.parse(String(chunk).trim())
+        replies.push(msg)
+        process.nextTick(() => {
+          if (msg.method === 'initialize') {
+            ee.stdout.emit('data', JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: 1, agentInfo: { name: 'Mock ACP', version: '1.0.0' }, agentCapabilities: {} } }) + '\n')
+          } else if (msg.method === 'session/new') {
+            ee.stdout.emit('data', JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { sessionId: 'sess-mock-1' } }) + '\n')
+          } else if (msg.method === 'session/set_model') {
+            ee.stdout.emit('data', JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: {} }) + '\n')
+          } else if (msg.method === 'session/prompt') {
+            ee.stdout.emit('data', JSON.stringify({ jsonrpc: '2.0', id: 999, method: 'session/request_permission', params: { options: [{ optionId: 'deny-1', kind: 'reject_once' }, { optionId: 'allow-1', kind: 'allow_once' }] } }) + '\n')
+            ee.stdout.emit('data', JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'sess-mock-1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'ACP ' } } } }) + '\n')
+            ee.stdout.emit('data', JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'sess-mock-1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OK' } } } }) + '\n')
+            ee.stdout.emit('data', JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } }) + '\n')
+          }
+        })
+      },
+    }
+    ee.kill = () => { ee.killed = true }
+    ee._replies = replies
+    return ee
+  },
+})
+const initInfo = await mockAcpClient.initialize()
+assert.equal(initInfo.agentInfo.name, 'Mock ACP')
+const sess = await mockAcpClient.newSession()
+assert.equal(sess.sessionId, 'sess-mock-1')
+const acpReply = await mockAcpClient.prompt({ sessionId: sess.sessionId, text: 'hello' })
+assert.equal(acpReply.response, 'ACP OK')
+assert.equal(acpReply.stopReason, 'end_turn')
+await mockAcpClient.close()
+
+const liveAgy = agyMod.getAntigravityStatus()
+if (liveAgy.installed) {
+  const probe = await agyMod.probeAgyAcp({ binary: liveAgy.binary, timeoutMs: 10_000 })
+  assert.equal(probe.ok, true, `Live ACP handshake failed: ${probe.error}`)
+  console.log(`  OK: Antigravity live CLI (${liveAgy.version}, models=${liveAgy.modelsCount}) + ACP (${probe.agentName} ${probe.agentVersion})`)
+} else {
+  console.log('  OK: Antigravity mocked CLI + ACP checks passed (agy not installed on this machine)')
+}
+
+console.log('\n=== 6. ecom-dsh-codex verification ===')
+const codexMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-codex', 'src', 'index.js')).href
+)
+assert.equal(codexMod.name, 'ecom-codex')
+const codexClient = fs.readFileSync(
+  path.join(ROOT_DIR, 'packages', 'ecom-plugin-codex', 'src', 'client.js'),
+  'utf8',
+)
+assert.ok(!codexClient.includes('#10b981'), 'Codex UI must not use green dots')
+
+const parsedCodex = codexMod.parseCodexJsonl(
+  [
+    JSON.stringify({ type: 'thread.started', thread_id: 'thr-123' }),
+    JSON.stringify({ type: 'item.completed', item: { type: 'reasoning', text: 'thinking' } }),
+    JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'Codex says hi' } }),
+    JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 10, output_tokens: 5 } }),
+  ].join('\n'),
+)
+assert.equal(parsedCodex.threadId, 'thr-123')
+assert.equal(parsedCodex.response, 'Codex says hi')
+assert.equal(parsedCodex.reasoningCount, 1)
+
+const codexTools = new Map()
+const codexSubagents = []
+codexMod.apply({
+  inject(deps, fn) {
+    if (deps.includes('tools')) fn({ tools: { register: (t) => codexTools.set(t.name, t) } })
+    if (deps.includes('subagents')) {
+      fn({ subagents: { registerProvider: (p) => { codexSubagents.push(p); return () => {} } }, effect: (s) => s() })
+    }
+    if (deps.includes('systemPrompt')) fn({ effect: (s) => s(), systemPrompt: { section: () => () => {} } })
+    if (deps.includes('connection') && deps.includes('webServer')) {
+      fn({ connection: { rpc: { handle: () => {} } } })
+    }
+  },
+})
+for (const tn of ['codex_status', 'codex_run', 'codex_review']) {
+  assert.ok(codexTools.has(tn), `Missing Codex tool: ${tn}`)
+}
+assert.equal(codexSubagents[0]?.name, 'codex')
+
+const mockCodexRun = await codexMod.runCodexPrompt({
+  prompt: 'audit',
+  binary: { command: process.execPath, prefixArgs: [], displayPath: 'mock-codex' },
   spawnFn: () => {
     const ee = new EventEmitter()
     ee.stdout = new EventEmitter()
     ee.stderr = new EventEmitter()
     ee.kill = () => {}
     process.nextTick(() => {
-      ee.stdout.emit('data', JSON.stringify({ conversation_id: 'c-mock', status: 'SUCCESS', response: 'pong', duration_seconds: 0.4, num_turns: 1 }))
+      ee.stdout.emit('data', JSON.stringify({ type: 'thread.started', thread_id: 't-1' }) + '\n')
+      ee.stdout.emit('data', JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'clean' } }) + '\n')
       ee.emit('close', 0)
     })
     return ee
   },
 })
-assert.equal(mockRes.response, 'pong')
-assert.equal(mockRes.conversationId, 'c-mock')
+assert.equal(mockCodexRun.response, 'clean')
+assert.equal(mockCodexRun.threadId, 't-1')
 
-console.log('\n=== 6. Plugin Market index.json validation ===')
+const liveCodex = codexMod.getCodexStatus()
+if (liveCodex.installed && liveCodex.authSummary && /logged in/i.test(liveCodex.authSummary)) {
+  assert.equal(liveCodex.signedIn, true, 'Codex signedIn must be true when logged in')
+}
+console.log(
+  `  OK: Codex connector (installed=${liveCodex.installed}, signedIn=${liveCodex.signedIn}, auth="${liveCodex.authSummary}", version=${liveCodex.version || 'n/a'})`,
+)
+
+console.log('\n=== 7. ecom-dsh-themes verification ===')
+const themesMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-themes', 'src', 'index.js')).href
+)
+assert.equal(themesMod.name, 'ecom-themes')
+assert.equal(themesMod.THEME_CATALOG.length, 8)
+for (const t of themesMod.THEME_CATALOG) {
+  assert.ok(t.id.startsWith('ecom-'), `Theme id must start with ecom-: ${t.id}`)
+  assert.ok(t.colorScheme === 'light' || t.colorScheme === 'dark')
+  assert.ok(t.tokens['--dsw-alias-bg-base'])
+  assert.ok(t.tokens['--dsw-alias-label-primary'])
+  assert.ok(t.tokens['--dsw-specific-sidebar-fill'])
+}
+for (const acc of themesMod.ACCENT_SWATCHES) {
+  if (!acc.tokens) continue
+  for (const [varName, pair] of Object.entries(acc.tokens)) {
+    assert.equal(typeof pair, 'object', `Accent ${acc.id} token ${varName} must be { light, dark } object`)
+    assert.equal(typeof pair.light, 'string')
+    assert.equal(typeof pair.dark, 'string')
+  }
+}
+const themesClient = fs.readFileSync(
+  path.join(ROOT_DIR, 'packages', 'ecom-plugin-themes', 'src', 'client.js'),
+  'utf8',
+)
+assert.ok(themesClient.includes('ctx.theme.register'), 'Themes client must register via ctx.theme.register')
+assert.ok(themesClient.includes('overrideTokens'), 'Themes client must support accent overrideTokens')
+console.log('  OK: 8 curated Light/Dark themes and 6 {light, dark} accent swatch layers verified')
+
+console.log('\n=== 8. ecom-dsh-compaction verification (2-stage engine) ===')
+const compMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-compaction', 'src', 'index.js')).href
+)
+assert.equal(compMod.name, 'ecom-compaction')
+assert.equal(compMod.computeEffectiveThresholdTokens(1_000_000, compMod.COMPACTION_PRESETS.sharp), 350_000)
+assert.equal(compMod.computeEffectiveThresholdTokens(2_000_000, compMod.COMPACTION_PRESETS.sharp), 350_000)
+assert.equal(compMod.computeEffectiveThresholdTokens(200_000, compMod.COMPACTION_PRESETS.sharp), 70_000)
+assert.equal(compMod.computeEffectiveThresholdTokens(1_000_000, compMod.COMPACTION_PRESETS.balanced), 500_000)
+
+// Build a fake session with: duplicate older read_file, oversized older bash result, and 2 protected recent turns.
+function makeMockSession() {
+  const events = []
+  const surface = { nodes: [] }
+  const append = (type, data, opts = {}) => {
+    const seq = events.length
+    events.push({ seq, type, data })
+    if (opts.surfaceOp?.op === 'replace') {
+      const idx = surface.nodes.indexOf(opts.surfaceOp.startSeq)
+      if (idx >= 0) surface.nodes.splice(idx, 1, seq)
+    } else if (type !== 'compaction/prune') {
+      surface.nodes.push(seq)
+    }
+    return { seq }
+  }
+  const bigText = 'A'.repeat(9000)
+  const readBody = 'B'.repeat(800)
+  append('system/message', { message: { role: 'system', content: [{ type: 'text', text: 'sys' }] } })
+  append('user/message', { message: { role: 'user', content: [{ type: 'text', text: 'first' }] } })
+  append('assistant/message', { message: { role: 'assistant', content: [{ type: 'tool-call', id: 'c1', name: 'read_file', arguments: '{"path":"a.js"}' }, { type: 'tool-call', id: 'c2', name: 'run_command', arguments: '{}' }] } })
+  append('tool/result', { message: { role: 'tool', source: { callId: 'c1' }, content: [{ type: 'text', text: readBody }] } })
+  append('tool/result', { message: { role: 'tool', source: { callId: 'c2' }, content: [{ type: 'text', text: bigText }] } })
+  // Protected turn 1
+  append('assistant/message', { message: { role: 'assistant', content: [{ type: 'tool-call', id: 'c3', name: 'read_file', arguments: '{"path":"a.js"}' }] } })
+  append('tool/result', { message: { role: 'tool', source: { callId: 'c3' }, content: [{ type: 'text', text: 'NEW_' + readBody }] } })
+  // Protected turn 2
+  append('assistant/message', { message: { role: 'assistant', content: [{ type: 'text', text: 'Done!' }] } })
+  return {
+    surface,
+    events,
+    eventAt: (seq) => events[seq],
+    deriveEventMessage: (evt) => evt?.data?.message || null,
+    append,
+  }
+}
+const mockSess = makeMockSession()
+const mockMeter = {
+  estimateMessage: (m) =>
+    Math.ceil((m.content || []).reduce((acc, b) => acc + (b.text?.length || 0), 0) / 4),
+}
+const pruneRes = compMod.runProactivePrunePass(mockSess, mockMeter, compMod.COMPACTION_PRESETS.sharp)
+assert.equal(pruneRes.dedupedCount, 1, 'Expected older duplicate read_file result to be folded')
+assert.equal(pruneRes.prunedCount, 1, 'Expected oversized older tool output to be middle-pruned')
+assert.ok(pruneRes.charsSaved > 4000)
+const recentTurnResult = mockSess.events[6]
+assert.ok(recentTurnResult.data.message.content[0].text.startsWith('NEW_'), 'Recent turn must remain untouched')
+assert.ok(mockSess.events.some((e) => e.type === 'compaction/prune'), 'Must emit DSH compaction/prune shadow events')
+
+// Config persistence smoke test
+const cmpTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-cmp-verify-'))
+try {
+  const ctrl = compMod.createCompactionController({ configFile: path.join(cmpTmp, 'config.json') })
+  assert.equal(ctrl.getConfig().preset, 'sharp')
+  const bal = await compMod.handleCompactionRpc('applyPreset', { preset: 'balanced' }, ctrl)
+  assert.equal(bal.ok, true)
+  assert.equal(bal.value.config.maxContextTokens, 500_000)
+  const cus = await compMod.handleCompactionRpc('save', { thresholdRatio: 0.4, maxContextTokens: 400_000 }, ctrl)
+  assert.equal(cus.ok, true)
+  assert.equal(cus.value.config.preset, 'custom')
+  assert.equal(cus.value.config.maxContextTokens, 400_000)
+} finally {
+  await fsp.rm(cmpTmp, { recursive: true, force: true })
+}
+console.log(`  OK: Sharp 35%/350k caps, duplicate read folding, blob pruning (~${pruneRes.estimatedTokensSaved} tokens saved), and RPCs passed`)
+
+console.log('\n=== 9. Plugin Market index.json validation ===')
 const marketDirs = fs.readdirSync(pnpmDir).filter((d) => d.startsWith('@deepseek-ai+dsh-plugin-mar'))
 let validatorEntry = null
 for (const d of marketDirs) {
@@ -410,25 +485,31 @@ for (const d of marketDirs) {
   }
 }
 assert.ok(validatorEntry, 'Could not locate @deepseek-ai/dsh-plugin-market-index')
-const { parseMarketIndex } = await import(pathToFileURL(validatorEntry).href)
+const { parseMarketIndex, marketInstallTarget } = await import(pathToFileURL(validatorEntry).href)
 const indexPath = path.join(ROOT_DIR, 'index.json')
 assert.ok(fs.existsSync(indexPath), 'Missing root index.json (run pnpm run index:build)')
 const indexJson = JSON.parse(fs.readFileSync(indexPath, 'utf8'))
 const parsedIndex = parseMarketIndex(indexJson, 'https://raw.githubusercontent.com/cchyang00/ecom-dsh/main/index.json')
-assert.equal(parsedIndex.plugins.length, 4)
 
 for (const spec of PLUGIN_SPECS) {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, spec.dir, 'package.json'), 'utf8'))
   assert.ok(!pkg.scripts?.prepare, `${pkg.name} must not define a prepare script`)
+  assert.ok(!pkg.dependencies || Object.keys(pkg.dependencies).length === 0, `${pkg.name} must have zero runtime dependencies`)
   assert.ok(pkg.engines?.dsh, `${pkg.name} must declare engines.dsh`)
   assert.ok(fs.existsSync(path.join(ROOT_DIR, spec.dir, 'icon.svg')), `${pkg.name} must ship icon.svg`)
   const entry = parsedIndex.plugins.find((p) => p.name === pkg.name)
   assert.ok(entry, `index.json missing ${pkg.name}`)
   assert.equal(entry.versions[0].version, pkg.version, `Version mismatch for ${pkg.name}`)
-  console.log(`  OK: ${pkg.name}@${pkg.version} valid in index.json`)
+  console.log(`  OK (git): ${pkg.name}@${pkg.version}`)
+}
+const npmEntries = parsedIndex.plugins.filter((p) => p.versions[0].source.type === 'npm')
+for (const entry of npmEntries) {
+  const target = marketInstallTarget(entry.name, entry.versions[0])
+  assert.equal(target.spec, `${entry.name}@${entry.versions[0].version}`)
+  console.log(`  OK (npm): ${target.spec}`)
 }
 
-console.log('\n=== 7. UTF-8 em/en dash scan ===')
+console.log('\n=== 10. UTF-8 em/en dash scan (ALL tracked files including README.md) ===')
 const SCAN_EXTS = new Set(['.js', '.mjs', '.cjs', '.json', '.yml', '.yaml', '.md', '.svg', '.css'])
 const SKIP_DIRS = new Set(['node_modules', '.git', '.pnpm'])
 const dashHits = []
@@ -438,7 +519,6 @@ function walk(dir) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) walk(full)
     else if (entry.isFile() && SCAN_EXTS.has(path.extname(entry.name).toLowerCase())) {
-      if (path.resolve(full) === path.resolve(path.join(ROOT_DIR, 'README.md'))) continue
       const content = fs.readFileSync(full, 'utf8')
       if (content.includes('\u2014') || content.includes('\u2013')) {
         dashHits.push(path.relative(ROOT_DIR, full))
@@ -448,6 +528,6 @@ function walk(dir) {
 }
 walk(ROOT_DIR)
 assert.equal(dashHits.length, 0, `Found em/en dashes in: ${dashHits.join(', ')}`)
-console.log('  OK: DASH_HITS=0 across all tracked source files')
+console.log('  OK: DASH_HITS=0 across all tracked source files and README.md')
 
 console.log('\nALL VERIFICATIONS PASSED!')

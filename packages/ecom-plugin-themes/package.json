@@ -1,0 +1,40 @@
+{
+  "name": "ecom-dsh-themes",
+  "version": "0.1.0",
+  "type": "module",
+  "author": "cchyang00",
+  "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-themes",
+  "description": "Curated light and dark designer themes plus accent color swatches for DeepSeek Harness, built natively on semantic --dsw-alias-* tokens with zero layout hacks.",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml",
+    "icon.svg"
+  ],
+  "engines": {
+    "dsh": ">=0.3.0-rc.1 <0.5.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.2.0 <5.0.0",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.1 <0.5.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-theme"
+      ]
+    }
+  }
+}

@@ -1,17 +1,22 @@
 ---
 name: antigravity
-description: Delegate planning, coding, analysis, or multi-turn chats to Google Antigravity through the official signed-in agy CLI with zero OAuth proxies or ban risk.
+description: Delegate planning, coding, analysis, or persistent ACP multi-turn sessions to Google Antigravity through the official signed-in agy CLI with zero OAuth proxies or ban risk.
 ---
 
-# Official Google Antigravity Bridge (`agy` CLI)
+# Official Google Antigravity Bridge (`agy` CLI + ACP)
 
-Use the 3 built-in Antigravity tools to work with your signed-in Google Antigravity account directly inside DeepSeek Harness. Everything runs through Google's official `agy` binary (`shell: false`). Never extract, copy, or proxy OAuth tokens.
+Use the built-in Antigravity tools to work with your signed-in Google Antigravity account directly inside DeepSeek Harness. Everything runs through Google's official `agy` binary (`shell: false`). Never extract, copy, or proxy OAuth tokens.
 
 ## Tools
 
-- `antigravity_status`: Check whether `agy` is installed, signed in, how many models are available, and live 5-hour/weekly quota usage.
+- `antigravity_status`: Check whether `agy` is installed, ACP readiness, sign-in status, model count, and live 5-hour/weekly quota usage.
 - `antigravity_models`: List all available models and short aliases.
-- `antigravity_run`: Send a prompt to Antigravity in JSON print mode.
+- `antigravity_run`: Send a one-shot prompt to Antigravity in JSON print mode (`agy -p`).
+- `antigravity_acp_run`: Keep a warm persistent Agent Client Protocol (`agy acp --stdio`) session per chat for fast multi-turn collaboration. Pass `action: "close"` when finished or `resetSession: true` to start fresh.
+
+## Native Subagent Provider
+
+This plugin registers the `antigravity-acp` subagent provider on `ctx.subagents` so DSH can delegate read-only jobs over ACP natively.
 
 ## Model Aliases
 
@@ -28,5 +33,5 @@ Use the 3 built-in Antigravity tools to work with your signed-in Google Antigrav
 
 1. **Default to `mode: "plan"`** for read-only questions, strategy, reviews, and second opinions.
 2. **Use `mode: "accept-edits"` or `mode: "auto"`** only when the user explicitly asks Antigravity to edit files in the workspace.
-3. **Multi-turn continuity:** Pass `continueSession: true` so follow-up questions resume the same Antigravity conversation ID automatically.
+3. **Prefer `antigravity_acp_run`** for iterative back-and-forth sessions in the same chat; use `antigravity_run` for clean one-shot tasks.
 4. **New computers:** Install the official `agy` CLI and run `agy login` once in a terminal.

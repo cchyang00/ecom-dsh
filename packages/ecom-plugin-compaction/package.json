@@ -1,0 +1,43 @@
+{
+  "name": "ecom-dsh-compaction",
+  "version": "0.1.0",
+  "type": "module",
+  "author": "cchyang00",
+  "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-compaction",
+  "description": "High-efficiency 2-stage auto-compaction for DeepSeek Harness: zero-LLM proactive tool-result micro-pruning, stale read deduplication, and early smart-threshold compaction (default 35% / 350k) with tunable presets.",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./config": "./src/config.js",
+    "./pruner": "./src/pruner.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "skills",
+    "cordis.patch.yml",
+    "icon.svg"
+  ],
+  "engines": {
+    "dsh": ">=0.3.0-rc.1 <0.5.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.2.0 <5.0.0",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.1 <0.5.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
+    }
+  }
+}

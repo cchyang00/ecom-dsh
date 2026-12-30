@@ -1,88 +1,54 @@
-# ecom-dsh
+# Ecom DSH Plugin Pack
 
-A lean, zero-build **4-plugin pack** for the official stock [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) Desktop app.
+Lean, zero-build plugin pack for official **DeepSeek Harness (`@deepseek-ai/dsh@0.4.x`)**.
+No custom fork to maintain: install stock DSH once, add one Plugin Market index URL, and click **Install** or **Update** natively.
 
-No custom harness fork, no PowerShell installer scripts, no repo clone required, and no baked-in folder architecture. Install and update directly inside official DeepSeek Harness.
+## 1-Click Install (Any Computer)
 
-## Included Plugins
+1. Install official stock DeepSeek Harness (Node 22+):
+   ```powershell
+   npm install -g @deepseek-ai/dsh@latest
+   dsh web
+   ```
+2. Open **Plugins -> Custom plugin indexes -> Discover -> Add index source** and paste:
+   ```text
+   https://raw.githubusercontent.com/cchyang00/ecom-dsh/main/index.json
+   ```
+3. Install whichever plugins you want with one click.
 
-| Plugin | What It Does |
-|---|---|
-| **Composio** (`ecom-dsh-composio`) | Official Composio logo + 1-click OAuth for Meta Ads, Shopify, Gmail, Drive, 500+ apps, and saved Composio skills. |
-| **Persistent Agent Browser** (`ecom-dsh-browser`) | Single attached **Main Browser** (`Settings -> Browser`). Sign in once and reuse that exact window across every agent, workflow, `agent-browser` call, and Playwright MCP tool. Never spawns a second window; port `9344` is reserved. |
-| **Visual Workflows** (`ecom-dsh-workflows`) | Clean n8n-style visual workflow builder on stock DSH's native sidebar (`Workflows`) with Composio, Browser, Computer Use, and Antigravity nodes. |
-| **Antigravity Connector** (`ecom-dsh-antigravity`) | Official `agy` CLI bridge (`antigravity_status`, `antigravity_models`, `antigravity_run`) for Gemini 4 Neon, Carbon, and Orchestrator with zero OAuth proxies. |
+## Included Plugins (7 Zero-Build Git Plugins)
 
-**Model routing** and **Computer Use** come straight from official stock DeepSeek Harness.
+| Plugin | Version | What It Adds |
+| :--- | :--- | :--- |
+| **Composio** (`ecom-dsh-composio`) | `0.2.1` | Official Composio MCP with 1-click OAuth for 500+ apps (Shopify, Meta Ads, Gmail, Drive) and saved skills. |
+| **Persistent Agent Browser** (`ecom-dsh-browser`) | `0.2.2` | Single Attached Main Browser (default CDP `9355`, port `9344` reserved) reused by every agent and workflow, plus human-paced actions and Google Flow cooldowns. |
+| **Visual Workflows** (`ecom-dsh-workflows`) | `0.2.2` | Native n8n-style workflow canvas with Trigger, Skill, Antigravity, Codex, Composio App, Browser, Validator Gate, and Human Approval nodes. |
+| **Antigravity Connector** (`ecom-dsh-antigravity`) | `0.3.0` | Official signed-in `agy` CLI + persistent native ACP (`agy acp --stdio`) sessions + `antigravity-acp` subagent provider. Zero OAuth proxies. |
+| **Codex Connector** (`ecom-dsh-codex`) | `0.1.0` | Official signed-in OpenAI Codex CLI (`codex_status`, `codex_run`, `codex_review`, thread resume) + native `codex` subagent provider. |
+| **Designer Themes** (`ecom-dsh-themes`) | `0.1.0` | 8 high-contrast Light and Dark themes (Warm Paper, Cool Slate, Nord Frost, Midnight Obsidian, Tokyo Night, Catppuccin Mocha, Espresso Dark, Forest Sage) plus 6 accent swatches using native `--dsw-alias-*` tokens. |
+| **Smart Auto-Compaction** (`ecom-dsh-compaction`) | `0.1.0` | 2-stage context engine: zero-LLM proactive tool-result pruning and stale duplicate read folding, plus early smart compaction (default **Sharp: 35% / 350k cap**) with tunable presets in Settings. |
 
----
+## Curated Community Picks (dsh-plugin.org)
 
-## Install on Any PC (No Repo Clone Needed)
+Verified live on stock `@deepseek-ai/dsh@0.4.0-rc.2` and listed directly inside the same `index.json`:
 
-1. Install official stock **DeepSeek Harness**:
-   - **Option A (Official CLI / Web UI, works on Windows, macOS, and Linux with Node.js):**
-     ```bash
-     npm install -g @deepseek-ai/dsh@latest
-     dsh web
-     ```
-     *(Or run without installing globally: `npx @deepseek-ai/dsh@latest web`.)*
-   - **Option B (Official DeepSeek Harness Desktop app):** Install from [deepseek.com/harness](https://www.deepseek.com/harness) if using the packaged Electron Desktop app.
-   - Requirements: **Git** (used by DSH to fetch GitHub plugins), **Chrome or Edge** (for Persistent Agent Browser), and the official **`agy` CLI** with `agy login` (only if you use Antigravity Connector).
-2. Open **Plugins** -> switch on **Custom plugin indexes** under **Experimental plugins**.
-3. Open **Discover** -> **Add index source** -> paste this URL:
+- **DSH Context Inspector** (`dsh-context@0.101.3`): Live context breakdown dashboard and `/context` command.
+- **Better Sidebar Workbench** (`dsh-better-sidebar@0.37.0`): Editable file, terminal, Git, and subagent right sidebar with fallback to official tabs.
+- **Deja-Vu Session Recall** (`dsh-deja@0.26.3`): Zero-cloud local memory search across DSH, Codex, Claude Code, Cursor, OpenCode, and Gemini CLI.
+- **Agent Teams** (`@nanmicoder/dsh-agent-teams@0.1.34`): Multi-agent captain, members, task dependencies, and live tree monitor.
 
-```text
-https://raw.githubusercontent.com/cchyang00/ecom-dsh/main/index.json
-```
+## Quick Account Setup
 
-4. Click **Install** on whichever plugins you want.
+- **Antigravity:** Install the official `agy` CLI and run `agy login` once in a terminal. Test the ACP handshake in **Settings -> Antigravity -> Test ACP**.
+- **Codex:** Install `@openai/codex` (`npm i -g @openai/codex`) and run `codex login` once in a terminal. Check status in **Settings -> Codex**.
+- **Composio:** Click **Connect** in **Settings -> Composio** for 1-click OAuth.
+- **Main Browser:** Open **Settings -> Browser**, launch the persistent profile (or attach your own Chrome/Edge CDP port), and sign in once.
 
----
+## Local Development
 
-## Pull Updates Anytime (1 Click)
-
-Whenever a new plugin version is pushed to this repository:
-
-1. Inside official **DeepSeek Harness Desktop**, open **Plugins -> Discover** (or **Installed**).
-2. Click **Update** on any plugin showing **Update available**.
-3. Reload when prompted.
-
-No `git pull` or reinstall scripts needed.
-
----
-
-## First-Time Setup Inside DSH (1 Minute)
-
-- **Settings -> Models**: Add your OpenRouter, Kimi, GLM, or DeepSeek API keys using stock DSH's built-in provider picker. Keys stay local in `~/.dsh/.credentials.yaml` and are never stored in Git.
-- **Settings -> Composio**: Click **Connect with Composio** once to authorize OAuth.
-- **Settings -> Browser**: Click **Launch & Attach Main Browser** (or enter an existing CDP port like `9222` and click **Attach Existing Port**) and sign in once.
-- **Computer Use**: Built into official DeepSeek Harness Desktop under **Plugins -> Computer use**.
-
----
-
-## For Maintainers (Publishing a New Version)
-
-```bash
-# 1. Edit a plugin and bump "version" in its package.json (for example 0.2.0 -> 0.2.1)
-# 2. Commit the plugin changes
-git add packages/ workflows/
-git commit -m "feat: describe your plugin update"
-
-# 3. Rebuild and validate index.json against that exact commit SHA
-pnpm run index:build
-git add index.json
-git commit -m "chore: publish DSH plugin index.json"
-
-# 4. Run full verification and push
-pnpm run verify
-git push origin main
-```
-
-For local plugin testing on the isolated `web` profile (never touches your `desktop` profile):
-
-```bash
-pnpm run setup
+```powershell
+node scripts/setup.mjs
+node scripts/generate-index.mjs
+node scripts/verify.mjs
 pnpm run web
 ```
-
-Starter workflow templates live under `workflows/google-flow-media/` and `workflows/research-to-action/`.

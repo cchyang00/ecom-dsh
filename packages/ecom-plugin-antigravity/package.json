@@ -1,13 +1,14 @@
 {
   "name": "ecom-dsh-antigravity",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "author": "cchyang00",
   "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-antigravity",
-  "description": "Official Google Antigravity CLI (agy) connector for DeepSeek Harness: call Gemini 4 Neon, Carbon, and Orchestrator directly from chats and workflows with zero OAuth proxies.",
+  "description": "Official Google Antigravity CLI (agy) and native ACP (agy acp --stdio) connector for DeepSeek Harness: call Gemini 4 Neon, Carbon, and Orchestrator with persistent sessions and zero OAuth proxies.",
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
+    "./client": "./src/client.js",
     "./package.json": "./package.json"
   },
   "files": [
@@ -26,6 +27,15 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
     }
   }
 }
