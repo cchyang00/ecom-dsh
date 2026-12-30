@@ -960,6 +960,8 @@ window.__ModuleLoader__.load({
         const [installJson, setInstallJson] = React.useState('')
         const [showNewModal, setShowNewModal] = React.useState(false)
         const [newName, setNewName] = React.useState('')
+        const [showMcpModal, setShowMcpModal] = React.useState(false)
+        const [mcpInfo, setMcpInfo] = React.useState(null)
         const [toast, setToast] = React.useState('')
         const [busy, setBusy] = React.useState(false)
         const [pan, setPan] = React.useState({ x: 36, y: 50 })
@@ -1330,11 +1332,35 @@ window.__ModuleLoader__.load({
           return () => clearInterval(timer)
         }, [current, activeRunId, activeRun, loadRunById])
 
+        const handleOpenMcp = async () => {
+          setShowMcpModal(true)
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-workflows', 'mcpInfo', {})
+            if (res && res.ok && res.value) {
+              setMcpInfo(res.value)
+            }
+          } catch {
+            // keep modal open with fallback info
+          }
+        }
+
+        const handleCopyMcp = async () => {
+          const snippet = (mcpInfo && mcpInfo.externalConfigSnippet) || ''
+          if (!snippet) return
+          try {
+            await navigator.clipboard.writeText(snippet)
+            notify('Copied MCP config JSON')
+          } catch {
+            notify('Select and copy the snippet manually')
+          }
+        }
+
         const handleRunInChat = () => {
           if (!current) return
           const prompt = [
-            'Run the saved workflow pipeline "' + current.name + '" (`' + current.id + '`) using the real code-enforced `workflow_execute` tool.',
-            'Call `workflow_execute` with `workflowId: "' + current.id + '"`, pass today\'s `vars: { date: "' + new Date().toISOString().slice(0, 10) + '" }`, and summarize every stage, validator script result, and any `waiting_approval` pause.',
+            'Run the saved workflow "' + current.name + '" (`' + current.id + '`) uninterrupted from start to finish.',
+            'To delegate in the background so a subagent completes every stage without disturbing you, call `workflow_run({ workflowId: "' + current.id + '", task: "Run ' + current.name + '", vars: { date: "' + new Date().toISOString().slice(0, 10) + '" } })`.',
+            'Or run directly through `workflow_execute` / `mcp__ecom-workflows__workflow_run_start` and report every stage, validator script receipt, and any `waiting_approval` pause.',
           ].join('\n')
           ctx.uiWorkspace.startSession(undefined, {
             agentPreset: 'standard',
@@ -1524,6 +1550,7 @@ window.__ModuleLoader__.load({
               ),
               h('button', { type: 'button', className: 'ew-btn', onClick: () => setShowNewModal(true) }, '+ New'),
               h('button', { type: 'button', className: 'ew-btn', onClick: () => setShowInstall(true) }, 'Install'),
+              h('button', { type: 'button', className: 'ew-btn', onClick: handleOpenMcp }, 'MCP'),
               viewMode === 'canvas'
                 ? h(
                     'button',
@@ -2232,6 +2259,98 @@ window.__ModuleLoader__.load({
                   { className: 'ew-modal', style: { maxWidth: 420 } },
                   h('div', { className: 'ew-modal-head' }, h('strong', { style: { fontSize: 15 } }, 'New Workflow Blueprint'), h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setShowNewModal(false) }, 'Cancel')),
                   h('div', { className: 'ew-modal-body' }, h('input', { className: 'ew-input', placeholder: 'e.g. Meta Ad Audit & Creative Brief', value: newName, onChange: (e) => setNewName(e.target.value) }), h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy || !newName.trim(), onClick: handleCreate }, 'Create Blueprint')),
+                ),
+              )
+            : null,
+          showMcpModal
+            ? h(
+                'div',
+                { className: 'ew-backdrop', onClick: (e) => { if (e.target === e.currentTarget) setShowMcpModal(false) } },
+                h(
+                  'div',
+                  { className: 'ew-modal', style: { maxWidth: 620 } },
+                  h(
+                    'div',
+                    { className: 'ew-modal-head' },
+                    h('strong', { style: { fontSize: 15 } }, 'Workflows MCP Server (All Agents & Subagents)'),
+                    h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setShowMcpModal(false) }, 'Close'),
+                  ),
+                  h(
+                    'div',
+                    { className: 'ew-modal-body' },
+                    h(
+                      'div',
+                      { className: 'ew-row', style: { gap: 8 } },
+                      h('span', { className: 'ew-pill ew-pill-ok' }, 'Eager MCP Active: ecom-workflows'),
+                      mcpInfo
+                        ? h('span', { className: 'ew-sp' }, mcpInfo.workflowCount + ' workflow(s) across ' + mcpInfo.workflowRoots.length + ' root(s)')
+                        : null,
+                    ),
+                    h(
+                      'div',
+                      { style: { fontSize: 12.2, color: 'var(--dsw-alias-label-secondary, #64748b)', lineHeight: 1.5 } },
+                      'Every main agent and subagent can see and run saved workflows from any workspace without pausing between stages. Delegated subagents receive a live tracked runId and loop workflow_step_complete until completed, failed, or waiting_approval.',
+                    ),
+                    h(
+                      'div',
+                      { className: 'ew-field' },
+                      h('label', { className: 'ew-label' }, 'Exposed MCP Tools'),
+                      h(
+                        'div',
+                        { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } },
+                        ((mcpInfo && mcpInfo.tools) || [
+                          'workflows_list',
+                          'workflows_get',
+                          'workflow_run_start',
+                          'workflow_step_complete',
+                          'workflow_run_resume_session',
+                          'workflow_run_inspect',
+                          'workflow_validate_step',
+                        ]).map((toolName) => h('span', { key: toolName, className: 'ew-code' }, toolName)),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'ew-field' },
+                      h('label', { className: 'ew-label' }, 'Exposed MCP Resources'),
+                      h(
+                        'div',
+                        { style: { display: 'flex', flexWrap: 'wrap', gap: 6 } },
+                        ((mcpInfo && mcpInfo.resources) || ['workflow://<id>/blueprint', 'workflow://<id>/spec']).map((resUri) =>
+                          h('span', { key: resUri, className: 'ew-code' }, resUri),
+                        ),
+                      ),
+                    ),
+                    mcpInfo && mcpInfo.workflowRoots && mcpInfo.workflowRoots.length
+                      ? h(
+                          'div',
+                          { className: 'ew-field' },
+                          h('label', { className: 'ew-label' }, 'Active Workflow Roots'),
+                          h(
+                            'div',
+                            { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                            mcpInfo.workflowRoots.map((r) => h('span', { key: r, className: 'ew-code', style: { wordBreak: 'break-all' } }, r)),
+                          ),
+                        )
+                      : null,
+                    h(
+                      'div',
+                      { className: 'ew-field' },
+                      h('label', { className: 'ew-label' }, 'External MCP Client Snippet (Antigravity, Codex, Claude Code, Cursor)'),
+                      h('textarea', {
+                        className: 'ew-textarea',
+                        readOnly: true,
+                        rows: 8,
+                        value: (mcpInfo && mcpInfo.externalConfigSnippet) || 'Loading MCP config...',
+                        style: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.2 },
+                      }),
+                    ),
+                    h(
+                      'div',
+                      { className: 'ew-row', style: { justifyContent: 'flex-end' } },
+                      h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: !mcpInfo, onClick: handleCopyMcp }, 'Copy MCP Config'),
+                    ),
+                  ),
                 ),
               )
             : null,

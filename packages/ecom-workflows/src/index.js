@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import {
   createDshSubagentExecutor,
@@ -9,17 +10,26 @@ import {
   resumeWorkflowRun,
 } from './engine.js'
 import {
+  buildAutonomousSubagentPrompt,
+  completeWorkflowStep,
+  startWorkflowRunSession,
+} from './session.js'
+import {
   createStarterWorkflowSpec,
   deleteWorkflow,
   exportWorkflowJson,
   getWorkflow,
   importWorkflowSpec,
   listWorkflows,
+  resolveWorkflowRoots,
+  resolveWriteRoot,
   sanitizeSlug,
   saveWorkflow,
 } from './store.js'
 
-import { autoLayoutWorkflow, buildWorkflowSubagentPrompt, compileWorkflowBlueprint } from './compiler.js'
+import { autoLayoutWorkflow, compileWorkflowBlueprint } from './compiler.js'
+
+const MCP_SERVER_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'mcp-server.mjs')
 
 async function fetchWorkflowJsonFromUrl(rawUrl) {
   const cleaned = String(rawUrl ?? '').trim()
@@ -53,10 +63,7 @@ async function fetchWorkflowJsonFromUrl(rawUrl) {
 export const name = 'ecom-workflows'
 
 export function findWorkflowsRoot(hintCwd) {
-  if (hintCwd && fs.existsSync(path.join(hintCwd, 'workflows'))) {
-    return path.resolve(hintCwd)
-  }
-  return process.cwd()
+  return resolveWriteRoot(hintCwd)
 }
 
 const MAX_IMPORT_BYTES = 512 * 1024
@@ -65,6 +72,8 @@ export async function startWorkflowActivation({
   root,
   workflowId,
   task,
+  vars = {},
+  approvalMode = 'default',
   outputLane = '',
   botId = '',
   name,
@@ -73,6 +82,7 @@ export async function startWorkflowActivation({
   parent,
   signal,
   subagents,
+  onUpdate = null,
 } = {}) {
   const wf = getWorkflow(root, workflowId)
   if (!wf.compiled || wf.compiled.ok !== true) {
@@ -86,26 +96,41 @@ export async function startWorkflowActivation({
     throw new Error('workflow_run requires a calling agent context (exec.agent was undefined)')
   }
   const cleanBotId = botId ? sanitizeSlug(botId) : ''
-  const prompt = buildWorkflowSubagentPrompt(wf, {
+  const mergedVars = {
+    ...(vars && typeof vars === 'object' ? vars : {}),
+    ...(outputLane ? { outputLane: String(outputLane).trim() } : {}),
+  }
+  const sessionStart = startWorkflowRunSession({
+    root,
+    workflowId: wf.id,
     task,
-    outputLane,
-    currentBotId: cleanBotId || null,
+    vars: mergedVars,
+    approvalMode,
+    cwd: root,
+    onUpdate,
   })
+  const prompt = buildAutonomousSubagentPrompt(wf, sessionStart)
+  const chosenProvider =
+    provider === 'antigravity-acp' && subagents.getProvider?.('antigravity-acp')
+      ? 'antigravity-acp'
+      : provider === 'codex' && subagents.getProvider?.('codex')
+        ? 'codex'
+        : 'spawn'
   const agentPreset = cleanBotId ? `bot-${cleanBotId}` : 'standard'
   const agentOptions =
-    provider || model
+    chosenProvider === 'spawn' && model
       ? {
-          ...(provider ? { provider } : {}),
-          ...(model ? { model } : {}),
+          ...(provider && provider !== 'spawn' ? { provider } : {}),
+          model,
         }
       : undefined
   const started = await subagents.startActivation({
-    provider: 'spawn',
+    provider: chosenProvider,
     label: `[Workflow: ${wf.name}] ${String(task || '').slice(0, 64)}`,
     ...(name ? { name } : {}),
     prompt: [{ type: 'text', text: prompt }],
     parent,
-    agentPreset,
+    ...(chosenProvider === 'spawn' ? { agentPreset } : {}),
     ...(agentOptions ? { agentOptions } : {}),
     signal,
     delivery: 'parent',
@@ -113,8 +138,11 @@ export async function startWorkflowActivation({
   return {
     kind: 'workflow-activation',
     name: started.name,
+    runId: sessionStart.runId,
     workflowId: wf.id,
     workflowName: wf.name,
+    status: sessionStart.status,
+    provider: chosenProvider,
     botId: cleanBotId,
     outputLane: outputLane ? String(outputLane).trim() : '',
     stageCount: wf.compiled.stageCount,
@@ -204,6 +232,44 @@ export async function handleWorkflowsRpc(endpoint, payload, rootOverride, { onCh
       })
       emitChange(rejected.workflowId)
       return { ok: true, value: rejected }
+    }
+    if (endpoint === 'mcpInfo') {
+      const workflowRoots = resolveWorkflowRoots(root)
+      const workflowCount = listWorkflows(root).length
+      const externalConfigSnippet = JSON.stringify(
+        {
+          mcpServers: {
+            'ecom-workflows': {
+              command: 'node',
+              args: [MCP_SERVER_SCRIPT],
+            },
+          },
+        },
+        null,
+        2,
+      )
+      return {
+        ok: true,
+        value: {
+          serverName: 'ecom-workflows',
+          version: '0.5.0',
+          toolLoading: 'eager',
+          mcpScriptPath: MCP_SERVER_SCRIPT,
+          workflowRoots,
+          workflowCount,
+          externalConfigSnippet,
+          tools: [
+            'workflows_list',
+            'workflows_get',
+            'workflow_run_start',
+            'workflow_step_complete',
+            'workflow_run_resume_session',
+            'workflow_run_inspect',
+            'workflow_validate_step',
+          ],
+          resources: ['workflow://<id>/blueprint', 'workflow://<id>/spec'],
+        },
+      }
     }
     return {
       ok: false,
@@ -384,17 +450,27 @@ function registerWorkflowTools(tCtx, rootCtx) {
     defineTool({
       name: 'workflow_run',
       description:
-        'Run any saved universal workflow inside an isolated subagent (like n8n sub-workflows). Works standalone with no bot required, or optionally runs using a chosen botId.',
+        'Delegate any saved universal workflow to an isolated background subagent with a live tracked runId so it completes the entire workflow uninterrupted and updates the Workflows canvas.',
       parameters: {
         workflowId: {
           type: 'string',
           required: true,
-          description: 'Universal workflow slug id to run (e.g. google-flow-media).',
+          description: 'Universal workflow slug id to run (e.g. gemini-web-deep-research).',
         },
         task: {
           type: 'string',
           required: true,
           description: 'Goal, inputs, and constraints for this workflow run.',
+        },
+        vars: {
+          type: 'object',
+          additionalProperties: true,
+          description: 'Optional template vars (e.g. { date, slug }).',
+        },
+        approvalMode: {
+          type: 'string',
+          enum: ['default', 'report_only'],
+          description: 'Use report_only to auto-skip live writes without pausing.',
         },
         outputLane: {
           type: 'string',
@@ -410,7 +486,7 @@ function registerWorkflowTools(tCtx, rootCtx) {
         },
         provider: {
           type: 'string',
-          description: 'Optional model provider override.',
+          description: 'Optional subagent provider ("spawn", "antigravity-acp", or "codex").',
         },
         model: {
           type: 'string',
@@ -424,8 +500,10 @@ function registerWorkflowTools(tCtx, rootCtx) {
           properties: {
             kind: { type: 'string', required: true },
             name: { type: 'string', required: true },
+            runId: { type: 'string', required: true },
             workflowId: { type: 'string', required: true },
             workflowName: { type: 'string', required: true },
+            status: { type: 'string', required: true },
             stageCount: { type: 'number', required: true },
             nodeCount: { type: 'number', required: true },
           },
@@ -433,7 +511,7 @@ function registerWorkflowTools(tCtx, rootCtx) {
         render: (_args, value) => [
           {
             type: 'text',
-            text: `Started universal workflow "${value.workflowName}" (\`${value.workflowId}\`) in a background subagent (${value.nodeCount} nodes, ${value.stageCount} stages${value.botId ? `, bot: ${value.botId}` : ''}).`,
+            text: `Started autonomous workflow "${value.workflowName}" (\`${value.workflowId}\`, run \`${value.runId}\`) in a background subagent (${value.nodeCount} nodes, ${value.stageCount} stages${value.botId ? `, bot: ${value.botId}` : ''}). It will complete every stage uninterrupted and report back when done.`,
           },
         ],
       },
@@ -444,6 +522,8 @@ function registerWorkflowTools(tCtx, rootCtx) {
           root,
           workflowId: args.workflowId,
           task: args.task,
+          vars: args.vars || {},
+          approvalMode: args.approvalMode || 'default',
           outputLane: args.outputLane || '',
           botId: args.botId || '',
           name: args.name,
@@ -452,6 +532,7 @@ function registerWorkflowTools(tCtx, rootCtx) {
           parent: exec?.agent,
           signal: exec?.signal,
           subagents,
+          onUpdate: (run) => notifyChanged(run.workflowId),
         })
       },
     }),
@@ -529,6 +610,20 @@ function registerWorkflowTools(tCtx, rootCtx) {
       },
       async execute(args, exec) {
         const root = findWorkflowsRoot(exec?.cwd)
+        const runtimeDepth = Number(exec?.agent?.options?.subagentDepth ?? 0)
+        const headerDepth = Number(exec?.agent?.session?.header?.delegationDepth ?? 0)
+        const depth = Math.max(runtimeDepth, headerDepth)
+        if (depth >= 1) {
+          return startWorkflowRunSession({
+            root,
+            workflowId: args.workflowId,
+            task: args.task,
+            vars: args.vars || {},
+            maxValidatorRetries: args.maxValidatorRetries ?? 2,
+            cwd: exec?.cwd || root,
+            onUpdate: (run) => notifyChanged(run.workflowId),
+          })
+        }
         const subagents = rootCtx?.get?.('subagents') ?? tCtx?.get?.('subagents')
         const stepExecutor = createDshSubagentExecutor({ subagents, parent: exec?.agent, signal: exec?.signal })
         return executeWorkflowPipeline({
@@ -538,6 +633,47 @@ function registerWorkflowTools(tCtx, rootCtx) {
           vars: args.vars || {},
           maxValidatorRetries: args.maxValidatorRetries ?? 2,
           stepExecutor,
+          onUpdate: (run) => notifyChanged(run.workflowId),
+        })
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'workflow_step_complete',
+      description:
+        'Mark an active workflow step complete (or failed) inside an autonomous run session. Automatically executes Node validator scripts, triggers retry_required on errors, pauses at approval gates, or returns the next activeSteps.',
+      parameters: {
+        workflowId: { type: 'string', required: true, description: 'Workflow slug id.' },
+        runId: { type: 'string', required: true, description: 'Active runId from workflow_run or workflow_run_start.' },
+        nodeId: { type: 'string', required: true, description: 'Completed node id.' },
+        summary: { type: 'string', description: 'Verified summary of completed step.' },
+        outputFiles: { type: 'array', items: { type: 'string' }, description: 'Exact file paths written by this step.' },
+        status: { type: 'string', enum: ['passed', 'failed'], description: 'Step outcome (default passed).' },
+        error: { type: 'string', description: 'Failure reason if status is failed.' },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, value) => [
+          {
+            type: 'text',
+            text: `Run \`${value.runId}\` (${value.workflowId}) -> **${String(value.status || '').toUpperCase()}**${value.instruction ? `\n${value.instruction}` : ''}`,
+          },
+        ],
+      },
+      async execute(args, exec) {
+        const root = findWorkflowsRoot(exec?.cwd)
+        return completeWorkflowStep({
+          root,
+          workflowId: args.workflowId,
+          runId: args.runId,
+          nodeId: args.nodeId,
+          summary: args.summary || '',
+          outputFiles: Array.isArray(args.outputFiles) ? args.outputFiles : [],
+          status: args.status || 'passed',
+          error: args.error || '',
+          cwd: exec?.cwd || root,
           onUpdate: (run) => notifyChanged(run.workflowId),
         })
       },
@@ -671,8 +807,10 @@ export function apply(ctx) {
                   `- **${w.name}** (\`${w.id}\`): ${w.nodeCount} steps, ${w.stageCount || 0} stages, ${w.pluginCount || 0} plugins, ${w.skillCount || 0} skills, ${w.hardRuleCount || 0} hard rules (doc: \`workflows/${w.id}/BLUEPRINT.md\`)${w.description ? `, ${w.description}` : ''}`,
               )
               return [
-                '## Universal Workflow Blueprints & Script-Driven Engine (`workflow_execute`, `workflow_run_resume`, `workflow_run_status`, `workflow_list`, `workflow_inspect`, `workflow_save`)',
-                'Workflows are real code-enforced pipelines backed by `workflows/<id>/workflow.json`, `BLUEPRINT.md`, and `packages/ecom-workflows/src/engine.js`. Prefer `workflow_execute` to run a workflow deterministically (real parallel subagents via Promise.all, Node-executed validator scripts with auto-retry, and code-locked approval pauses). Call `workflow_run_resume` after explicit owner approval:',
+                '## Universal Workflows MCP & Autonomous Execution (`ecom-workflows` MCP, `workflow_run`, `workflow_step_complete`, `workflow_execute`)',
+                'All workflows below are exposed eagerly to EVERY agent and subagent from ANY workspace via the **`ecom-workflows` MCP server** (`mcp__ecom-workflows__*`: `workflows_list`, `workflows_get`, `workflow_run_start`, `workflow_step_complete`, `workflow_run_resume_session`, `workflow_run_inspect`, `workflow_validate_step`) and resources (`workflow://<id>/blueprint`, `workflow://<id>/spec`).',
+                '- **Delegating from a main agent:** Call `workflow_run({ workflowId, task, vars, approvalMode })` to spawn a background subagent with a live tracked `runId` that completes the entire workflow uninterrupted and reports back only when finished.',
+                '- **Inside a subagent given a workflow:** Do NOT stop between stages or spawn nested subagents. Drive every stage directly via `workflow_run_start` (or the provided `runId`) and loop `workflow_step_complete` until `status === "completed"`, `"failed"`, or `"waiting_approval"`.',
                 ...lines,
               ].join('\n')
             },

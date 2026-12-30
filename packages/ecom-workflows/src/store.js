@@ -1,9 +1,76 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { autoLayoutWorkflow, compileWorkflowBlueprint, NODE_TYPE_META } from './compiler.js'
 
 const ALLOWED_TYPES = new Set(Object.keys(NODE_TYPE_META))
 const DEFAULT_ACCENT = '#4d6bfe'
+export const BUNDLED_REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+
+function hasWorkflowsDir(candidate) {
+  if (!candidate) return false
+  try {
+    const dir = path.join(path.resolve(String(candidate)), 'workflows')
+    return fs.existsSync(dir) && fs.statSync(dir).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+function normRootKey(dirPath) {
+  const abs = path.resolve(String(dirPath))
+  return process.platform === 'win32' ? abs.toLowerCase() : abs
+}
+
+export function resolveWorkflowRoots(hintCwd = null) {
+  const candidates = [
+    process.env.ECOM_WORKFLOWS_ROOT || '',
+    hintCwd || '',
+    process.cwd(),
+    path.join(os.homedir(), '.dsh', 'ecom-workflows'),
+    BUNDLED_REPO_ROOT,
+  ]
+  const seen = new Set()
+  const out = []
+  for (const raw of candidates) {
+    if (!raw || !hasWorkflowsDir(raw)) continue
+    const abs = path.resolve(String(raw))
+    const key = normRootKey(abs)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(abs)
+  }
+  return out
+}
+
+export function resolveWorkflowRootForId(hintCwd, workflowId) {
+  const id = sanitizeSlug(workflowId)
+  const roots = resolveWorkflowRoots(hintCwd)
+  for (const r of roots) {
+    try {
+      const wfDir = resolveInside(path.join(r, 'workflows'), id)
+      const wfPath = path.join(wfDir, 'workflow.json')
+      if (fs.existsSync(wfPath) && fs.statSync(wfPath).isFile()) {
+        return r
+      }
+    } catch {
+      // skip invalid path candidate
+    }
+  }
+  if (hintCwd) return path.resolve(String(hintCwd))
+  return roots[0] || BUNDLED_REPO_ROOT
+}
+
+export function resolveWriteRoot(hintCwd = null) {
+  if (process.env.ECOM_WORKFLOWS_ROOT) {
+    return path.resolve(String(process.env.ECOM_WORKFLOWS_ROOT))
+  }
+  if (hasWorkflowsDir(hintCwd)) return path.resolve(String(hintCwd))
+  if (hasWorkflowsDir(process.cwd())) return path.resolve(process.cwd())
+  if (hasWorkflowsDir(BUNDLED_REPO_ROOT)) return BUNDLED_REPO_ROOT
+  return path.resolve(String(hintCwd || process.cwd()))
+}
 
 export function sanitizeSlug(raw) {
   const cleaned = String(raw ?? '')
@@ -217,45 +284,54 @@ export function createStarterWorkflowSpec(name = 'New Workflow') {
   })
 }
 
-export function listWorkflows(workspaceRoot) {
-  const wfRoot = path.join(workspaceRoot, 'workflows')
-  if (!fs.existsSync(wfRoot) || !fs.statSync(wfRoot).isDirectory()) {
-    return []
-  }
+export function listWorkflows(workspaceRoot, { includeFallbacks = true } = {}) {
+  const roots = includeFallbacks
+    ? resolveWorkflowRoots(workspaceRoot)
+    : hasWorkflowsDir(workspaceRoot)
+      ? [path.resolve(String(workspaceRoot))]
+      : []
+  const seenIds = new Set()
   const items = []
-  for (const entry of fs.readdirSync(wfRoot).sort()) {
-    let wfDir
-    try {
-      wfDir = resolveInside(wfRoot, entry)
-    } catch {
-      continue
-    }
-    const wfPath = path.join(wfDir, 'workflow.json')
-    if (!fs.existsSync(wfPath) || !fs.statSync(wfPath).isFile()) continue
-    try {
-      const raw = JSON.parse(fs.readFileSync(wfPath, 'utf8'))
-      const wf = normalizeWorkflow(raw, entry)
-      const compiled = compileWorkflowBlueprint(wf)
-      const inv = compiled.inventory || {}
-      items.push({
-        id: wf.id,
-        name: wf.name,
-        description: wf.description,
-        accent: wf.accent,
-        updatedAt: wf.updatedAt,
-        nodeCount: wf.nodes.length,
-        edgeCount: wf.edges.length,
-        stageCount: compiled.stageCount,
-        pluginCount: (inv.plugins || []).length,
-        skillCount: (inv.skills || []).length,
-        toolCount: (inv.tools || []).length,
-        hardRuleCount: (inv.hardRules || []).length,
-        parallelStageCount: (inv.parallelStages || []).length,
-        valid: compiled.ok,
-        errorCount: compiled.errors.length,
-      })
-    } catch {
-      // Skip malformed workflow manifests gracefully.
+  for (const root of roots) {
+    const wfRoot = path.join(root, 'workflows')
+    if (!fs.existsSync(wfRoot) || !fs.statSync(wfRoot).isDirectory()) continue
+    for (const entry of fs.readdirSync(wfRoot).sort()) {
+      let wfDir
+      try {
+        wfDir = resolveInside(wfRoot, entry)
+      } catch {
+        continue
+      }
+      const wfPath = path.join(wfDir, 'workflow.json')
+      if (!fs.existsSync(wfPath) || !fs.statSync(wfPath).isFile()) continue
+      try {
+        const raw = JSON.parse(fs.readFileSync(wfPath, 'utf8'))
+        const wf = normalizeWorkflow(raw, entry)
+        if (seenIds.has(wf.id)) continue
+        seenIds.add(wf.id)
+        const compiled = compileWorkflowBlueprint(wf)
+        const inv = compiled.inventory || {}
+        items.push({
+          id: wf.id,
+          name: wf.name,
+          description: wf.description,
+          accent: wf.accent,
+          updatedAt: wf.updatedAt,
+          sourceRoot: root,
+          nodeCount: wf.nodes.length,
+          edgeCount: wf.edges.length,
+          stageCount: compiled.stageCount,
+          pluginCount: (inv.plugins || []).length,
+          skillCount: (inv.skills || []).length,
+          toolCount: (inv.tools || []).length,
+          hardRuleCount: (inv.hardRules || []).length,
+          parallelStageCount: (inv.parallelStages || []).length,
+          valid: compiled.ok,
+          errorCount: compiled.errors.length,
+        })
+      } catch {
+        // Skip malformed workflow manifests gracefully.
+      }
     }
   }
   return items.sort((a, b) => a.name.localeCompare(b.name))
@@ -267,18 +343,31 @@ export function getWorkflow(workspaceRoot, workflowId) {
     throw new Error(`Invalid workflow slug: ${JSON.stringify(workflowId)}`)
   }
   const id = sanitizeSlug(rawId)
-  const wfRoot = path.join(workspaceRoot, 'workflows')
-  const wfDir = resolveInside(wfRoot, id)
-  const wfPath = path.join(wfDir, 'workflow.json')
-  if (!fs.existsSync(wfPath)) {
-    throw new Error(`Workflow not found: ${id}`)
+  const candidates = []
+  if (workspaceRoot) candidates.push(path.resolve(String(workspaceRoot)))
+  for (const r of resolveWorkflowRoots(workspaceRoot)) {
+    if (!candidates.some((c) => normRootKey(c) === normRootKey(r))) candidates.push(r)
   }
-  const raw = JSON.parse(fs.readFileSync(wfPath, 'utf8'))
-  const workflow = normalizeWorkflow(raw, id)
-  return {
-    ...workflow,
-    compiled: compileWorkflowBlueprint(workflow),
+  for (const root of candidates) {
+    const wfRoot = path.join(root, 'workflows')
+    if (!fs.existsSync(wfRoot)) continue
+    let wfDir
+    try {
+      wfDir = resolveInside(wfRoot, id)
+    } catch {
+      continue
+    }
+    const wfPath = path.join(wfDir, 'workflow.json')
+    if (!fs.existsSync(wfPath)) continue
+    const raw = JSON.parse(fs.readFileSync(wfPath, 'utf8'))
+    const workflow = normalizeWorkflow(raw, id)
+    return {
+      ...workflow,
+      sourceRoot: root,
+      compiled: compileWorkflowBlueprint(workflow),
+    }
   }
+  throw new Error(`Workflow not found: ${id}`)
 }
 
 export function saveWorkflow(workspaceRoot, spec, { applyAutoLayout = false } = {}) {
@@ -288,7 +377,8 @@ export function saveWorkflow(workspaceRoot, spec, { applyAutoLayout = false } = 
   })
   const finalWf = applyAutoLayout ? autoLayoutWorkflow(normalized) : normalized
   const compiled = compileWorkflowBlueprint(finalWf)
-  const wfRoot = path.join(workspaceRoot, 'workflows')
+  const targetRoot = workspaceRoot ? path.resolve(String(workspaceRoot)) : resolveWriteRoot(null)
+  const wfRoot = path.join(targetRoot, 'workflows')
   fs.mkdirSync(wfRoot, { recursive: true })
   const wfDir = resolveInside(wfRoot, finalWf.id)
   fs.mkdirSync(wfDir, { recursive: true })
@@ -298,6 +388,7 @@ export function saveWorkflow(workspaceRoot, spec, { applyAutoLayout = false } = 
   fs.writeFileSync(bpPath, compiled.markdown + '\n', 'utf8')
   return {
     ...finalWf,
+    sourceRoot: targetRoot,
     blueprintPath: bpPath,
     compiled,
   }
@@ -353,7 +444,8 @@ export function deleteWorkflow(workspaceRoot, workflowId) {
     throw new Error(`Invalid workflow slug: ${JSON.stringify(workflowId)}`)
   }
   const id = sanitizeSlug(rawId)
-  const wfRoot = path.join(workspaceRoot, 'workflows')
+  const targetRoot = resolveWorkflowRootForId(workspaceRoot, id)
+  const wfRoot = path.join(targetRoot, 'workflows')
   const wfDir = resolveInside(wfRoot, id)
   if (!fs.existsSync(wfDir)) {
     throw new Error(`Workflow not found: ${id}`)

@@ -22,7 +22,7 @@ No custom fork to maintain: install stock DSH once, add one Plugin Market index 
 | :--- | :--- | :--- |
 | **Composio** (`ecom-dsh-composio`) | `0.2.1` | Official Composio MCP with 1-click OAuth for 500+ apps (Shopify, Meta Ads, Gmail, Drive) and saved skills. |
 | **Persistent Agent Browser** (`ecom-dsh-browser`) | `0.3.1` | Single Attached Main Browser (default CDP `9355`, port `9344` reserved) powered by Google's official `chrome-devtools-mcp` attached via `--browserUrl` (zero `--autoConnect` popups), plus human-paced actions, Google Flow cooldowns, and the `gemini-web-deep-research` skill. |
-| **Visual Workflows** (`ecom-dsh-workflows`) | `0.4.1` | Script-driven n8n-style pipeline engine and Blueprint Studio: real `Promise.all` parallel subagents, Node-executed validator scripts with auto-retry, code-locked approval pauses, CLI runner (`run-pipeline.mjs`), live canvas run status, and auto-generated `BLUEPRINT.md` docs. |
+| **Visual Workflows** (`ecom-dsh-workflows`) | `0.5.0` | Universal Workflows MCP server (`ecom-workflows`), uninterrupted autonomous subagent execution, multi-root discovery, script-driven `Promise.all` pipeline engine, Node-executed validator scripts with auto-retry, code-locked approval pauses, CLI runner, live canvas status, and auto-generated `BLUEPRINT.md` docs. |
 | **Antigravity Connector** (`ecom-dsh-antigravity`) | `0.3.2` | Official signed-in `agy` CLI + persistent native ACP (`agy acp --stdio`) sessions + `antigravity-acp` subagent provider. Defaults to `auto` mode (zero permission prompts). |
 | **Codex Connector** (`ecom-dsh-codex`) | `0.1.2` | Official signed-in OpenAI Codex CLI (`codex_status`, `codex_run`, `codex_review`, thread resume) + native `codex` subagent provider. Defaults to full-access mode (zero prompts). |
 | **Designer Themes** (`ecom-dsh-themes`) | `0.1.0` | 8 high-contrast Light and Dark themes (Warm Paper, Cool Slate, Nord Frost, Midnight Obsidian, Tokyo Night, Catppuccin Mocha, Espresso Dark, Forest Sage) plus 6 accent swatches using native `--dsw-alias-*` tokens. |
@@ -87,7 +87,9 @@ Every community plugin below is live-verified on stock `@deepseek-ai/dsh@0.4.0-r
 
 ## Built-In Visual Workflows & Script-Driven Pipeline Engine (`workflows/`)
 
-Workflows are NOT just prompt timelines. `ecom-dsh-workflows@0.4.1` runs them through a real Node state machine ([engine.js](packages/ecom-workflows/src/engine.js)) that enforces:
+Workflows are NOT just prompt timelines. `ecom-dsh-workflows@0.5.0` exposes every workflow to **all agents and subagents from any workspace** via an eager zero-dependency stdio MCP server ([mcp-server.mjs](packages/ecom-workflows/src/mcp-server.mjs)) plus a real Node state machine ([engine.js](packages/ecom-workflows/src/engine.js)) and autonomous run-session runner ([session.js](packages/ecom-workflows/src/session.js)):
+- **Universal MCP visibility:** Eager tools (`workflows_list`, `workflows_get`, `workflow_run_start`, `workflow_step_complete`, `workflow_run_resume_session`, `workflow_run_inspect`, `workflow_validate_step`) and resources (`workflow://<id>/blueprint`, `workflow://<id>/spec`). Click **MCP** in the Workflows toolbar to copy the JSON snippet for Antigravity, Codex, Claude Code, or Cursor.
+- **Uninterrupted subagent runs:** Calling `workflow_run` starts a tracked `runId`, hands the subagent every stage's rules and tools, runs Node validator scripts automatically on each gate, retries only failed upstream steps, and keeps going straight to `completed` (pausing only on `waiting_approval` or real login/CAPTCHA gates).
 - **Real parallel fan-out** (`Promise.all` across independent Stage lanes).
 - **Real mechanical validator scripts** (Node runs `validate-*.mjs`, blocks downstream steps on non-zero exit, and auto-retries the upstream step with exact failure errors).
 - **Code-locked approval pauses** (stops at `waiting_approval` until you approve, pick report-only, or reject).

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
@@ -54,6 +55,9 @@ const requiredNeedles = [
   'ecom-browser',
   'ecom-browser-skills',
   'ecom-workflows',
+  'mcp-server-ecom-workflows',
+  'mcp-server.mjs',
+  'ecom-workflows-skills',
   'ecom-antigravity',
   'ecom-antigravity-skills',
   'ecom-codex',
@@ -204,6 +208,10 @@ const wfCompiler = await import(
   pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'compiler.js')).href
 )
 assert.equal(wfMod.name, 'ecom-workflows')
+const wfSkillPath = path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'skills', 'run-workflows', 'SKILL.md')
+assert.ok(fs.existsSync(wfSkillPath), 'Missing run-workflows SKILL.md')
+const wfSkillText = fs.readFileSync(wfSkillPath, 'utf8')
+assert.ok(!wfSkillText.includes('\u2014') && !wfSkillText.includes('\u2013'), 'run-workflows SKILL.md must not contain em/en dashes')
 assert.ok(wfCompiler.NODE_TYPE_META.codex, 'Workflow compiler must declare codex node')
 const comboCompiled = wfCompiler.compileWorkflowBlueprint({
   id: 'combo-test',
@@ -629,6 +637,206 @@ try {
   await fsp.rm(grTmp, { recursive: true, force: true })
 }
 console.log('  OK: Workflows compile Antigravity, Codex, 5 starter workflows, and all 3 hard validator scripts cleanly')
+
+console.log('\n=== 4b. ecom-dsh-workflows MCP server & uninterrupted subagent session tests ===')
+// Multi-root discovery check from an unrelated temp folder
+const unrelatedDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-unrelated-'))
+try {
+  const discovered = wfStore.listWorkflows(unrelatedDir)
+  assert.ok(discovered.some((w) => w.id === 'gemini-web-deep-research'), 'Multi-root discovery must find gemini-web-deep-research from any folder')
+  assert.ok(discovered.length >= 5, `Multi-root discovery must expose all 5 built-in workflows (found ${discovered.length})`)
+} finally {
+  await fsp.rm(unrelatedDir, { recursive: true, force: true })
+}
+
+// Spawn the real zero-dependency stdio MCP server against an isolated temp workflow root
+const mcpOutTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-mcp-out-'))
+const mcpRootTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-mcp-root-'))
+let mcpChild = null
+try {
+  await fsp.mkdir(path.join(mcpRootTmp, 'workflows'), { recursive: true })
+  await fsp.cp(path.join(ROOT_DIR, 'workflows', 'gemini-web-deep-research'), path.join(mcpRootTmp, 'workflows', 'gemini-web-deep-research'), { recursive: true })
+  await fsp.cp(path.join(ROOT_DIR, 'workflows', 'daily-meta-shopify-ops'), path.join(mcpRootTmp, 'workflows', 'daily-meta-shopify-ops'), { recursive: true })
+
+  mcpChild = spawn(process.execPath, [path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'mcp-server.mjs')], {
+    cwd: mcpOutTmp,
+    env: { ...process.env, ECOM_WORKFLOWS_ROOT: mcpRootTmp },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+
+  let mcpBuf = ''
+  const mcpPending = new Map()
+  mcpChild.stdout.on('data', (chunk) => {
+    mcpBuf += String(chunk)
+    let idx
+    while ((idx = mcpBuf.indexOf('\n')) >= 0) {
+      const line = mcpBuf.slice(0, idx).trim()
+      mcpBuf = mcpBuf.slice(idx + 1)
+      if (!line) continue
+      const msg = JSON.parse(line)
+      const waiter = mcpPending.get(msg.id)
+      if (waiter) {
+        mcpPending.delete(msg.id)
+        waiter.resolve(msg)
+      }
+    }
+  })
+
+  let nextRpcId = 1
+  const mcpRpc = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const id = nextRpcId++
+      const timer = setTimeout(() => {
+        mcpPending.delete(id)
+        reject(new Error(`MCP RPC timeout on ${method}`))
+      }, 15_000)
+      mcpPending.set(id, {
+        resolve: (msg) => {
+          clearTimeout(timer)
+          resolve(msg)
+        },
+      })
+      mcpChild.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
+    })
+
+  const callMcpTool = async (name, args = {}) => {
+    const res = await mcpRpc('tools/call', { name, arguments: args })
+    assert.equal(res.result?.isError, false, `MCP tool ${name} failed: ${res.result?.content?.[0]?.text || JSON.stringify(res)}`)
+    return JSON.parse(res.result.content[0].text)
+  }
+
+  const initRes = await mcpRpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'verify', version: '1.0' } })
+  assert.equal(initRes.result?.serverInfo?.name, 'ecom-workflows')
+  assert.ok(initRes.result?.capabilities?.tools)
+  assert.ok(initRes.result?.capabilities?.resources)
+  assert.ok(initRes.result?.instructions?.includes('workflow_step_complete'))
+
+  const toolsList = await mcpRpc('tools/list', {})
+  const toolNames = (toolsList.result?.tools || []).map((t) => t.name)
+  for (const expectedTool of ['workflows_list', 'workflows_get', 'workflow_run_start', 'workflow_step_complete', 'workflow_run_resume_session', 'workflow_run_inspect', 'workflow_validate_step']) {
+    assert.ok(toolNames.includes(expectedTool), `MCP server missing tool: ${expectedTool}`)
+  }
+
+  const resList = await mcpRpc('resources/list', {})
+  assert.ok((resList.result?.resources || []).some((r) => r.uri === 'workflow://gemini-web-deep-research/blueprint'))
+  const bpRead = await mcpRpc('resources/read', { uri: 'workflow://gemini-web-deep-research/blueprint' })
+  assert.ok(bpRead.result?.contents?.[0]?.text?.includes('Gemini Web Deep Research'))
+
+  // Full uninterrupted Gemini Deep Research session from an isolated cwd (no local workflows/ folder)
+  const grDateMcp = '2026-12-30'
+  const grSlugMcp = 'mcp-test'
+  const grDirMcp = path.join(mcpOutTmp, 'outputs', 'gemini-deep-research', `${grDateMcp}-${grSlugMcp}`)
+  const startGr = await callMcpTool('workflow_run_start', {
+    workflowId: 'gemini-web-deep-research',
+    task: 'MCP autonomous test',
+    vars: { date: grDateMcp, slug: grSlugMcp },
+    cwd: mcpOutTmp,
+  })
+  assert.equal(startGr.status, 'running')
+  assert.equal(startGr.activeSteps[0].nodeId, 'research-brief')
+
+  const s1 = await callMcpTool('workflow_step_complete', { workflowId: 'gemini-web-deep-research', runId: startGr.runId, nodeId: 'research-brief', summary: 'Prompt saved', cwd: mcpOutTmp })
+  assert.equal(s1.activeSteps[0].nodeId, 'open-gemini-tab')
+  const s2 = await callMcpTool('workflow_step_complete', { workflowId: 'gemini-web-deep-research', runId: startGr.runId, nodeId: 'open-gemini-tab', summary: 'Gemini tab open', cwd: mcpOutTmp })
+  assert.equal(s2.activeSteps[0].nodeId, 'run-deep-research')
+  const s3 = await callMcpTool('workflow_step_complete', { workflowId: 'gemini-web-deep-research', runId: startGr.runId, nodeId: 'run-deep-research', summary: 'Deep research complete', cwd: mcpOutTmp })
+  assert.equal(s3.activeSteps[0].nodeId, 'extract-and-package')
+
+  // First extract attempt writes short/bad data -> real validate-research.mjs fails -> retry_required on extract-and-package ONLY
+  await fsp.mkdir(grDirMcp, { recursive: true })
+  await fsp.writeFile(path.join(grDirMcp, 'raw-report.md'), '# Short\n\nToo short.\n', 'utf8')
+  await fsp.writeFile(path.join(grDirMcp, 'sources.json'), JSON.stringify({ topic: 'Test', date: grDateMcp, geminiChatUrl: 'https://gemini.google.com/app/test', wordCount: 3, sources: [] }), 'utf8')
+  await fsp.writeFile(path.join(grDirMcp, 'summary.md'), '# Brief\n\nToo short.\n', 'utf8')
+  const s4Bad = await callMcpTool('workflow_step_complete', { workflowId: 'gemini-web-deep-research', runId: startGr.runId, nodeId: 'extract-and-package', summary: 'Initial extract', cwd: mcpOutTmp })
+  assert.equal(s4Bad.status, 'retry_required', 'MCP must return retry_required when validate-research.mjs fails')
+  assert.equal(s4Bad.activeSteps[0].nodeId, 'extract-and-package', 'Retry must target extract-and-package only')
+
+  // Second extract attempt writes valid data -> real validate-research.mjs passes -> advances to deliver-and-learn
+  await fsp.writeFile(path.join(grDirMcp, 'raw-report.md'), validRawMd, 'utf8')
+  await fsp.writeFile(path.join(grDirMcp, 'sources.json'), validSourcesJson, 'utf8')
+  await fsp.writeFile(path.join(grDirMcp, 'summary.md'), validSummaryMd, 'utf8')
+  const s4Ok = await callMcpTool('workflow_step_complete', { workflowId: 'gemini-web-deep-research', runId: startGr.runId, nodeId: 'extract-and-package', summary: 'Repaired extract', cwd: mcpOutTmp })
+  assert.equal(s4Ok.status, 'running')
+  assert.equal(s4Ok.activeSteps[0].nodeId, 'deliver-and-learn')
+
+  const s6 = await callMcpTool('workflow_step_complete', { workflowId: 'gemini-web-deep-research', runId: startGr.runId, nodeId: 'deliver-and-learn', summary: 'Delivered verified brief', cwd: mcpOutTmp })
+  assert.equal(s6.status, 'completed')
+
+  // Check daily-meta-shopify-ops approvalMode: report_only vs default waiting_approval
+  const opsDateMcp = '2026-12-29'
+  const opsReportPath = path.join(mcpOutTmp, 'outputs', 'daily-ops', opsDateMcp, 'report.json')
+  await fsp.mkdir(path.dirname(opsReportPath), { recursive: true })
+  await fsp.writeFile(
+    opsReportPath,
+    JSON.stringify({
+      store: 'demo',
+      dateWindow: 'yesterday',
+      timezone: 'America/Chicago',
+      currency: 'USD',
+      generatedAt: '2026-12-30T14:00:00Z',
+      shopify: { dateRange: { start: opsDateMcp, end: opsDateMcp }, netSales: 1200, orders: 20, aov: 60 },
+      metaAds: { dateRange: { start: opsDateMcp, end: opsDateMcp }, totalSpend: 400, purchases: 10, purchaseValue: 1000, reportedRoas: 2.5, cpa: 40 },
+      blended: { mer: 3.0 },
+      campaigns: [{ id: 'c1', name: 'Broad', status: 'ACTIVE', spend: 400 }],
+      proposedActions: [{ targetType: 'campaign', targetId: 'c1', targetName: 'Broad', action: 'increase_budget', currentValue: 400, proposedValue: 480, reason: 'Winner', requiresApproval: true }],
+    }),
+    'utf8',
+  )
+  const opsReportOnly = await callMcpTool('workflow_run_start', {
+    workflowId: 'daily-meta-shopify-ops',
+    task: 'Report only check',
+    vars: { date: opsDateMcp },
+    approvalMode: 'report_only',
+    cwd: mcpOutTmp,
+  })
+  await callMcpTool('workflow_step_complete', { workflowId: 'daily-meta-shopify-ops', runId: opsReportOnly.runId, nodeId: 'ops-scope', summary: 'Locked scope', cwd: mcpOutTmp })
+  await callMcpTool('workflow_step_complete', { workflowId: 'daily-meta-shopify-ops', runId: opsReportOnly.runId, nodeId: 'pull-shopify', summary: 'Pulled Shopify', cwd: mcpOutTmp })
+  await callMcpTool('workflow_step_complete', { workflowId: 'daily-meta-shopify-ops', runId: opsReportOnly.runId, nodeId: 'pull-meta-ads', summary: 'Pulled Meta', cwd: mcpOutTmp })
+  const roAfterDiag = await callMcpTool('workflow_step_complete', { workflowId: 'daily-meta-shopify-ops', runId: opsReportOnly.runId, nodeId: 'neon-diagnosis', summary: 'Report ready', cwd: mcpOutTmp })
+  assert.equal(roAfterDiag.status, 'running', 'report_only must skip approval pause and live write')
+  assert.equal(roAfterDiag.activeSteps[0].nodeId, 'deliver-ops-brief')
+  const roDone = await callMcpTool('workflow_step_complete', { workflowId: 'daily-meta-shopify-ops', runId: opsReportOnly.runId, nodeId: 'deliver-ops-brief', summary: 'Delivered report', cwd: mcpOutTmp })
+  assert.equal(roDone.status, 'completed')
+
+  const opsDefault = await callMcpTool('workflow_run_start', {
+    workflowId: 'daily-meta-shopify-ops',
+    task: 'Default pause check',
+    vars: { date: opsDateMcp },
+    approvalMode: 'default',
+    cwd: mcpOutTmp,
+  })
+  await callMcpTool('workflow_step_complete', { workflowId: 'daily-meta-shopify-ops', runId: opsDefault.runId, nodeId: 'ops-scope', summary: 'Locked scope', cwd: mcpOutTmp })
+  await callMcpTool('workflow_step_complete', { workflowId: 'daily-meta-shopify-ops', runId: opsDefault.runId, nodeId: 'pull-shopify', summary: 'Pulled Shopify', cwd: mcpOutTmp })
+  await callMcpTool('workflow_step_complete', { workflowId: 'daily-meta-shopify-ops', runId: opsDefault.runId, nodeId: 'pull-meta-ads', summary: 'Pulled Meta', cwd: mcpOutTmp })
+  const defPaused = await callMcpTool('workflow_step_complete', { workflowId: 'daily-meta-shopify-ops', runId: opsDefault.runId, nodeId: 'neon-diagnosis', summary: 'Report ready', cwd: mcpOutTmp })
+  assert.equal(defPaused.status, 'waiting_approval', 'Default mode must pause at approval gate')
+  assert.equal(defPaused.pausedAtNodeId, 'approve-ad-edits')
+
+  const mcpInfoRpc = await wfMod.handleWorkflowsRpc('mcpInfo', {}, ROOT_DIR)
+  assert.equal(mcpInfoRpc.ok, true)
+  assert.equal(mcpInfoRpc.value.serverName, 'ecom-workflows')
+  assert.equal(mcpInfoRpc.value.tools.length, 7)
+
+  console.log('  OK: Stdio MCP server (7 tools, blueprint resources, cross-workspace discovery, validator retry, report_only & approval pause) passed')
+} finally {
+  if (mcpChild && mcpChild.exitCode === null && mcpChild.signalCode === null) {
+    await new Promise((resolve) => {
+      const t = setTimeout(resolve, 2000)
+      mcpChild.once('exit', () => {
+        clearTimeout(t)
+        resolve()
+      })
+      try {
+        mcpChild.kill()
+      } catch {
+        clearTimeout(t)
+        resolve()
+      }
+    })
+  }
+  await fsp.rm(mcpOutTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  await fsp.rm(mcpRootTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+}
 
 console.log('\n=== 5. ecom-dsh-antigravity verification (CLI + native ACP) ===')
 const agyMod = await import(

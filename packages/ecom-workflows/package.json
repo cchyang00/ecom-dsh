@@ -1,6 +1,6 @@
 {
   "name": "ecom-dsh-workflows",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "type": "module",
   "author": "cchyang00",
   "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-workflows",
@@ -12,10 +12,13 @@
     "./store": "./src/store.js",
     "./compiler": "./src/compiler.js",
     "./engine": "./src/engine.js",
+    "./session": "./src/session.js",
+    "./mcp": "./src/mcp-server.mjs",
     "./package.json": "./package.json"
   },
   "files": [
     "src",
+    "skills",
     "cordis.patch.yml",
     "icon.svg"
   ],

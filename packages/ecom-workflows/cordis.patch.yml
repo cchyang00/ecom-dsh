@@ -1,3 +1,22 @@
 - insert:
+    - id: mcp-server-ecom-workflows
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: ecom-workflows
+        transport: stdio
+        command: !!js process.execPath
+        args:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-workflows/package.json')), 'src', 'mcp-server.mjs')
+        toolLoading: eager
+        startupTimeoutMs: 15000
+
     - id: ecom-workflows
       name: ecom-dsh-workflows
+
+    - id: ecom-workflows-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: ecom-workflows
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-workflows/package.json')), 'skills')

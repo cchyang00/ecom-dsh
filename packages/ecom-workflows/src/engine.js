@@ -2,10 +2,10 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { compileWorkflowBlueprint, extractNodeCapabilities } from './compiler.js'
-import { getWorkflow, resolveInside, sanitizeSlug } from './store.js'
+import { getWorkflow, resolveInside, resolveWorkflowRootForId, sanitizeSlug } from './store.js'
 
 const RUN_ID_RE = /^[a-z0-9][a-z0-9-]{2,80}$/
-const MUTATION_NODE_TYPES = new Set(['composio', 'browser', 'computer-use'])
+export const MUTATION_NODE_TYPES = new Set(['composio', 'browser', 'computer-use'])
 
 function todayIsoDate() {
   return new Date().toISOString().slice(0, 10)
@@ -89,7 +89,7 @@ function tryParseJson(raw) {
   }
 }
 
-export function executeValidatorScript(commandStr, { cwd = process.cwd(), vars = {}, timeoutMs = 60_000 } = {}) {
+export function executeValidatorScript(commandStr, { cwd = process.cwd(), workflowRoot = null, vars = {}, timeoutMs = 60_000 } = {}) {
   const interpolated = interpolateTemplate(commandStr, vars).trim()
   const tokens = parseCommandArgs(interpolated)
   if (tokens.length === 0) {
@@ -102,8 +102,18 @@ export function executeValidatorScript(commandStr, { cwd = process.cwd(), vars =
       parsedJson: null,
     }
   }
-  const cmd = tokens[0].toLowerCase() === 'node' ? process.execPath : tokens[0]
+  const isNode = tokens[0].toLowerCase() === 'node'
+  const cmd = isNode ? process.execPath : tokens[0]
   const args = tokens.slice(1)
+  if (isNode && args[0] && !args[0].startsWith('-') && !path.isAbsolute(args[0])) {
+    const localScript = path.resolve(cwd, args[0])
+    if (!fs.existsSync(localScript) && workflowRoot) {
+      const altScript = path.resolve(workflowRoot, args[0])
+      if (fs.existsSync(altScript)) {
+        args[0] = altScript
+      }
+    }
+  }
   const startedAt = Date.now()
   const res = spawnSync(cmd, args, {
     cwd,
@@ -129,7 +139,8 @@ export function executeValidatorScript(commandStr, { cwd = process.cwd(), vars =
 }
 
 function runsDirFor(workspaceRoot, workflowId) {
-  const wfDir = resolveInside(path.join(workspaceRoot, 'workflows'), sanitizeSlug(workflowId))
+  const ownerRoot = resolveWorkflowRootForId(workspaceRoot, workflowId)
+  const wfDir = resolveInside(path.join(ownerRoot, 'workflows'), sanitizeSlug(workflowId))
   return path.join(wfDir, 'runs')
 }
 
@@ -190,7 +201,7 @@ export function listWorkflowRuns(workspaceRoot, workflowId) {
   return items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
 }
 
-function incomingMap(edges) {
+export function incomingMap(edges) {
   const map = new Map()
   for (const e of edges || []) {
     if (!e?.from || !e?.to) continue
@@ -330,7 +341,7 @@ export function createDshSubagentExecutor({ subagents, parent, signal } = {}) {
   }
 }
 
-function createInitialRun(workflow, { task, vars, maxValidatorRetries, runId }) {
+export function createInitialRun(workflow, { task, vars, maxValidatorRetries, runId }) {
   const cleanRunId = runId ? sanitizeRunId(runId) : makeRunId(workflow.id)
   const mergedVars = {
     date: todayIsoDate(),
@@ -377,7 +388,7 @@ function createInitialRun(workflow, { task, vars, maxValidatorRetries, runId }) 
   }
 }
 
-function logEvent(run, message, nodeId = null) {
+export function logEvent(run, message, nodeId = null) {
   run.log.push({
     at: new Date().toISOString(),
     ...(nodeId ? { nodeId } : {}),
@@ -386,7 +397,7 @@ function logEvent(run, message, nodeId = null) {
   if (run.log.length > 200) run.log = run.log.slice(-200)
 }
 
-function markRemainingBlocked(run, stages, startIdx, reason) {
+export function markRemainingBlocked(run, stages, startIdx, reason) {
   for (let i = startIdx; i < stages.length; i += 1) {
     for (const nodeId of stages[i].nodeIds) {
       if (run.nodes[nodeId] && (run.nodes[nodeId].status === 'pending' || run.nodes[nodeId].status === 'running')) {
@@ -560,7 +571,11 @@ async function advancePipeline({ root, workflow, run, startStageIndex, stepExecu
         ns.startedAt = new Date().toISOString()
         emit(run)
 
-        const receipt = await runValidator(cmd, { cwd: root, vars: run.vars })
+        const receipt = await runValidator(cmd, {
+          cwd: root,
+          workflowRoot: workflow.sourceRoot || resolveWorkflowRootForId(root, workflow.id),
+          vars: run.vars,
+        })
         ns.receipt = receipt
         ns.durationMs = Number(receipt.durationMs || 0)
         ns.endedAt = new Date().toISOString()
