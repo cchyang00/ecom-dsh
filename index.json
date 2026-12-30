@@ -1,0 +1,204 @@
+{
+  "format": 1,
+  "title": "Ecom DSH Plugin Pack",
+  "description": "Lean 4-plugin pack for official DeepSeek Harness: Composio OAuth, Single Attached Persistent Agent Browser, Visual Workflows, and Official Antigravity CLI Connector.",
+  "metadata": {
+    "categories": {
+      "connectors": {
+        "title": "Connectors"
+      },
+      "automation": {
+        "title": "Automation"
+      },
+      "models": {
+        "title": "Models & AI"
+      }
+    },
+    "labels": {
+      "official": {
+        "title": "Official"
+      },
+      "oauth": {
+        "title": "1-Click OAuth"
+      },
+      "no-build": {
+        "title": "Zero Build"
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "ecom-dsh-composio",
+      "title": "Composio",
+      "description": "Official Composio MCP plugin for DeepSeek Harness: 1-click OAuth for 500+ apps (Shopify, Meta Ads, Gmail, Drive) and saved Composio skills.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCIgZmlsbD0ibm9uZSI+CiAgPHJlY3QgeD0iMTQiIHk9IjE0IiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI0IiBmaWxsPSIjNEY0NkU1IiBzdHJva2U9IiM4MThDRjgiIHN0cm9rZS13aWR0aD0iMyIvPgogIDxjaXJjbGUgY3g9Ijg0IiBjeT0iNDQiIHI9IjgiIGZpbGw9IiNGRkZGRkYiLz4KICA8Y2lyY2xlIGN4PSI4NCIgY3k9Ijg0IiByPSI4IiBmaWxsPSIjRkZGRkZGIi8+CiAgPGNpcmNsZSBjeD0iNDIiIGN5PSI2NCIgcj0iOCIgZmlsbD0iI0ZGRkZGRiIvPgogIDxwYXRoIGQ9Ik03NyA0OC41QzY4IDM4IDUwIDQwIDQyIDU2IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iNi41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJNNDIgNzJDNTAgODggNjggOTAgNzcgNzkuNSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjYuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTUwIDY0SDcyIiBzdHJva2U9IiNDN0QyRkUiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPGNpcmNsZSBjeD0iNzIiIGN5PSI2NCIgcj0iNSIgZmlsbD0iI0M3RDJGRSIvPgo8L3N2Zz4K",
+      "author": "cchyang00",
+      "homepage": "https://composio.dev",
+      "repository": {
+        "url": "https://github.com/cchyang00/ecom-dsh",
+        "directory": "packages/ecom-plugin-composio"
+      },
+      "metadata": {
+        "category": "connectors",
+        "keywords": [
+          "composio",
+          "oauth",
+          "shopify",
+          "meta-ads",
+          "gmail",
+          "drive",
+          "skills",
+          "mcp"
+        ],
+        "labels": [
+          "official",
+          "oauth",
+          "no-build"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.2.0",
+          "publishTimestamp": 1798606106,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/cchyang00/ecom-dsh",
+            "commit": "673f0a7ad1fb995abc02fe10694e579473e28555",
+            "path": "packages/ecom-plugin-composio"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ecom-dsh-browser",
+      "title": "Persistent Agent Browser",
+      "description": "Single attached Persistent Agent Browser for DeepSeek Harness: sign in once in Settings -> Browser and share that exact browser window across every agent, workflow, and Playwright tool.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCIgZmlsbD0ibm9uZSI+CiAgPHJlY3QgeD0iMTQiIHk9IjE0IiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI0IiBmaWxsPSIjMDI4NEM3IiBzdHJva2U9IiMzOEJERjgiIHN0cm9rZS13aWR0aD0iMyIvPgogIDxjaXJjbGUgY3g9IjY0IiBjeT0iNjQiIHI9IjMwIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iNS41Ii8+CiAgPHBhdGggZD0iTTM0IDY0SDk0IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTY0IDM0QzUyIDQ2IDUyIDgyIDY0IDk0IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTY0IDM0Qzc2IDQ2IDc2IDgyIDY0IDk0IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTQwIDQ4SDg4IiBzdHJva2U9IiNCQUU2RkQiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTQwIDgwSDg4IiBzdHJva2U9IiNCQUU2RkQiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=",
+      "author": "cchyang00",
+      "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-browser",
+      "repository": {
+        "url": "https://github.com/cchyang00/ecom-dsh",
+        "directory": "packages/ecom-plugin-browser"
+      },
+      "metadata": {
+        "category": "automation",
+        "keywords": [
+          "browser",
+          "chrome",
+          "cdp",
+          "playwright",
+          "agent-browser",
+          "google-flow",
+          "persistent"
+        ],
+        "labels": [
+          "official",
+          "no-build"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.2.0",
+          "publishTimestamp": 1798606106,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/cchyang00/ecom-dsh",
+            "commit": "673f0a7ad1fb995abc02fe10694e579473e28555",
+            "path": "packages/ecom-plugin-browser"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ecom-dsh-workflows",
+      "title": "Visual Workflows",
+      "description": "Visual n8n-style workflow builder for DeepSeek Harness: connect Composio apps, Persistent Browser, Computer Use, Antigravity (Neon), validator gates, and human approvals.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCIgZmlsbD0ibm9uZSI+CiAgPHJlY3QgeD0iMTQiIHk9IjE0IiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI0IiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM2NDc0OEIiIHN0cm9rZS13aWR0aD0iMyIvPgogIDxyZWN0IHg9IjMwIiB5PSIzNCIgd2lkdGg9IjI2IiBoZWlnaHQ9IjI0IiByeD0iNyIgZmlsbD0iI0ZGRkZGRiIvPgogIDxyZWN0IHg9IjcyIiB5PSIzNCIgd2lkdGg9IjI2IiBoZWlnaHQ9IjI0IiByeD0iNyIgZmlsbD0iI0UyRThGMCIvPgogIDxyZWN0IHg9IjcyIiB5PSI3MCIgd2lkdGg9IjI2IiBoZWlnaHQ9IjI0IiByeD0iNyIgZmlsbD0iI0ZGRkZGRiIvPgogIDxwYXRoIGQ9Ik01NiA0Nkg3MiIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik02NCA0NlY3NEM2NCA3OC40IDY3LjYgODIgNzIgODIiIHN0cm9rZT0iI0NCRDVFMSIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==",
+      "author": "cchyang00",
+      "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-workflows",
+      "repository": {
+        "url": "https://github.com/cchyang00/ecom-dsh",
+        "directory": "packages/ecom-workflows"
+      },
+      "metadata": {
+        "category": "automation",
+        "keywords": [
+          "workflows",
+          "n8n",
+          "mind-map",
+          "automation",
+          "antigravity",
+          "composio"
+        ],
+        "labels": [
+          "official",
+          "no-build"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.2.0",
+          "publishTimestamp": 1798606106,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/cchyang00/ecom-dsh",
+            "commit": "673f0a7ad1fb995abc02fe10694e579473e28555",
+            "path": "packages/ecom-workflows"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ecom-dsh-antigravity",
+      "title": "Antigravity Connector",
+      "description": "Official Google Antigravity CLI (agy) connector for DeepSeek Harness: call Gemini 4 Neon, Carbon, and Orchestrator directly from chats and workflows with zero OAuth proxies.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCIgZmlsbD0ibm9uZSI+CiAgPHJlY3QgeD0iMTQiIHk9IjE0IiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI0IiBmaWxsPSIjMTExODI3IiBzdHJva2U9IiMzNzQxNTEiIHN0cm9rZS13aWR0aD0iMyIvPgogIDxlbGxpcHNlIGN4PSI2NCIgY3k9IjY0IiByeD0iMzQiIHJ5PSIxNCIgdHJhbnNmb3JtPSJyb3RhdGUoLTI4IDY0IDY0KSIgc3Ryb2tlPSIjOUNBM0FGIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik02NCAzNEw3MS4yIDU2LjhMOTQgNjRMNzEuMiA3MS4yTDY0IDk0TDU2LjggNzEuMkwzNCA2NEw1Ni44IDU2LjhMNjQgMzRaIiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo=",
+      "author": "cchyang00",
+      "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-antigravity",
+      "repository": {
+        "url": "https://github.com/cchyang00/ecom-dsh",
+        "directory": "packages/ecom-plugin-antigravity"
+      },
+      "metadata": {
+        "category": "models",
+        "keywords": [
+          "antigravity",
+          "agy",
+          "gemini",
+          "neon",
+          "carbon",
+          "orchestrator",
+          "cli"
+        ],
+        "labels": [
+          "official",
+          "no-build"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.2.0",
+          "publishTimestamp": 1798606106,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/cchyang00/ecom-dsh",
+            "commit": "673f0a7ad1fb995abc02fe10694e579473e28555",
+            "path": "packages/ecom-plugin-antigravity"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    }
+  ]
+}
