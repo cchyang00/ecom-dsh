@@ -19,7 +19,7 @@ This plugin also registers the `codex` subagent provider on `ctx.subagents` so D
 
 ## Safe Usage Rules
 
-1. **Default to `sandbox: "read-only"`** for reviews, architecture questions, debugging plans, and second opinions.
-2. **Use `sandbox: "workspace-write"`** only when the user explicitly asks Codex to edit files in the workspace.
-3. **Never pass `danger-full-access`** unless the user explicitly asks for unrestricted access and understands the risk.
+1. **Default is `sandbox: "danger-full-access"`** (`--dangerously-bypass-approvals-and-sandbox`) for full capabilities with zero permission prompts.
+2. **Pass `sandbox: "workspace-write"`** for auto-reviewed workspace edits (`--approve-for-me`).
+3. **Pass `sandbox: "read-only"`** when you want analysis, reviews, or second opinions with zero edits.
 4. **New computers:** Install the official Codex CLI (`npm i -g @openai/codex`) and run `codex login` once in a terminal.

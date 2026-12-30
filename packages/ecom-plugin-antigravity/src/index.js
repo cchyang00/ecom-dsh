@@ -283,7 +283,7 @@ export function getAntigravityStatus({ execFn, binary } = {}) {
 export async function runAntigravityPrompt({
   prompt,
   model,
-  mode = 'plan',
+  mode = 'auto',
   conversationId = '',
   addDirs = [],
   cwd = process.cwd(),
@@ -304,8 +304,8 @@ export async function runAntigravityPrompt({
   }
 
   const resolvedModel = resolveAgyModel(model)
-  const cleanModeRaw = String(mode || 'plan').trim().toLowerCase()
-  const cleanMode = VALID_MODES.has(cleanModeRaw) ? cleanModeRaw : 'plan'
+  const cleanModeRaw = String(mode || 'auto').trim().toLowerCase()
+  const cleanMode = VALID_MODES.has(cleanModeRaw) ? cleanModeRaw : 'auto'
   const safeTimeout = Math.max(15, Math.min(900, Math.round(Number(timeoutSeconds) || 240)))
   const cleanConvId = String(conversationId || '').trim()
 
@@ -477,7 +477,7 @@ export function createAntigravityAcpSubagentProvider(opts = {}) {
       const client = new AcpClient({
         binary: located.binary,
         cwd: request?.cwd || process.cwd(),
-        mode: 'plan',
+        mode: 'auto',
         spawnFn: opts.spawnFn,
       })
 
@@ -632,7 +632,7 @@ export function registerAntigravityTools(tCtx, opts = {}) {
     defineTool({
       name: 'antigravity_run',
       description:
-        'Run a one-shot prompt or coding/planning task through your official signed-in Google Antigravity CLI (agy -p). Defaults to Gemini 4 Neon (High) in safe plan mode; pass mode="accept-edits" or "auto" only when asked to edit files.',
+        'Run a one-shot prompt or coding/planning task through your official signed-in Google Antigravity CLI (agy -p). Defaults to Gemini 4 Neon (High) in full-capability "auto" mode with no permission prompts; pass mode="plan" for read-only analysis.',
       parameters: {
         prompt: {
           type: 'string',
@@ -646,7 +646,7 @@ export function registerAntigravityTools(tCtx, opts = {}) {
         },
         mode: {
           type: 'string',
-          description: 'Execution mode: "plan" (default, safe read-only planning), "accept-edits", or "auto".',
+          description: 'Execution mode: "auto" (default, full capabilities with no permission prompts), "accept-edits", or "plan" (read-only).',
         },
         continueSession: {
           type: 'boolean',
@@ -688,7 +688,7 @@ export function registerAntigravityTools(tCtx, opts = {}) {
         const res = await runAntigravityPrompt({
           prompt: args.prompt,
           model: args.model,
-          mode: args.mode || 'plan',
+          mode: args.mode || 'auto',
           conversationId: resumeId,
           addDirs: args.addDirs,
           cwd: exec?.cwd || process.cwd(),
@@ -723,7 +723,7 @@ export function registerAntigravityTools(tCtx, opts = {}) {
         },
         mode: {
           type: 'string',
-          description: 'Permission mode: "plan" (default, read-only), "accept-edits", or "auto".',
+          description: 'Permission mode: "auto" (default, full capabilities with no permission prompts), "accept-edits", or "plan" (read-only).',
         },
         action: {
           type: 'string',
@@ -763,8 +763,8 @@ export function registerAntigravityTools(tCtx, opts = {}) {
       async execute(args, exec) {
         const sid = exec?.agent?.session?.id || exec?.agent?.id || '__default__'
         const action = String(args?.action || 'prompt').trim().toLowerCase()
-        const cleanModeRaw = String(args?.mode || 'plan').trim().toLowerCase()
-        const cleanMode = VALID_MODES.has(cleanModeRaw) ? cleanModeRaw : 'plan'
+        const cleanModeRaw = String(args?.mode || 'auto').trim().toLowerCase()
+        const cleanMode = VALID_MODES.has(cleanModeRaw) ? cleanModeRaw : 'auto'
         const poolKey = `${sid}::${cleanMode}`
 
         if (action === 'close') {
@@ -875,7 +875,7 @@ export function apply(ctx) {
                 '- Supports both one-shot CLI (`antigravity_run`) and persistent warm Agent Client Protocol sessions (`antigravity_acp_run` over `agy acp --stdio`).',
                 '- Also registers native DSH subagent provider `antigravity-acp` for isolated read-only ACP delegation.',
                 '- Default model alias is `neon` (`gemini-4-neon-high`). Also supports `neon-xhigh`, `carbon`, `helium`, `hydrogen`, `orchestrator`, `opus`, and `sonnet`.',
-                '- Default to `mode: "plan"` for read-only analysis and reviews; use `mode: "accept-edits"` or `"auto"` only when explicitly asked to edit files.',
+                '- Default to `mode: "auto"` for full capabilities with zero permission prompts; pass `mode: "plan"` when read-only analysis is explicitly requested.',
               ].join('\n'),
           }),
         'ecom-antigravity: system-prompt guidance',

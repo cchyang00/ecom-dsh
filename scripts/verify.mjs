@@ -92,7 +92,9 @@ const forbiddenLegacy = [
 for (const legacy of forbiddenLegacy) {
   assert.ok(!dumpOut.includes(legacy), `Legacy custom harness entry must be removed: ${legacy}`)
 }
-console.log('  OK: zero legacy custom harness entries present')
+assert.ok(dumpOut.includes('danger-full-access'), 'dsh dump-config must include danger-full-access preset')
+assert.ok(dumpOut.includes('policy: never') || dumpOut.includes("policy: !!js"), 'approval policy must resolve cleanly for full access')
+console.log('  OK: danger-full-access default configured')
 
 console.log('\n=== 2. ecom-dsh-composio verification ===')
 const composioMod = await import(
@@ -313,6 +315,26 @@ assert.equal(acpReply.response, 'ACP OK')
 assert.equal(acpReply.stopReason, 'end_turn')
 await mockAcpClient.close()
 
+let capturedAgyArgs = []
+const mockAgyRun = await agyMod.runAntigravityPrompt({
+  prompt: 'full-cap-check',
+  binary: process.execPath,
+  spawnFn: (_cmd, args) => {
+    capturedAgyArgs = args
+    const ee = new EventEmitter()
+    ee.stdout = new EventEmitter()
+    ee.stderr = new EventEmitter()
+    ee.kill = () => {}
+    process.nextTick(() => {
+      ee.stdout.emit('data', JSON.stringify({ conversation_id: 'c-1', status: 'SUCCESS', response: 'ok', duration_seconds: 0.1, num_turns: 1 }))
+      ee.emit('close', 0)
+    })
+    return ee
+  },
+})
+assert.equal(mockAgyRun.mode, 'auto', 'Antigravity must default to mode="auto"')
+assert.ok(capturedAgyArgs.includes('--mode') && capturedAgyArgs[capturedAgyArgs.indexOf('--mode') + 1] === 'auto', 'Antigravity spawn args must pass --mode auto by default')
+
 const liveAgy = agyMod.getAntigravityStatus()
 if (liveAgy.installed) {
   const probe = await agyMod.probeAgyAcp({ binary: liveAgy.binary, timeoutMs: 10_000 })
@@ -372,10 +394,12 @@ assert.equal(Object.prototype.hasOwnProperty.call(codexTestRpc.value, 'signedIn'
 const codexBogusRpc = await codexRpcHandler('bogus', {})
 assert.equal(codexBogusRpc.ok, false, 'Codex RPC handler must reject unknown endpoint')
 
+let capturedCodexArgs = []
 const mockCodexRun = await codexMod.runCodexPrompt({
   prompt: 'audit',
   binary: { command: process.execPath, prefixArgs: [], displayPath: 'mock-codex' },
-  spawnFn: () => {
+  spawnFn: (_cmd, args) => {
+    capturedCodexArgs = args
     const ee = new EventEmitter()
     ee.stdout = new EventEmitter()
     ee.stderr = new EventEmitter()
@@ -390,6 +414,9 @@ const mockCodexRun = await codexMod.runCodexPrompt({
 })
 assert.equal(mockCodexRun.response, 'clean')
 assert.equal(mockCodexRun.threadId, 't-1')
+assert.equal(mockCodexRun.mode, 'danger-full-access', 'Codex must default to danger-full-access')
+assert.ok(capturedCodexArgs.includes('--dangerously-bypass-approvals-and-sandbox'), 'Codex must pass --dangerously-bypass-approvals-and-sandbox by default')
+assert.ok(capturedCodexArgs.includes('--skip-git-repo-check'), 'Codex must pass --skip-git-repo-check by default')
 
 const liveCodex = codexMod.getCodexStatus()
 if (liveCodex.installed && liveCodex.authSummary && /logged in/i.test(liveCodex.authSummary)) {

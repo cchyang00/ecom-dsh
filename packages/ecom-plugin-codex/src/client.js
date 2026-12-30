@@ -278,7 +278,7 @@ window.__ModuleLoader__.load({
               h(
                 'p',
                 { className: 'ecx-sub' },
-                'Official OpenAI Codex CLI bridge with read-only defaults, multi-turn resume, code reviews, and native subagent delegation.',
+                'Official OpenAI Codex CLI bridge with full-access defaults, multi-turn resume, code reviews, and native subagent delegation.',
               ),
             ),
             h(
@@ -356,7 +356,7 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'ecx-tool-item' },
                 h('span', { className: 'ecx-code' }, 'subagent: codex'),
-                h('span', { className: 'ecx-tool-desc' }, 'Native DSH read-only delegation'),
+                h('span', { className: 'ecx-tool-desc' }, 'Native DSH full-access delegation'),
               ),
             ),
           ),

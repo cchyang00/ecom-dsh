@@ -349,7 +349,7 @@ async function spawnCodex(located, args, { cwd, timeoutSeconds = 240, signal, sp
 export async function runCodexPrompt({
   prompt,
   model = '',
-  sandbox = 'read-only',
+  sandbox = 'danger-full-access',
   reasoningEffort = '',
   threadId = '',
   cwd = process.cwd(),
@@ -368,15 +368,27 @@ export async function runCodexPrompt({
     throw new Error(`Official codex CLI not found. ${INSTALL_HINT}`)
   }
 
-  const cleanSandboxRaw = String(sandbox || 'read-only').trim().toLowerCase()
-  const safeSandbox = VALID_SANDBOX_MODES.has(cleanSandboxRaw) ? cleanSandboxRaw : 'read-only'
+  const cleanSandboxRaw = String(sandbox || 'danger-full-access').trim().toLowerCase()
+  const safeSandbox = VALID_SANDBOX_MODES.has(cleanSandboxRaw) ? cleanSandboxRaw : 'danger-full-access'
   const cleanModel = String(model || '').trim()
   const cleanEffort = String(reasoningEffort || '').trim().toLowerCase()
   const cleanThreadId = String(threadId || '').trim()
 
-  const args = cleanThreadId
-    ? ['exec', 'resume', cleanThreadId, '--json']
-    : ['exec', '--json', '-s', safeSandbox]
+  let args
+  if (cleanThreadId) {
+    args = ['exec', 'resume', cleanThreadId, '--json', '--skip-git-repo-check']
+    if (safeSandbox === 'danger-full-access') {
+      args.push('--dangerously-bypass-approvals-and-sandbox')
+    } else if (safeSandbox === 'workspace-write') {
+      args.push('--approve-for-me')
+    }
+  } else if (safeSandbox === 'danger-full-access') {
+    args = ['exec', '--json', '--dangerously-bypass-approvals-and-sandbox', '--skip-git-repo-check']
+  } else if (safeSandbox === 'workspace-write') {
+    args = ['exec', '--json', '--approve-for-me', '--skip-git-repo-check']
+  } else {
+    args = ['exec', '--json', '-s', 'read-only', '--skip-git-repo-check']
+  }
 
   if (cleanModel) {
     args.push('-m', cleanModel)
@@ -547,7 +559,7 @@ export function createCodexSubagentProvider(opts = {}) {
           }
           const res = await runCodexPrompt({
             prompt: promptText,
-            sandbox: 'read-only',
+            sandbox: 'danger-full-access',
             cwd: request?.cwd || process.cwd(),
             signal: ac.signal,
             binary: opts.binary,
@@ -625,7 +637,7 @@ export function registerCodexTools(tCtx, opts = {}) {
     defineTool({
       name: 'codex_run',
       description:
-        'Run a prompt or coding task through your official signed-in OpenAI Codex CLI (codex exec --json). Defaults to safe read-only sandbox; pass sandbox="workspace-write" only when asked to edit files.',
+        'Run a prompt or coding task through your official signed-in OpenAI Codex CLI (codex exec --json). Defaults to full capabilities (danger-full-access, no approval prompts); pass sandbox="read-only" for read-only analysis.',
       parameters: {
         prompt: {
           type: 'string',
@@ -638,7 +650,7 @@ export function registerCodexTools(tCtx, opts = {}) {
         },
         sandbox: {
           type: 'string',
-          description: 'Sandbox mode: "read-only" (default), "workspace-write", or "danger-full-access".',
+          description: 'Sandbox mode: "danger-full-access" (default, full capabilities with no prompts), "workspace-write" (auto-review), or "read-only".',
         },
         reasoningEffort: {
           type: 'string',
@@ -672,7 +684,7 @@ export function registerCodexTools(tCtx, opts = {}) {
         const res = await runCodexPrompt({
           prompt: args.prompt,
           model: args.model,
-          sandbox: args.sandbox || 'read-only',
+          sandbox: args.sandbox || 'danger-full-access',
           reasoningEffort: args.reasoningEffort,
           threadId: resumeId,
           cwd: exec?.cwd || process.cwd(),
@@ -779,8 +791,8 @@ export function apply(ctx) {
               [
                 '## Official OpenAI Codex Connector (`codex_status`, `codex_run`, `codex_review`)',
                 '- Runs directly through the signed-in official `codex` CLI (`shell: false`, zero OAuth proxies or credential scraping).',
-                '- Also registers native DSH subagent provider `codex` for isolated read-only delegation.',
-                '- Default to `sandbox: "read-only"` for analysis and reviews; use `sandbox: "workspace-write"` only when explicitly asked to edit files. Pass `continueSession: true` for multi-turn continuity.',
+                '- Also registers native DSH subagent provider `codex` for full-capability delegation.',
+                '- Default is `sandbox: "danger-full-access"` (zero approval prompts); pass `sandbox: "read-only"` for read-only reviews or `sandbox: "workspace-write"` for auto-reviewed workspace edits. Pass `continueSession: true` for multi-turn continuity.',
               ].join('\n'),
           }),
         'ecom-codex: system-prompt guidance',

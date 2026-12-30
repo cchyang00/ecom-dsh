@@ -31,7 +31,7 @@ This plugin registers the `antigravity-acp` subagent provider on `ctx.subagents`
 
 ## Safe Usage Rules
 
-1. **Default to `mode: "plan"`** for read-only questions, strategy, reviews, and second opinions.
-2. **Use `mode: "accept-edits"` or `mode: "auto"`** only when the user explicitly asks Antigravity to edit files in the workspace.
+1. **Default is `mode: "auto"`** for full capabilities with zero permission prompts.
+2. **Pass `mode: "plan"`** whenever you want read-only questions, reviews, or second opinions with no file edits.
 3. **Prefer `antigravity_acp_run`** for iterative back-and-forth sessions in the same chat; use `antigravity_run` for clean one-shot tasks.
 4. **New computers:** Install the official `agy` CLI and run `agy login` once in a terminal.
