@@ -1,7 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { autoLayoutWorkflow, buildWorkflowSubagentPrompt, compileWorkflowBlueprint } from './compiler.js'
+import {
+  createDshSubagentExecutor,
+  executeWorkflowPipeline,
+  getWorkflowRun,
+  listWorkflowRuns,
+  resumeWorkflowRun,
+} from './engine.js'
 import {
   createStarterWorkflowSpec,
   deleteWorkflow,
@@ -13,7 +19,7 @@ import {
   saveWorkflow,
 } from './store.js'
 
-const MAX_IMPORT_BYTES = 512 * 1024
+import { autoLayoutWorkflow, buildWorkflowSubagentPrompt, compileWorkflowBlueprint } from './compiler.js'
 
 async function fetchWorkflowJsonFromUrl(rawUrl) {
   const cleaned = String(rawUrl ?? '').trim()
@@ -52,6 +58,8 @@ export function findWorkflowsRoot(hintCwd) {
   }
   return process.cwd()
 }
+
+const MAX_IMPORT_BYTES = 512 * 1024
 
 export async function startWorkflowActivation({
   root,
@@ -95,7 +103,7 @@ export async function startWorkflowActivation({
     provider: 'spawn',
     label: `[Workflow: ${wf.name}] ${String(task || '').slice(0, 64)}`,
     ...(name ? { name } : {}),
-    prompt,
+    prompt: [{ type: 'text', text: prompt }],
     parent,
     agentPreset,
     ...(agentOptions ? { agentOptions } : {}),
@@ -179,6 +187,23 @@ export async function handleWorkflowsRpc(endpoint, payload, rootOverride, { onCh
       const deleted = deleteWorkflow(root, body.workflowId || body.id)
       emitChange(deleted.id)
       return { ok: true, value: deleted }
+    }
+    if (endpoint === 'runs.list') {
+      return { ok: true, value: { runs: listWorkflowRuns(root, body.workflowId || body.id) } }
+    }
+    if (endpoint === 'runs.get') {
+      return { ok: true, value: getWorkflowRun(root, body.workflowId || body.id, body.runId) }
+    }
+    if (endpoint === 'runs.reject') {
+      const rejected = await resumeWorkflowRun({
+        root,
+        workflowId: body.workflowId || body.id,
+        runId: body.runId,
+        decision: 'reject',
+        note: body.note || 'Rejected from Workflows canvas.',
+      })
+      emitChange(rejected.workflowId)
+      return { ok: true, value: rejected }
     }
     return {
       ok: false,
@@ -468,6 +493,137 @@ function registerWorkflowTools(tCtx, rootCtx) {
 
   tCtx.tools.register(
     defineTool({
+      name: 'workflow_execute',
+      description:
+        'Execute a saved workflow through the real script-driven pipeline engine: runs stages in order, executes parallel subagent lanes concurrently (Promise.all), runs hard validator scripts in Node with automatic upstream repair retries, and stops mechanically at approval gates (status: waiting_approval).',
+      parameters: {
+        workflowId: { type: 'string', required: true, description: 'Workflow slug id to execute.' },
+        task: { type: 'string', required: true, description: 'Exact goal, store/product scope, and inputs for this run.' },
+        vars: {
+          type: 'object',
+          additionalProperties: true,
+          description: 'Optional template variables replacing <date>, <slug>, or <key> in scripts and output lanes.',
+        },
+        maxValidatorRetries: {
+          type: 'number',
+          description: 'Max auto-repair attempts when a validator script exits non-zero (default 2, max 5).',
+        },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, value) => {
+          const lines = [
+            `**Pipeline ${value.workflowName}** (\`${value.runId}\`): **${value.status.toUpperCase()}**`,
+            ...Object.values(value.nodes || {}).map(
+              (n) => `- [${n.status}] **${n.title}**${n.attempts ? ` (attempts: ${n.attempts})` : ''}${n.error ? ` | ${n.error.slice(0, 140)}` : ''}`,
+            ),
+          ]
+          if (value.status === 'waiting_approval' && value.pendingApproval) {
+            lines.push(
+              '',
+              `Paused at **${value.pendingApproval.title}**. Ask the user for explicit approval, then call \`workflow_run_resume\` with \`runId: "${value.runId}"\` and \`decision: "approve" | "skip_writes" | "reject"\`.`,
+            )
+          }
+          return [{ type: 'text', text: lines.join('\n') }]
+        },
+      },
+      async execute(args, exec) {
+        const root = findWorkflowsRoot(exec?.cwd)
+        const subagents = rootCtx?.get?.('subagents') ?? tCtx?.get?.('subagents')
+        const stepExecutor = createDshSubagentExecutor({ subagents, parent: exec?.agent, signal: exec?.signal })
+        return executeWorkflowPipeline({
+          root,
+          workflowId: args.workflowId,
+          task: args.task,
+          vars: args.vars || {},
+          maxValidatorRetries: args.maxValidatorRetries ?? 2,
+          stepExecutor,
+          onUpdate: (run) => notifyChanged(run.workflowId),
+        })
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'workflow_run_resume',
+      description:
+        'Resume a workflow run paused at waiting_approval after explicit owner confirmation. Supports decision: approve, skip_writes (report-only), or reject.',
+      parameters: {
+        workflowId: { type: 'string', required: true, description: 'Workflow slug id.' },
+        runId: { type: 'string', required: true, description: 'Paused runId to resume.' },
+        decision: {
+          type: 'string',
+          required: true,
+          enum: ['approve', 'skip_writes', 'reject'],
+          description: 'Owner decision for the approval gate.',
+        },
+        note: { type: 'string', description: 'Optional owner note (for example which proposed edits were approved).' },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, value) => [
+          {
+            type: 'text',
+            text: `Resumed \`${value.runId}\` (${value.workflowId}) -> status: **${value.status.toUpperCase()}**.`,
+          },
+        ],
+      },
+      async execute(args, exec) {
+        const root = findWorkflowsRoot(exec?.cwd)
+        const subagents = rootCtx?.get?.('subagents') ?? tCtx?.get?.('subagents')
+        const stepExecutor = createDshSubagentExecutor({ subagents, parent: exec?.agent, signal: exec?.signal })
+        return resumeWorkflowRun({
+          root,
+          workflowId: args.workflowId,
+          runId: args.runId,
+          decision: args.decision,
+          note: args.note || '',
+          stepExecutor,
+          onUpdate: (run) => notifyChanged(run.workflowId),
+        })
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
+      name: 'workflow_run_status',
+      description: 'List saved pipeline runs for a workflow or inspect one runId with per-node statuses and validator receipts.',
+      parameters: {
+        workflowId: { type: 'string', required: true, description: 'Workflow slug id.' },
+        runId: { type: 'string', description: 'Optional specific runId to inspect.' },
+      },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: (_args, value) => {
+          if (value.runs) {
+            if (!value.runs.length) return [{ type: 'text', text: 'No pipeline runs recorded yet.' }]
+            return [
+              {
+                type: 'text',
+                text: value.runs.map((r) => `- \`${r.runId}\`: **${r.status}** (${r.updatedAt})`).join('\n'),
+              },
+            ]
+          }
+          return [
+            {
+              type: 'text',
+              text: `Run \`${value.runId}\` (${value.workflowId}): **${value.status}**`,
+            },
+          ]
+        },
+      },
+      async execute(args, exec) {
+        const root = findWorkflowsRoot(exec?.cwd)
+        if (args.runId) return getWorkflowRun(root, args.workflowId, args.runId)
+        return { runs: listWorkflowRuns(root, args.workflowId) }
+      },
+    }),
+  )
+
+  tCtx.tools.register(
+    defineTool({
       name: 'workflow_delete',
       description: 'Delete a saved workflow by id from workflows/<id>/.',
       parameters: {
@@ -515,8 +671,8 @@ export function apply(ctx) {
                   `- **${w.name}** (\`${w.id}\`): ${w.nodeCount} steps, ${w.stageCount || 0} stages, ${w.pluginCount || 0} plugins, ${w.skillCount || 0} skills, ${w.hardRuleCount || 0} hard rules (doc: \`workflows/${w.id}/BLUEPRINT.md\`)${w.description ? `, ${w.description}` : ''}`,
               )
               return [
-                '## Universal Workflow Blueprints (`workflow_list`, `workflow_inspect`, `workflow_compile`, `workflow_run`, `workflow_save`, `workflow_install`)',
-                'Workflows are detailed n8n-style blueprints with attached plugins, skills, exact tools, memory, parallel subagent lanes, validators, and hard rules. Every save writes `workflows/<id>/workflow.json` and `workflows/<id>/BLUEPRINT.md`. Compile with `workflow_compile` to run directly, or call `workflow_run` in a background subagent:',
+                '## Universal Workflow Blueprints & Script-Driven Engine (`workflow_execute`, `workflow_run_resume`, `workflow_run_status`, `workflow_list`, `workflow_inspect`, `workflow_save`)',
+                'Workflows are real code-enforced pipelines backed by `workflows/<id>/workflow.json`, `BLUEPRINT.md`, and `packages/ecom-workflows/src/engine.js`. Prefer `workflow_execute` to run a workflow deterministically (real parallel subagents via Promise.all, Node-executed validator scripts with auto-retry, and code-locked approval pauses). Call `workflow_run_resume` after explicit owner approval:',
                 ...lines,
               ].join('\n')
             },

@@ -1,16 +1,17 @@
 {
   "name": "ecom-dsh-workflows",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "author": "cchyang00",
   "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-workflows",
-  "description": "n8n-style agentic Blueprint Studio for DeepSeek Harness: visual workflows with attached plugins, skills, exact tools, memory, parallel subagent lanes, hard rules, validator gates, approvals, and auto-generated BLUEPRINT.md docs.",
+  "description": "Script-driven n8n-style pipeline engine and Blueprint Studio for DeepSeek Harness: real Promise.all parallel subagents, Node-executed validator scripts with auto-retry, code-locked approval pauses, CLI runner, live canvas run status, and auto-generated BLUEPRINT.md docs.",
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
     "./client": "./src/client.js",
     "./store": "./src/store.js",
     "./compiler": "./src/compiler.js",
+    "./engine": "./src/engine.js",
     "./package.json": "./package.json"
   },
   "files": [

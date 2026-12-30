@@ -284,6 +284,127 @@ try {
 } finally {
   await fsp.rm(wfTmp, { recursive: true, force: true })
 }
+
+// End-to-end deterministic pipeline engine tests (real parallel fan-out, real validator script auto-retry, approval pause/resume, hard halt).
+const wfEngine = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'engine.js')).href
+)
+const engTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-eng-'))
+try {
+  const srcOpsDir = path.join(ROOT_DIR, 'workflows', 'daily-meta-shopify-ops')
+  const dstOpsDir = path.join(engTmp, 'workflows', 'daily-meta-shopify-ops')
+  await fsp.mkdir(dstOpsDir, { recursive: true })
+  await fsp.cp(srcOpsDir, dstOpsDir, { recursive: true })
+
+  let inFlight = 0
+  let maxConcurrent = 0
+  let diagAttempts = 0
+  const calledNodes = []
+  const runDate = '2026-12-29'
+  const reportFile = path.join(engTmp, 'outputs', 'daily-ops', runDate, 'report.json')
+
+  const makeReport = (mer) =>
+    JSON.stringify({
+      store: 'demo',
+      dateWindow: 'yesterday',
+      timezone: 'America/Chicago',
+      currency: 'USD',
+      generatedAt: '2026-12-30T14:00:00Z',
+      shopify: { dateRange: { start: runDate, end: runDate }, netSales: 1200, orders: 20, aov: 60 },
+      metaAds: { dateRange: { start: runDate, end: runDate }, totalSpend: 400, purchases: 10, purchaseValue: 1000, reportedRoas: 2.5, cpa: 40 },
+      blended: { mer },
+      campaigns: [{ id: 'c1', name: 'Broad', status: 'ACTIVE', spend: 400 }],
+      proposedActions: [{ targetType: 'campaign', targetId: 'c1', targetName: 'Broad', action: 'increase_budget', currentValue: 400, proposedValue: 480, reason: 'Winner', requiresApproval: true }],
+    })
+
+  const pausedRun = await wfEngine.executeWorkflowPipeline({
+    root: engTmp,
+    workflowId: 'daily-meta-shopify-ops',
+    task: 'Run daily ops check',
+    vars: { date: runDate },
+    maxValidatorRetries: 2,
+    stepExecutor: async ({ node, retryFeedback }) => {
+      calledNodes.push(node.id)
+      inFlight += 1
+      if (inFlight > maxConcurrent) maxConcurrent = inFlight
+      try {
+        if (node.id === 'pull-shopify' || node.id === 'pull-meta-ads') {
+          await new Promise((r) => setTimeout(r, 40))
+          return { ok: true, summary: `Pulled ${node.id}` }
+        }
+        if (node.id === 'neon-diagnosis') {
+          diagAttempts += 1
+          await fsp.mkdir(path.dirname(reportFile), { recursive: true })
+          if (diagAttempts === 1) {
+            await fsp.writeFile(reportFile, makeReport(9.9), 'utf8')
+            return { ok: true, summary: 'Drafted initial report' }
+          }
+          assert.ok(retryFeedback.includes('blended.mer'), 'Auto-retry must pass real validator error feedback')
+          await fsp.writeFile(reportFile, makeReport(3.0), 'utf8')
+          return { ok: true, summary: 'Repaired MER math' }
+        }
+        return { ok: true, summary: `Done ${node.id}` }
+      } finally {
+        inFlight -= 1
+      }
+    },
+  })
+
+  assert.ok(maxConcurrent >= 2, `Stage 2 must run in parallel via Promise.all (maxConcurrent=${maxConcurrent})`)
+  assert.equal(diagAttempts, 2, 'Validator failure must trigger automatic repair retry on neon-diagnosis')
+  assert.equal(pausedRun.nodes['validate-ops-math'].status, 'passed')
+  assert.equal(pausedRun.nodes['validate-ops-math'].attempts, 2)
+  assert.equal(pausedRun.status, 'waiting_approval', 'Engine must mechanically pause at approval gate')
+  assert.equal(pausedRun.pausedAtNodeId, 'approve-ad-edits')
+  assert.equal(pausedRun.nodes['apply-and-verify-edits'].status, 'pending', 'Live writes must stay pending before approval')
+  assert.ok(!calledNodes.includes('apply-and-verify-edits'))
+
+  const resumedRun = await wfEngine.resumeWorkflowRun({
+    root: engTmp,
+    workflowId: 'daily-meta-shopify-ops',
+    runId: pausedRun.runId,
+    decision: 'approve',
+    note: 'Approve campaign c1',
+    stepExecutor: async ({ node }) => {
+      calledNodes.push(node.id)
+      return { ok: true, summary: `Applied ${node.id}` }
+    },
+  })
+  assert.equal(resumedRun.status, 'completed')
+  assert.equal(resumedRun.nodes['apply-and-verify-edits'].status, 'passed')
+  assert.equal(resumedRun.nodes['deliver-ops-brief'].status, 'passed')
+
+  // Hard halt when validator keeps failing past maxValidatorRetries.
+  const haltedRun = await wfEngine.executeWorkflowPipeline({
+    root: engTmp,
+    workflowId: 'daily-meta-shopify-ops',
+    task: 'Test hard halt',
+    vars: { date: runDate },
+    maxValidatorRetries: 1,
+    stepExecutor: async ({ node }) => {
+      if (node.id === 'neon-diagnosis') {
+        await fsp.mkdir(path.dirname(reportFile), { recursive: true })
+        await fsp.writeFile(reportFile, makeReport(9.9), 'utf8')
+      }
+      return { ok: true, summary: `Ran ${node.id}` }
+    },
+  })
+  assert.equal(haltedRun.status, 'failed')
+  assert.equal(haltedRun.nodes['validate-ops-math'].status, 'failed')
+  assert.equal(haltedRun.nodes['approve-ad-edits'].status, 'blocked')
+  assert.equal(haltedRun.nodes['apply-and-verify-edits'].status, 'blocked')
+
+  // CLI --dry-run check.
+  const dryRes = runNodeScriptOrExit(
+    path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'run-pipeline.mjs'),
+    ['daily-meta-shopify-ops', '--dry-run'],
+    { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' },
+  )
+  assert.ok(dryRes.stdout.includes('PARALLEL Promise.all x2'), 'CLI dry-run must show parallel stage')
+  assert.ok(dryRes.stdout.includes('HARD APPROVAL PAUSE'), 'CLI dry-run must show approval gate')
+} finally {
+  await fsp.rm(engTmp, { recursive: true, force: true })
+}
 const { validateOpsReport } = await import(
   pathToFileURL(path.join(ROOT_DIR, 'workflows', 'daily-meta-shopify-ops', 'validate-ops-report.mjs')).href
 )

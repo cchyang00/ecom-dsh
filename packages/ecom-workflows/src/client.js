@@ -822,6 +822,49 @@ window.__ModuleLoader__.load({
   white-space: pre-wrap;
   word-break: break-word;
 }
+.ew-runbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(225, 29, 72, 0.25);
+  background: rgba(225, 29, 72, 0.08);
+  z-index: 19;
+  flex-shrink: 0;
+}
+.ew-node-st-running { border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18) !important; }
+.ew-node-st-passed { border-color: #059669 !important; }
+.ew-node-st-retrying { border-color: #d97706 !important; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.18) !important; }
+.ew-node-st-waiting_approval { border-color: #e11d48 !important; box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.2) !important; }
+.ew-node-st-failed, .ew-node-st-rejected { border-color: #dc2626 !important; }
+.ew-node-st-skipped, .ew-node-st-blocked { opacity: 0.62; }
+.ew-st-pill {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.ew-st-running { background: rgba(37, 99, 235, 0.14); color: #2563eb; }
+.ew-st-passed { background: rgba(5, 150, 105, 0.14); color: #059669; }
+.ew-st-retrying { background: rgba(217, 119, 6, 0.16); color: #b45309; }
+.ew-st-waiting_approval { background: rgba(225, 29, 72, 0.16); color: #e11d48; }
+.ew-st-failed, .ew-st-rejected { background: rgba(220, 38, 38, 0.14); color: #dc2626; }
+.ew-st-skipped, .ew-st-blocked, .ew-st-pending { background: var(--dsw-alias-bg-layer-2, #f1f5f9); color: var(--dsw-alias-label-secondary, #64748b); }
+.ew-run-panel {
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(15, 23, 42, 0.14));
+  background: var(--dsw-alias-bg-layer-1, #f8fafc);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
 `
 
     function ensureStyles() {
@@ -901,6 +944,9 @@ window.__ModuleLoader__.load({
         const [composioMsg, setComposioMsg] = React.useState('')
         const [composioBusy, setComposioBusy] = React.useState(false)
         const [current, setCurrent] = React.useState(null)
+        const [runs, setRuns] = React.useState([])
+        const [activeRunId, setActiveRunId] = React.useState('')
+        const [activeRun, setActiveRun] = React.useState(null)
         const [viewMode, setViewMode] = React.useState('canvas')
         const [showWfInspector, setShowWfInspector] = React.useState(false)
         const [showRawMd, setShowRawMd] = React.useState(false)
@@ -970,6 +1016,47 @@ window.__ModuleLoader__.load({
           setPan({ x: centerOffsetX, y: centerOffsetY })
         }, [])
 
+        const loadRuns = React.useCallback(async (wfId, keepRunId) => {
+          if (!wfId) {
+            setRuns([])
+            setActiveRunId('')
+            setActiveRun(null)
+            return
+          }
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-workflows', 'runs.list', { workflowId: wfId })
+            if (!res || !res.ok) return
+            const list = Array.isArray(res.value.runs) ? res.value.runs : []
+            setRuns(list)
+            const targetRunId = keepRunId && list.some((r) => r.runId === keepRunId) ? keepRunId : ''
+            if (targetRunId) {
+              const g = await ctx.connection.rpc.call('/ecom-workflows', 'runs.get', { workflowId: wfId, runId: targetRunId })
+              if (g && g.ok && g.value) {
+                setActiveRunId(targetRunId)
+                setActiveRun(g.value)
+              }
+            } else {
+              setActiveRunId('')
+              setActiveRun(null)
+            }
+          } catch {
+            // ignore transient runs read error
+          }
+        }, [])
+
+        const loadRunById = React.useCallback(async (wfId, runId) => {
+          if (!wfId || !runId) {
+            setActiveRunId('')
+            setActiveRun(null)
+            return
+          }
+          const res = await ctx.connection.rpc.call('/ecom-workflows', 'runs.get', { workflowId: wfId, runId })
+          if (res && res.ok && res.value) {
+            setActiveRunId(runId)
+            setActiveRun(res.value)
+          }
+        }, [])
+
         const loadWorkflowById = React.useCallback(async (id) => {
           const res = await ctx.connection.rpc.call('/ecom-workflows', 'get', { workflowId: id })
           if (res && res.ok && res.value) {
@@ -978,8 +1065,9 @@ window.__ModuleLoader__.load({
             setSelectedEdgeId('')
             setShowWfInspector(false)
             fitWorkflowToCanvas(res.value)
+            void loadRuns(res.value.id, '')
           }
-        }, [fitWorkflowToCanvas])
+        }, [fitWorkflowToCanvas, loadRuns])
 
         const refreshList = React.useCallback(
           async (preferredId) => {
@@ -1234,20 +1322,62 @@ window.__ModuleLoader__.load({
           })
         }
 
+        React.useEffect(() => {
+          if (!current || !activeRunId || !activeRun || activeRun.status !== 'running') return undefined
+          const timer = setInterval(() => {
+            void loadRunById(current.id, activeRunId)
+          }, 2500)
+          return () => clearInterval(timer)
+        }, [current, activeRunId, activeRun, loadRunById])
+
         const handleRunInChat = () => {
           if (!current) return
-          const md = (current.compiled && current.compiled.markdown) || ''
           const prompt = [
-            'Run the saved workflow blueprint "' + current.name + '" (`' + current.id + '`, doc: `workflows/' + current.id + '/BLUEPRINT.md`).',
-            'Follow every attached plugin, skill, exact tool, parallel subagent lane, hard rule, validator gate, and approval pause strictly in order:',
-            '',
-            md,
+            'Run the saved workflow pipeline "' + current.name + '" (`' + current.id + '`) using the real code-enforced `workflow_execute` tool.',
+            'Call `workflow_execute` with `workflowId: "' + current.id + '"`, pass today\'s `vars: { date: "' + new Date().toISOString().slice(0, 10) + '" }`, and summarize every stage, validator script result, and any `waiting_approval` pause.',
           ].join('\n')
           ctx.uiWorkspace.startSession(undefined, {
             agentPreset: 'standard',
             prompt,
             whenDraftExists: 'replace',
           })
+        }
+
+        const handleResumeInChat = (decision) => {
+          if (!current || !activeRun) return
+          const prompt = [
+            'Resume paused workflow run `' + activeRun.runId + '` for `' + current.id + '` using `workflow_run_resume`.',
+            'Use `workflowId: "' + current.id + '"`, `runId: "' + activeRun.runId + '"`, `decision: "' + decision + '"`.',
+            decision === 'skip_writes'
+              ? 'Skip all live mutations and deliver the final report.'
+              : 'Execute the approved downstream steps and verify the final result.',
+          ].join('\n')
+          ctx.uiWorkspace.startSession(undefined, {
+            agentPreset: 'standard',
+            prompt,
+            whenDraftExists: 'replace',
+          })
+        }
+
+        const handleRejectRun = async () => {
+          if (!current || !activeRun) return
+          setBusy(true)
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-workflows', 'runs.reject', {
+              workflowId: current.id,
+              runId: activeRun.runId,
+              note: 'Rejected from Workflows canvas.',
+            })
+            if (res && res.ok && res.value) {
+              setActiveRun(res.value)
+              void loadRuns(current.id, res.value.runId)
+              notify('Run rejected and downstream steps blocked')
+            } else {
+              notify((res && res.error && res.error.message) || 'Could not reject run')
+            }
+          } finally {
+            setBusy(false)
+          }
         }
 
         const addNodeOfType = (type) => {
@@ -1447,7 +1577,22 @@ window.__ModuleLoader__.load({
                 : null,
               h('button', { type: 'button', className: 'ew-btn', disabled: !current, onClick: handleExport }, 'Export'),
               h('button', { type: 'button', className: 'ew-btn', disabled: !current || busy, onClick: handleSave }, busy ? 'Saving...' : 'Save'),
-              h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: !current, onClick: handleRunInChat }, 'Run in Chat'),
+              current
+                ? h(
+                    'select',
+                    {
+                      className: 'ew-select',
+                      style: { width: 'auto', minWidth: 140, fontSize: 11.5, padding: '5px 8px' },
+                      value: activeRunId || '',
+                      onChange: (e) => void loadRunById(current.id, e.target.value),
+                    },
+                    h('option', { value: '' }, 'Design Mode (' + runs.length + ' runs)'),
+                    runs.map((r) =>
+                      h('option', { key: r.runId, value: r.runId }, r.status.toUpperCase() + ' · ' + r.runId.slice(-11)),
+                    ),
+                  )
+                : null,
+              h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: !current, onClick: handleRunInChat }, 'Run Pipeline'),
             ),
           ),
           current
@@ -1485,6 +1630,26 @@ window.__ModuleLoader__.load({
                   'span',
                   { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748b)', fontFamily: 'ui-monospace, Menlo, Consolas, monospace' } },
                   'workflows/' + current.id + '/BLUEPRINT.md',
+                ),
+              )
+            : null,
+          current && activeRun && activeRun.status === 'waiting_approval'
+            ? h(
+                'div',
+                { className: 'ew-runbar' },
+                h(
+                  'div',
+                  { className: 'ew-row' },
+                  h('span', { className: 'ew-st-pill ew-st-waiting_approval' }, 'Waiting Approval'),
+                  h('strong', { style: { fontSize: 12.5 } }, (activeRun.pendingApproval && activeRun.pendingApproval.title) || activeRun.pausedAtNodeId),
+                  h('span', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, 'Downstream steps are code-locked until you decide.'),
+                ),
+                h(
+                  'div',
+                  { className: 'ew-row' },
+                  h('button', { type: 'button', className: 'ew-btn ew-btn-primary ew-btn-sm', onClick: () => handleResumeInChat('approve') }, 'Approve & Resume'),
+                  h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => handleResumeInChat('skip_writes') }, 'Report Only (Skip Writes)'),
+                  h('button', { type: 'button', className: 'ew-btn ew-btn-danger ew-btn-sm', disabled: busy, onClick: handleRejectRun }, 'Reject'),
                 ),
               )
             : null,
@@ -1764,11 +1929,13 @@ window.__ModuleLoader__.load({
                           const cap = getNodeCaps(node)
                           const stInfo = stageByNode.get(node.id)
                           const isSel = selectedNodeId === node.id
+                          const runNode = activeRun && activeRun.nodes ? activeRun.nodes[node.id] : null
+                          const runStatusClass = runNode && runNode.status ? ' ew-node-st-' + runNode.status : ''
                           return h(
                             'div',
                             {
                               key: node.id,
-                              className: 'ew-node' + (isSel ? ' ew-node-sel' : ''),
+                              className: 'ew-node' + (isSel ? ' ew-node-sel' : '') + runStatusClass,
                               style: { left: node.x + 'px', top: node.y + 'px' },
                               onPointerDown: (e) => {
                                 if (e.target && e.target.dataset && e.target.dataset.port) return
@@ -1817,6 +1984,14 @@ window.__ModuleLoader__.load({
                                 h('div', { className: 'ew-node-sub' }, node.subtitle || meta.label),
                               ),
                             ),
+                            runNode
+                              ? h(
+                                  'div',
+                                  { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 } },
+                                  h('span', { className: 'ew-st-pill ew-st-' + runNode.status }, runNode.status.replace('_', ' ')),
+                                  h('span', { style: { fontSize: 9.5, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, (runNode.durationMs ? (runNode.durationMs / 1000).toFixed(1) + 's' : '') + (runNode.attempts > 1 ? ' · try ' + runNode.attempts : '')),
+                                )
+                              : null,
                             h(
                               'div',
                               { className: 'ew-node-chips' },
@@ -1909,6 +2084,27 @@ window.__ModuleLoader__.load({
                   h(
                     'div',
                     { className: 'ew-ins-body' },
+                    activeRun && activeRun.nodes && activeRun.nodes[selectedNode.id]
+                      ? h(
+                          'div',
+                          { className: 'ew-run-panel' },
+                          h(
+                            'div',
+                            { className: 'ew-row', style: { justifyContent: 'space-between' } },
+                            h('span', { className: 'ew-label' }, 'Run Status'),
+                            h('span', { className: 'ew-st-pill ew-st-' + activeRun.nodes[selectedNode.id].status }, activeRun.nodes[selectedNode.id].status.replace('_', ' ')),
+                          ),
+                          activeRun.nodes[selectedNode.id].summary
+                            ? h('div', { style: { fontSize: 11.5, lineHeight: 1.4 } }, activeRun.nodes[selectedNode.id].summary)
+                            : null,
+                          activeRun.nodes[selectedNode.id].error
+                            ? h('pre', { className: 'ew-pre', style: { fontSize: 10.5, color: '#dc2626' } }, activeRun.nodes[selectedNode.id].error)
+                            : null,
+                          activeRun.nodes[selectedNode.id].receipt
+                            ? h('pre', { className: 'ew-pre', style: { fontSize: 10.5 } }, JSON.stringify(activeRun.nodes[selectedNode.id].receipt.parsedJson || activeRun.nodes[selectedNode.id].receipt, null, 2))
+                            : null,
+                        )
+                      : null,
                     h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Node Type'), h('select', { className: 'ew-select', value: selectedNode.type, onChange: (e) => updateSelectedNode({ type: e.target.value }) }, NODE_TYPES.map((t) => h('option', { key: t.type, value: t.type }, t.label)))),
                     h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Title'), h('input', { className: 'ew-input', value: selectedNode.title || '', onChange: (e) => updateSelectedNode({ title: e.target.value }) })),
                     h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Subtitle'), h('input', { className: 'ew-input', value: selectedNode.subtitle || '', onChange: (e) => updateSelectedNode({ subtitle: e.target.value }) })),

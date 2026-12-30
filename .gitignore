@@ -7,3 +7,5 @@ node_modules/
 campaigns/
 *.log
 .DS_Store
+workflows/*/runs/
+outputs/
