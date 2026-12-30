@@ -1,9 +1,12 @@
 {
   "format": 1,
   "title": "Ecom DSH Plugin Pack",
-  "description": "Lean zero-build plugin pack for official DeepSeek Harness 0.4.x: Composio OAuth, Single Attached Browser, Visual Workflows, Antigravity (CLI + ACP), Codex, Designer Themes, Smart Auto-Compaction, plus verified dsh-plugin.org picks.",
+  "description": "Lean zero-build plugin pack for official DeepSeek Harness 0.4.x plus the dsh-plugin.org in-app marketplace library and 24 live-verified community picks.",
   "metadata": {
     "categories": {
+      "marketplace": {
+        "title": "Plugin Library"
+      },
       "connectors": {
         "title": "Connectors"
       },
@@ -13,11 +16,17 @@
       "automation": {
         "title": "Automation"
       },
+      "memory": {
+        "title": "Memory & Safety"
+      },
       "appearance": {
         "title": "Appearance"
       },
       "performance": {
         "title": "Context & Speed"
+      },
+      "remote": {
+        "title": "Remote & Alerts"
       },
       "community": {
         "title": "Community Picks"
@@ -32,6 +41,9 @@
       },
       "no-build": {
         "title": "Zero Build"
+      },
+      "featured": {
+        "title": "Recommended"
       },
       "community": {
         "title": "dsh-plugin.org"
@@ -71,11 +83,11 @@
       "versions": [
         {
           "version": "0.2.1",
-          "publishTimestamp": 1798619893,
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "5200889b7d7fd6905c1410dd9b9f56650687f788",
+            "commit": "cb297e2a376605cd81d282f69a79add00217c918",
             "path": "packages/ecom-plugin-composio"
           },
           "engines": {
@@ -115,11 +127,11 @@
       "versions": [
         {
           "version": "0.3.0",
-          "publishTimestamp": 1798619893,
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "5200889b7d7fd6905c1410dd9b9f56650687f788",
+            "commit": "cb297e2a376605cd81d282f69a79add00217c918",
             "path": "packages/ecom-plugin-browser"
           },
           "engines": {
@@ -158,11 +170,11 @@
       "versions": [
         {
           "version": "0.2.2",
-          "publishTimestamp": 1798619893,
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "5200889b7d7fd6905c1410dd9b9f56650687f788",
+            "commit": "cb297e2a376605cd81d282f69a79add00217c918",
             "path": "packages/ecom-workflows"
           },
           "engines": {
@@ -202,11 +214,11 @@
       "versions": [
         {
           "version": "0.3.1",
-          "publishTimestamp": 1798619893,
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "5200889b7d7fd6905c1410dd9b9f56650687f788",
+            "commit": "cb297e2a376605cd81d282f69a79add00217c918",
             "path": "packages/ecom-plugin-antigravity"
           },
           "engines": {
@@ -244,11 +256,11 @@
       "versions": [
         {
           "version": "0.1.1",
-          "publishTimestamp": 1798619893,
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "5200889b7d7fd6905c1410dd9b9f56650687f788",
+            "commit": "cb297e2a376605cd81d282f69a79add00217c918",
             "path": "packages/ecom-plugin-codex"
           },
           "engines": {
@@ -287,11 +299,11 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1798619893,
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "5200889b7d7fd6905c1410dd9b9f56650687f788",
+            "commit": "cb297e2a376605cd81d282f69a79add00217c918",
             "path": "packages/ecom-plugin-themes"
           },
           "engines": {
@@ -330,15 +342,338 @@
       "versions": [
         {
           "version": "0.1.1",
-          "publishTimestamp": 1798619893,
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "5200889b7d7fd6905c1410dd9b9f56650687f788",
+            "commit": "cb297e2a376605cd81d282f69a79add00217c918",
             "path": "packages/ecom-plugin-compaction"
           },
           "engines": {
             "dsh": ">=0.3.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-plugin",
+      "title": "DSH Plugin Library (dsh-plugin.org)",
+      "description": "In-app community plugin marketplace for DeepSeek Harness: browse, search, and install 6,000+ verified npm plugins out of 23,000+ indexed without leaving DSH.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE0IiB5PSIxNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzM4YmRmOCIvPjxyZWN0IHg9IjM0IiB5PSIxNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzgxOGNmOCIvPjxyZWN0IHg9IjE0IiB5PSIzNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iI2E3OGJmYSIvPjxyZWN0IHg9IjM0IiB5PSIzNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iI2UyZThmMCIvPjwvc3ZnPg==",
+      "author": "DSH Plugin Hub contributors",
+      "homepage": "https://dsh-plugin.org",
+      "repository": {
+        "url": "https://github.com/dshplugin/dsh-plugin-hub"
+      },
+      "metadata": {
+        "category": "marketplace",
+        "keywords": [
+          "marketplace",
+          "library",
+          "hub",
+          "discover",
+          "install",
+          "dsh-plugin"
+        ],
+        "labels": [
+          "community",
+          "featured"
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.6.0",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-plugin-upgrader",
+      "title": "Plugin Upgrader & Rollback",
+      "description": "Upgrade installed plugins straight from the Plugins page with version history, rollback, live pnpm progress, and confirmed multi-select uninstall.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE4MTgxYiIvPjxwYXRoIGQ9Ik0zMiA0NVYyME0yMSAzMGwxMS0xMSAxMSAxMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZjRmNGY1IiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+",
+      "author": "zuwenyin",
+      "homepage": "https://github.com/zuwenyin/dsh-plugin-upgrader#readme",
+      "repository": {
+        "url": "https://github.com/zuwenyin/dsh-plugin-upgrader"
+      },
+      "metadata": {
+        "category": "marketplace",
+        "keywords": [
+          "upgrade",
+          "rollback",
+          "plugins",
+          "versions",
+          "manager"
+        ],
+        "labels": [
+          "community",
+          "featured"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.13.1",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.3 <0.5.0-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-thinking-levels",
+      "title": "Thinking Levels (Auto Effort)",
+      "description": "Per-turn reasoning_effort control for DeepSeek Harness with automatic thinking-level adjustment across tool rounds.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE3MTcxNyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMzIiIHI9IjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlNWU1ZTUiIHN0cm9rZS13aWR0aD0iMy41Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iNSIgZmlsbD0iIzM4YmRmOCIvPjwvc3ZnPg==",
+      "author": "drscrewdriver",
+      "homepage": "https://github.com/drscrewdriver/dsh-thinking-levels#readme",
+      "repository": {
+        "url": "https://github.com/drscrewdriver/dsh-thinking-levels"
+      },
+      "metadata": {
+        "category": "models",
+        "keywords": [
+          "thinking",
+          "reasoning",
+          "effort",
+          "auto",
+          "tokens"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "4.17.27",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.1.0-rc.8 <0.5.0-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-vision-router",
+      "title": "Vision Router",
+      "description": "Gives text-only DeepSeek Harness models eyes with a built-in free vision chain and pixel-level image inspection tools.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE3MTcxNyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMzIiIHI9IjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlNWU1ZTUiIHN0cm9rZS13aWR0aD0iMy41Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iNSIgZmlsbD0iIzM4YmRmOCIvPjwvc3ZnPg==",
+      "author": "ysr666",
+      "homepage": "https://github.com/ysr666/dsh-vision-router",
+      "repository": {
+        "url": "https://github.com/ysr666/dsh-vision-router"
+      },
+      "metadata": {
+        "category": "models",
+        "keywords": [
+          "vision",
+          "images",
+          "ocr",
+          "screenshots",
+          "multimodal"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "3.8.2",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.5 <0.3.1-0 || >=0.4.0-alpha.1 <0.4.1-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-free-search",
+      "title": "Free Multi-Engine Search",
+      "description": "Keyless multi-engine web search across 39 engines (21 require no API key) so agents can search without paid search keys.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE0IiB5PSIxNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzM4YmRmOCIvPjxyZWN0IHg9IjM0IiB5PSIxNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzgxOGNmOCIvPjxyZWN0IHg9IjE0IiB5PSIzNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iI2E3OGJmYSIvPjxyZWN0IHg9IjM0IiB5PSIzNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iI2UyZThmMCIvPjwvc3ZnPg==",
+      "author": "DDDMUC",
+      "homepage": "https://github.com/DDDMUC/dsh-free-search#readme",
+      "repository": {
+        "url": "https://github.com/DDDMUC/dsh-free-search"
+      },
+      "metadata": {
+        "category": "connectors",
+        "keywords": [
+          "search",
+          "web",
+          "free",
+          "keyless",
+          "duckduckgo",
+          "bing"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.7.6",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.5.0-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-mnemon",
+      "title": "Mnemon Layered Memory",
+      "description": "Composable layered memory for DeepSeek Harness combining runtime memory, project documents, and switchable memory spaces.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE2IiB5PSIxNyIgd2lkdGg9IjMyIiBoZWlnaHQ9IjgiIHJ4PSIzIiBmaWxsPSIjZTJlOGYwIi8+PHJlY3QgeD0iMTYiIHk9IjI4IiB3aWR0aD0iMzIiIGhlaWdodD0iOCIgcng9IjMiIGZpbGw9IiM5NGEzYjgiLz48cmVjdCB4PSIxNiIgeT0iMzkiIHdpZHRoPSIyMiIgaGVpZ2h0PSI4IiByeD0iMyIgZmlsbD0iIzY0NzQ4YiIvPjwvc3ZnPg==",
+      "author": "omdsh-dev",
+      "homepage": "https://github.com/omdsh-dev/dsh-mnemon#readme",
+      "repository": {
+        "url": "https://github.com/omdsh-dev/dsh-mnemon"
+      },
+      "metadata": {
+        "category": "memory",
+        "keywords": [
+          "memory",
+          "context",
+          "project",
+          "layered",
+          "recall"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.10",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.1 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || 0.4.0-alpha.1 || 0.4.0-rc.1 || 0.4.0-rc.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-memory-evolve",
+      "title": "Memory Evolve",
+      "description": "Layered global, user, project, git branch, and daily memory paired with automatic experience capture and skill self-evolution.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE2IiB5PSIxNyIgd2lkdGg9IjMyIiBoZWlnaHQ9IjgiIHJ4PSIzIiBmaWxsPSIjZTJlOGYwIi8+PHJlY3QgeD0iMTYiIHk9IjI4IiB3aWR0aD0iMzIiIGhlaWdodD0iOCIgcng9IjMiIGZpbGw9IiM5NGEzYjgiLz48cmVjdCB4PSIxNiIgeT0iMzkiIHdpZHRoPSIyMiIgaGVpZ2h0PSI4IiByeD0iMyIgZmlsbD0iIzY0NzQ4YiIvPjwvc3ZnPg==",
+      "author": "csyangwen",
+      "homepage": "https://github.com/csyangwen/dsh-memory-evolve",
+      "repository": {
+        "url": "https://github.com/csyangwen/dsh-memory-evolve"
+      },
+      "metadata": {
+        "category": "memory",
+        "keywords": [
+          "memory",
+          "self-improve",
+          "evolve",
+          "skills",
+          "learning"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-deja",
+      "title": "Deja-Vu Session Recall",
+      "description": "Local zero-cloud MCP memory and session history search across DSH, Codex, Claude Code, Cursor, OpenCode, and Gemini CLI.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE2IiB5PSIxNyIgd2lkdGg9IjMyIiBoZWlnaHQ9IjgiIHJ4PSIzIiBmaWxsPSIjZTJlOGYwIi8+PHJlY3QgeD0iMTYiIHk9IjI4IiB3aWR0aD0iMzIiIGhlaWdodD0iOCIgcng9IjMiIGZpbGw9IiM5NGEzYjgiLz48cmVjdCB4PSIxNiIgeT0iMzkiIHdpZHRoPSIyMiIgaGVpZ2h0PSI4IiByeD0iMyIgZmlsbD0iIzY0NzQ4YiIvPjwvc3ZnPg==",
+      "author": "vshulcz",
+      "homepage": "https://github.com/vshulcz/deja-vu",
+      "repository": {
+        "url": "https://github.com/vshulcz/deja-vu"
+      },
+      "metadata": {
+        "category": "memory",
+        "keywords": [
+          "memory",
+          "search",
+          "history",
+          "recall",
+          "mcp",
+          "local"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.26.3",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0-rc.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@goodandready/dsh-time-machine",
+      "title": "Time Machine Checkpoints",
+      "description": "Smart workspace checkpoints, safety guards, and instant rollback before risky edits or long agent runs.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE2IiB5PSIxNyIgd2lkdGg9IjMyIiBoZWlnaHQ9IjgiIHJ4PSIzIiBmaWxsPSIjZTJlOGYwIi8+PHJlY3QgeD0iMTYiIHk9IjI4IiB3aWR0aD0iMzIiIGhlaWdodD0iOCIgcng9IjMiIGZpbGw9IiM5NGEzYjgiLz48cmVjdCB4PSIxNiIgeT0iMzkiIHdpZHRoPSIyMiIgaGVpZ2h0PSI4IiByeD0iMyIgZmlsbD0iIzY0NzQ4YiIvPjwvc3ZnPg==",
+      "author": "GooDAnDReaDY",
+      "homepage": "https://github.com/GooDAnDReaDY/dsh-time-machine#readme",
+      "repository": {
+        "url": "https://github.com/GooDAnDReaDY/dsh-time-machine"
+      },
+      "metadata": {
+        "category": "memory",
+        "keywords": [
+          "checkpoint",
+          "rollback",
+          "safety",
+          "backup",
+          "undo"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.39",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0"
           }
         }
       ]
@@ -354,7 +689,7 @@
         "url": "https://github.com/bowenliang123/dsh-context"
       },
       "metadata": {
-        "category": "community",
+        "category": "performance",
         "keywords": [
           "context",
           "tokens",
@@ -369,12 +704,45 @@
       "versions": [
         {
           "version": "0.101.3",
-          "publishTimestamp": 1798619893,
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "npm"
           },
           "engines": {
             "dsh": ">=0.4.0-rc.1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-plugin-context-mode",
+      "title": "Context Mode (FTS5 Index)",
+      "description": "SQLite FTS5 indexing, bounded execution, and context window protection for large repositories and long sessions.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE0IiB5PSIzNCIgd2lkdGg9IjgiIGhlaWdodD0iMTYiIHJ4PSIyIiBmaWxsPSIjMzhiZGY4Ii8+PHJlY3QgeD0iMjgiIHk9IjIyIiB3aWR0aD0iOCIgaGVpZ2h0PSIyOCIgcng9IjIiIGZpbGw9IiM4MThjZjgiLz48cmVjdCB4PSI0MiIgeT0iMTQiIHdpZHRoPSI4IiBoZWlnaHQ9IjM2IiByeD0iMiIgZmlsbD0iI2E3OGJmYSIvPjwvc3ZnPg==",
+      "author": "Phillip Webber",
+      "homepage": "https://github.com/Domush/dsh-plugin-context-mode#readme",
+      "repository": {
+        "url": "https://github.com/Domush/dsh-plugin-context-mode"
+      },
+      "metadata": {
+        "category": "performance",
+        "keywords": [
+          "context",
+          "fts5",
+          "indexing",
+          "tokens",
+          "compression"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.2",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
           }
         }
       ]
@@ -406,7 +774,7 @@
       "versions": [
         {
           "version": "0.37.0",
-          "publishTimestamp": 1798619893,
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "npm"
           },
@@ -417,24 +785,23 @@
       ]
     },
     {
-      "name": "dsh-deja",
-      "title": "Deja-Vu Session Recall",
-      "description": "Local zero-cloud MCP memory and session history search across DSH, Codex, Claude Code, Cursor, OpenCode, and Gemini CLI.",
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMjkzYiIvPjxjaXJjbGUgY3g9IjI5IiBjeT0iMjkiIHI9IjExIiBmaWxsPSJub25lIiBzdHJva2U9IiNlMmU4ZjAiIHN0cm9rZS13aWR0aD0iNCIvPjxsaW5lIHgxPSIzNyIgeTE9IjM3IiB4Mj0iNDgiIHkyPSI0OCIgc3Ryb2tlPSIjZTJlOGYwIiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+",
-      "author": "vshulcz",
-      "homepage": "https://github.com/vshulcz/deja-vu",
+      "name": "dsh-genui",
+      "title": "GenUI Inline Widgets",
+      "description": "Renders interactive charts, forms, calculators, and dashboards inline inside DeepSeek Harness replies.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMWUyZSIvPjxyZWN0IHg9IjE1IiB5PSIxNyIgd2lkdGg9IjM0IiBoZWlnaHQ9IjMwIiByeD0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjY2RkNmY0IiBzdHJva2Utd2lkdGg9IjMuNSIvPjxsaW5lIHgxPSIxNSIgeTE9IjI3IiB4Mj0iNDkiIHkyPSIyNyIgc3Ryb2tlPSIjODliNGZhIiBzdHJva2Utd2lkdGg9IjMuNSIvPjwvc3ZnPg==",
+      "author": "lhuans",
+      "homepage": "https://lhuans.github.io/dsh-genui/",
       "repository": {
-        "url": "https://github.com/vshulcz/deja-vu"
+        "url": "https://github.com/lhuans/dsh-genui"
       },
       "metadata": {
-        "category": "community",
+        "category": "appearance",
         "keywords": [
-          "memory",
-          "search",
-          "history",
-          "recall",
-          "mcp",
-          "local"
+          "genui",
+          "charts",
+          "widgets",
+          "interactive",
+          "dashboards"
         ],
         "labels": [
           "community"
@@ -442,13 +809,323 @@
       },
       "versions": [
         {
-          "version": "0.26.3",
-          "publishTimestamp": 1798619893,
+          "version": "0.3.7",
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "npm"
           },
           "engines": {
-            "dsh": ">=0.2.0-rc.2"
+            "dsh": ">=0.0.1-rc.1 <0.1.0 || >=0.1.0-rc.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.4.1-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-tidy-display",
+      "title": "Tidy Display Reading View",
+      "description": "Cleans up DeepSeek Harness responses with a calm reading view, message rail, and polished rich-text formatting.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMWUyZSIvPjxyZWN0IHg9IjE1IiB5PSIxNyIgd2lkdGg9IjM0IiBoZWlnaHQ9IjMwIiByeD0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjY2RkNmY0IiBzdHJva2Utd2lkdGg9IjMuNSIvPjxsaW5lIHgxPSIxNSIgeTE9IjI3IiB4Mj0iNDkiIHkyPSIyNyIgc3Ryb2tlPSIjODliNGZhIiBzdHJva2Utd2lkdGg9IjMuNSIvPjwvc3ZnPg==",
+      "author": "drscrewdriver",
+      "homepage": "https://github.com/drscrewdriver/dsh-tidy-display#readme",
+      "repository": {
+        "url": "https://github.com/drscrewdriver/dsh-tidy-display"
+      },
+      "metadata": {
+        "category": "appearance",
+        "keywords": [
+          "display",
+          "reading",
+          "clean",
+          "ui",
+          "typography"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.9.104",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.1.0-rc.2 <0.5.0-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-claude-style",
+      "title": "Claude Desktop Style Theme",
+      "description": "Claude Code Desktop visual style and warm ivory/dark aesthetic overhaul for DeepSeek Harness web GUI.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMWUyZSIvPjxyZWN0IHg9IjE1IiB5PSIxNyIgd2lkdGg9IjM0IiBoZWlnaHQ9IjMwIiByeD0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjY2RkNmY0IiBzdHJva2Utd2lkdGg9IjMuNSIvPjxsaW5lIHgxPSIxNSIgeTE9IjI3IiB4Mj0iNDkiIHkyPSIyNyIgc3Ryb2tlPSIjODliNGZhIiBzdHJva2Utd2lkdGg9IjMuNSIvPjwvc3ZnPg==",
+      "author": "Nwflower",
+      "homepage": "https://github.com/Nwflower/dsh-claude-style#readme",
+      "repository": {
+        "url": "https://github.com/Nwflower/dsh-claude-style"
+      },
+      "metadata": {
+        "category": "appearance",
+        "keywords": [
+          "theme",
+          "claude",
+          "ivory",
+          "dark",
+          "style"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.25.0",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-plugin-message-history",
+      "title": "Prompt Message History",
+      "description": "Persistent arrow-key navigation through your past prompts right inside the DeepSeek Harness composer.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMWUyZSIvPjxyZWN0IHg9IjE1IiB5PSIxNyIgd2lkdGg9IjM0IiBoZWlnaHQ9IjMwIiByeD0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjY2RkNmY0IiBzdHJva2Utd2lkdGg9IjMuNSIvPjxsaW5lIHgxPSIxNSIgeTE9IjI3IiB4Mj0iNDkiIHkyPSIyNyIgc3Ryb2tlPSIjODliNGZhIiBzdHJva2Utd2lkdGg9IjMuNSIvPjwvc3ZnPg==",
+      "author": "Domush",
+      "homepage": "https://github.com/Domush/dsh-plugin-message-history#readme",
+      "repository": {
+        "url": "https://github.com/Domush/dsh-plugin-message-history"
+      },
+      "metadata": {
+        "category": "appearance",
+        "keywords": [
+          "history",
+          "keyboard",
+          "composer",
+          "arrows",
+          "ux"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.6",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@michengai/dsh-skills-manager",
+      "title": "Skills Manager",
+      "description": "Load, organize, inspect, and safely manage local Agent Skills from one clean interface inside DeepSeek Harness.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE3MTcxNyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMjAiIHI9IjYiIGZpbGw9IiNmNWY1ZjUiLz48Y2lyY2xlIGN4PSIxOSIgY3k9IjQxIiByPSI1IiBmaWxsPSIjYTNhM2EzIi8+PGNpcmNsZSBjeD0iNDUiIGN5PSI0MSIgcj0iNSIgZmlsbD0iI2EzYTNhMyIvPjxwYXRoIGQ9Ik0yOSAyNWwtNyAxMU0zNSAyNWw3IDExIiBzdHJva2U9IiM3MzczNzMiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+",
+      "author": "MichengAI",
+      "homepage": "https://github.com/MichengAI/dsh-skills-manager#readme",
+      "repository": {
+        "url": "https://github.com/MichengAI/dsh-skills-manager"
+      },
+      "metadata": {
+        "category": "automation",
+        "keywords": [
+          "skills",
+          "manager",
+          "library",
+          "local",
+          "agents"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.5.30",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.1 <0.5.0-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-pocket",
+      "title": "DSH Pocket (Phone Remote)",
+      "description": "Scan a QR code from your phone to control and monitor your computer DeepSeek Harness session over LAN or secure relay.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE4MTgxYiIvPjxyZWN0IHg9IjIxIiB5PSIxMiIgd2lkdGg9IjIyIiBoZWlnaHQ9IjQwIiByeD0iNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTRlNGU3IiBzdHJva2Utd2lkdGg9IjMuNSIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iNDQiIHI9IjIuNSIgZmlsbD0iI2U0ZTRlNyIvPjwvc3ZnPg==",
+      "author": "shaobeichen",
+      "homepage": "https://github.com/shaobeichen/dsh-pocket",
+      "repository": {
+        "url": "https://github.com/shaobeichen/dsh-pocket"
+      },
+      "metadata": {
+        "category": "remote",
+        "keywords": [
+          "mobile",
+          "phone",
+          "qr",
+          "remote",
+          "sync"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.16.3",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@xmanrui/dsh-im",
+      "title": "IM Channel Bridge",
+      "description": "Connect Telegram, WhatsApp, Slack, Discord, WeChat, Lark, DingTalk, QQ, and Matrix bots directly to DeepSeek Harness.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE4MTgxYiIvPjxyZWN0IHg9IjIxIiB5PSIxMiIgd2lkdGg9IjIyIiBoZWlnaHQ9IjQwIiByeD0iNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTRlNGU3IiBzdHJva2Utd2lkdGg9IjMuNSIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iNDQiIHI9IjIuNSIgZmlsbD0iI2U0ZTRlNyIvPjwvc3ZnPg==",
+      "author": "xmanrui",
+      "homepage": "https://github.com/xmanrui/dsh-im#readme",
+      "repository": {
+        "url": "https://github.com/xmanrui/dsh-im"
+      },
+      "metadata": {
+        "category": "remote",
+        "keywords": [
+          "telegram",
+          "whatsapp",
+          "slack",
+          "discord",
+          "im",
+          "chat"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "5.16.2",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@goodandready/dsh-plugin-notify",
+      "title": "Turn Notifications & Chimes",
+      "description": "Audio chimes, cross-session toasts, desktop push notifications, IM webhooks, and PWA alerts when long tasks finish.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE4MTgxYiIvPjxyZWN0IHg9IjIxIiB5PSIxMiIgd2lkdGg9IjIyIiBoZWlnaHQ9IjQwIiByeD0iNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTRlNGU3IiBzdHJva2Utd2lkdGg9IjMuNSIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iNDQiIHI9IjIuNSIgZmlsbD0iI2U0ZTRlNyIvPjwvc3ZnPg==",
+      "author": "GooDAnDReaDY",
+      "homepage": "https://github.com/GooDAnDReaDY/dsh-plugin-notify#readme",
+      "repository": {
+        "url": "https://github.com/GooDAnDReaDY/dsh-plugin-notify"
+      },
+      "metadata": {
+        "category": "remote",
+        "keywords": [
+          "notify",
+          "alerts",
+          "push",
+          "audio",
+          "webhooks"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.4.19",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@michengai/dsh-automation",
+      "title": "Scheduled Automations",
+      "description": "Schedule and run recurring coding or operations tasks automatically in isolated DeepSeek Harness sessions.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE3MTcxNyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMjAiIHI9IjYiIGZpbGw9IiNmNWY1ZjUiLz48Y2lyY2xlIGN4PSIxOSIgY3k9IjQxIiByPSI1IiBmaWxsPSIjYTNhM2EzIi8+PGNpcmNsZSBjeD0iNDUiIGN5PSI0MSIgcj0iNSIgZmlsbD0iI2EzYTNhMyIvPjxwYXRoIGQ9Ik0yOSAyNWwtNyAxMU0zNSAyNWw3IDExIiBzdHJva2U9IiM3MzczNzMiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+",
+      "author": "MichengAI",
+      "homepage": "https://github.com/MichengAI/dsh-automation#readme",
+      "repository": {
+        "url": "https://github.com/MichengAI/dsh-automation"
+      },
+      "metadata": {
+        "category": "automation",
+        "keywords": [
+          "schedule",
+          "cron",
+          "automation",
+          "tasks",
+          "background"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.2.6",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.1 <0.5.0-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@aiwayds/dsh-subagent-registry",
+      "title": "Custom Subagent Registry",
+      "description": "Register ~/.dsh/agents/*.md markdown specialists as callable DeepSeek Harness subagents with background dispatch and follow-ups.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE3MTcxNyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMjAiIHI9IjYiIGZpbGw9IiNmNWY1ZjUiLz48Y2lyY2xlIGN4PSIxOSIgY3k9IjQxIiByPSI1IiBmaWxsPSIjYTNhM2EzIi8+PGNpcmNsZSBjeD0iNDUiIGN5PSI0MSIgcj0iNSIgZmlsbD0iI2EzYTNhMyIvPjxwYXRoIGQ9Ik0yOSAyNWwtNyAxMU0zNSAyNWw3IDExIiBzdHJva2U9IiM3MzczNzMiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+",
+      "author": "fliu56",
+      "homepage": "https://github.com/fan56/dsh-subagent-registry",
+      "repository": {
+        "url": "https://github.com/fan56/dsh-subagent-registry"
+      },
+      "metadata": {
+        "category": "automation",
+        "keywords": [
+          "subagents",
+          "custom",
+          "agents",
+          "markdown",
+          "delegation"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.31.0",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
           }
         }
       ]
@@ -464,7 +1141,7 @@
         "url": "https://github.com/nanmicoder/dsh-agent-teams"
       },
       "metadata": {
-        "category": "community",
+        "category": "automation",
         "keywords": [
           "multi-agent",
           "teams",
@@ -479,12 +1156,49 @@
       "versions": [
         {
           "version": "0.1.34",
-          "publishTimestamp": 1798619893,
+          "publishTimestamp": 1798620265,
           "source": {
             "type": "npm"
           },
           "engines": {
             "dsh": ">=0.1.2-alpha.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-ops",
+      "title": "DSH Native Ops Tools",
+      "description": "Fast native file and PTC runtime tools tuned for DeepSeek Harness on Windows x64, macOS arm64, and Linux x64.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE0IiB5PSIzNCIgd2lkdGg9IjgiIGhlaWdodD0iMTYiIHJ4PSIyIiBmaWxsPSIjMzhiZGY4Ii8+PHJlY3QgeD0iMjgiIHk9IjIyIiB3aWR0aD0iOCIgaGVpZ2h0PSIyOCIgcng9IjIiIGZpbGw9IiM4MThjZjgiLz48cmVjdCB4PSI0MiIgeT0iMTQiIHdpZHRoPSI4IiBoZWlnaHQ9IjM2IiByeD0iMiIgZmlsbD0iI2E3OGJmYSIvPjwvc3ZnPg==",
+      "author": "T-Auto",
+      "homepage": "https://github.com/T-Auto/dsh-ops#readme",
+      "repository": {
+        "url": "https://github.com/T-Auto/dsh-ops"
+      },
+      "metadata": {
+        "category": "performance",
+        "keywords": [
+          "windows",
+          "native",
+          "fast",
+          "files",
+          "shell",
+          "ops"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.5.13",
+          "publishTimestamp": 1798620265,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.4.0-rc.1"
           }
         }
       ]
