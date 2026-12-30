@@ -373,7 +373,20 @@ function splitIntoTypingChunks(text, wordsPerChunk = 3) {
   return chunks
 }
 
-function defaultExecAgentBrowser({ port, args, timeoutMs = 20000 }) {
+let globalAgentBrowserCache = null
+
+function hasGlobalAgentBrowser() {
+  if (globalAgentBrowserCache !== null) return globalAgentBrowserCache
+  const probe = spawnSync(process.platform === 'win32' ? 'where.exe' : 'which', ['agent-browser'], {
+    stdio: 'ignore',
+    shell: false,
+    windowsHide: true,
+  })
+  globalAgentBrowserCache = probe.status === 0
+  return globalAgentBrowserCache
+}
+
+function defaultExecAgentBrowser({ port, args, timeoutMs = 25000 }) {
   const fullArgs = ['--cdp', String(port), ...args]
   const entryJs = resolveAgentBrowserEntry()
   if (entryJs) {
@@ -394,16 +407,55 @@ function defaultExecAgentBrowser({ port, args, timeoutMs = 20000 }) {
 
   const binName = process.platform === 'win32' ? 'agent-browser.cmd' : 'agent-browser'
   const localBin = path.join(REPO_ROOT, 'node_modules', '.bin', binName)
-  const useLocal = fs.existsSync(localBin)
-  const command = useLocal ? localBin : 'agent-browser'
-  const res = spawnSync(command, fullArgs, {
-    cwd: process.cwd(),
-    encoding: 'utf8',
-    timeout: timeoutMs,
-    shell: process.platform === 'win32',
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  if (fs.existsSync(localBin)) {
+    const res = spawnSync(localBin, fullArgs, {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      timeout: timeoutMs,
+      shell: process.platform === 'win32',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    return {
+      status: res.status ?? (res.error ? 1 : 0),
+      stdout: String(res.stdout || ''),
+      stderr: String(res.stderr || (res.error ? res.error.message : '')),
+    }
+  }
+
+  if (hasGlobalAgentBrowser()) {
+    const res = spawnSync('agent-browser', fullArgs, {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      timeout: timeoutMs,
+      shell: process.platform === 'win32',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    return {
+      status: res.status ?? (res.error ? 1 : 0),
+      stdout: String(res.stdout || ''),
+      stderr: String(res.stderr || (res.error ? res.error.message : '')),
+    }
+  }
+
+  const res =
+    process.platform === 'win32'
+      ? spawnSync('cmd.exe', ['/d', '/s', '/c', 'npx', '-y', 'agent-browser@latest', ...fullArgs], {
+          cwd: process.cwd(),
+          encoding: 'utf8',
+          timeout: Math.max(timeoutMs, 30000),
+          shell: false,
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        })
+      : spawnSync('npx', ['-y', 'agent-browser@latest', ...fullArgs], {
+          cwd: process.cwd(),
+          encoding: 'utf8',
+          timeout: Math.max(timeoutMs, 30000),
+          shell: false,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        })
   return {
     status: res.status ?? (res.error ? 1 : 0),
     stdout: String(res.stdout || ''),

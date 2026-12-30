@@ -84,32 +84,61 @@ function resolveAgentBrowserEntry() {
   return null
 }
 
+let globalAgentBrowserCache = null
+
+function hasGlobalAgentBrowser() {
+  if (globalAgentBrowserCache !== null) return globalAgentBrowserCache
+  const probe = spawnSync(process.platform === 'win32' ? 'where.exe' : 'which', ['agent-browser'], {
+    stdio: 'ignore',
+    shell: false,
+    windowsHide: true,
+  })
+  globalAgentBrowserCache = probe.status === 0
+  return globalAgentBrowserCache
+}
+
 function runAgentBrowserProbe(port) {
+  const fullArgs = ['--cdp', String(port), 'tab', 'list']
   const entryJs = resolveAgentBrowserEntry()
   try {
+    let res
     if (entryJs) {
-      const res = spawnSync(process.execPath, [entryJs, '--cdp', String(port), 'tab', 'list'], {
+      res = spawnSync(process.execPath, [entryJs, ...fullArgs], {
         cwd: process.cwd(),
         encoding: 'utf8',
-        timeout: 8000,
+        timeout: 25000,
         shell: false,
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       })
-      const combined = `${res.stdout || ''}\n${res.stderr || ''}`.trim()
-      return {
-        cliOk: res.status === 0,
-        cliOutputTail: combined.split(/\r?\n/).slice(-6).join('\n'),
-      }
+    } else if (hasGlobalAgentBrowser()) {
+      res = spawnSync('agent-browser', fullArgs, {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+        timeout: 25000,
+        shell: process.platform === 'win32',
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } else {
+      res =
+        process.platform === 'win32'
+          ? spawnSync('cmd.exe', ['/d', '/s', '/c', 'npx', '-y', 'agent-browser@latest', ...fullArgs], {
+              cwd: process.cwd(),
+              encoding: 'utf8',
+              timeout: 25000,
+              shell: false,
+              windowsHide: true,
+              stdio: ['ignore', 'pipe', 'pipe'],
+            })
+          : spawnSync('npx', ['-y', 'agent-browser@latest', ...fullArgs], {
+              cwd: process.cwd(),
+              encoding: 'utf8',
+              timeout: 25000,
+              shell: false,
+              stdio: ['ignore', 'pipe', 'pipe'],
+            })
     }
-    const res = spawnSync('agent-browser', ['--cdp', String(port), 'tab', 'list'], {
-      cwd: process.cwd(),
-      encoding: 'utf8',
-      timeout: 8000,
-      shell: process.platform === 'win32',
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
     const combined = `${res.stdout || ''}\n${res.stderr || ''}`.trim()
     return {
       cliOk: res.status === 0,

@@ -4,7 +4,7 @@ A lean, zero-build **4-plugin pack** for the official stock [DeepSeek Harness (D
 
 No custom harness fork, no PowerShell installer scripts, no repo clone required, and no baked-in folder architecture. Install and update directly inside official DeepSeek Harness.
 
-## Included Plugins (`v0.2.1`)
+## Included Plugins
 
 | Plugin | What It Does |
 |---|---|
