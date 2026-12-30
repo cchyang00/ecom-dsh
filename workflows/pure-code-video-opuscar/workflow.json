@@ -1,0 +1,110 @@
+{
+  "id": "pure-code-video-opuscar",
+  "name": "Pure-Code Animated Video (Lemo-Opuscar)",
+  "description": "Produce animated ads and explainer films entirely in code at $0 video credits using the 99 visual styles from lemomo-ai/lemo-opuscar, Gemini 4 Neon direction, dsh-video-lens frame/audio QA, and mechanical MP4 validation.",
+  "accent": "#7c3aed",
+  "updatedAt": "2026-12-30T14:35:00.000Z",
+  "nodes": [
+    {
+      "id": "creative-brief",
+      "type": "trigger",
+      "title": "Creative Brief & Style",
+      "subtitle": "Hook, style slug, ratio, voiceover",
+      "x": 60,
+      "y": 155,
+      "config": {
+        "instructions": "Lock the story hook, product focus, chosen Lemo-Opuscar style slug from the 99 styles (for example printed-long-take, hd-2d, vintage-collage, teardown, dark-documentary, or blueprint), aspect ratio (9:16 at 720x1280 or 1080x1920 for Meta Ads, or 16:9), optional local voiceover .wav path, and output folder outputs/opuscar/<slug>/.",
+        "expectedOutput": "Locked brief with style slug, aspect ratio, duration goal, optional voiceover path, and output folder."
+      }
+    },
+    {
+      "id": "load-style-recipe",
+      "type": "skill",
+      "title": "Load Style Recipe",
+      "subtitle": "Lemo-Opuscar locked invariants",
+      "x": 340,
+      "y": 155,
+      "config": {
+        "skillRef": "lemo-opuscar",
+        "toolHint": "lemo-opuscar ($LIB/AGENTS.md, styles/<slug>/STYLE.md)",
+        "instructions": "Locate the local lemo-opuscar library (C:/Users/Cha Yang/Documents/HustleDojo/.agents/skills/lemo-opuscar/ or a local clone of https://github.com/lemomo-ai/lemo-opuscar). Read AGENTS.md and styles/<slug>/STYLE.md to lock color palette, typography, camera grammar, texture, and motion rules. Never modify $LIB/core/ or $LIB/styles/ directly.",
+        "expectedOutput": "Locked visual style rules and render command parameters."
+      }
+    },
+    {
+      "id": "direct-and-code",
+      "type": "antigravity",
+      "title": "Code & Render Film",
+      "subtitle": "Canvas/WebGL/Three.js via Neon",
+      "x": 620,
+      "y": 155,
+      "config": {
+        "agyModel": "gemini-4-neon-high",
+        "agyMode": "auto",
+        "toolHint": "antigravity_acp_run, antigravity_run",
+        "instructions": "Build editable animation source code inside outputs/opuscar/<slug>/ matching the locked style invariants. Wire any provided local voiceover at natural 1.000x pacing (no forced speedup). Render via node core/render/video.mjs <projectDir> --fps 24 --workers 3 --size 720x1280 --out outputs/opuscar/<slug>/final.mp4 (or 1080x1920 when requested).",
+        "expectedOutput": "Editable code project plus rendered MP4 saved at outputs/opuscar/<slug>/final.mp4."
+      }
+    },
+    {
+      "id": "video-lens-qa",
+      "type": "skill",
+      "title": "Video Lens QA",
+      "subtitle": "Frame sampling + audio check",
+      "x": 900,
+      "y": 155,
+      "config": {
+        "toolHint": "video_probe, video_analyze",
+        "instructions": "Run dsh-video-lens (video_probe and video_analyze) on the rendered MP4 to inspect scene-sampled frames, text legibility, pacing, motion smoothness, visual glitches, and audio sync. If any defect appears, fix the animation source code and re-render before passing.",
+        "expectedOutput": "QA notes confirming clean frames, legible text, smooth motion, and synced audio."
+      }
+    },
+    {
+      "id": "validate-mp4",
+      "type": "validate",
+      "title": "Validate Rendered MP4",
+      "subtitle": "Magic bytes, ratio, duration",
+      "x": 1180,
+      "y": 155,
+      "config": {
+        "validatorScript": "node workflows/pure-code-video-opuscar/validate-render.mjs outputs/opuscar/<slug>/final.mp4 --ratio 9:16 --min-seconds 3",
+        "toolHint": "validate-render.mjs",
+        "instructions": "Run validate-render.mjs on final.mp4 matching the requested aspect ratio (add --require-audio when a voiceover or music bed was requested). Confirm real MP4 ftyp bytes, non-zero size, valid video stream, correct ratio, and minimum duration with exit code 0.",
+        "expectedOutput": "JSON validation receipt with ok: true and real stream metadata."
+      }
+    },
+    {
+      "id": "review-render",
+      "type": "approval",
+      "title": "Owner Review Gate",
+      "subtitle": "Approve before publish or batch",
+      "x": 1460,
+      "y": 155,
+      "config": {
+        "requireApproval": true,
+        "instructions": "Present the rendered MP4 path, editable code folder, and Video Lens QA notes to the owner. Pause for explicit yes before uploading, publishing, or generating hook variations.",
+        "expectedOutput": "Explicit owner review decision."
+      }
+    },
+    {
+      "id": "deliver-film",
+      "type": "output",
+      "title": "Deliver Film & Code",
+      "subtitle": "MP4 path, source, style memory",
+      "x": 1740,
+      "y": 155,
+      "config": {
+        "instructions": "Deliver clickable paths to final.mp4 and the editable animation code folder. Record winning style choices and hook pacing notes into dsh-mnemon memory.",
+        "expectedOutput": "Plain-English delivery summary with verified local paths."
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e-1", "from": "creative-brief", "to": "load-style-recipe" },
+    { "id": "e-2", "from": "load-style-recipe", "to": "direct-and-code" },
+    { "id": "e-3", "from": "direct-and-code", "to": "video-lens-qa" },
+    { "id": "e-4", "from": "video-lens-qa", "to": "validate-mp4" },
+    { "id": "e-5", "from": "validate-mp4", "to": "review-render", "label": "Pass" },
+    { "id": "e-6", "from": "review-render", "to": "deliver-film", "label": "Approved" }
+  ]
+}

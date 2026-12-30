@@ -85,6 +85,13 @@ Every community plugin below is live-verified on stock `@deepseek-ai/dsh@0.4.0-r
   - `@nanmicoder/dsh-agent-teams@0.1.34`: Multi-agent captain, members, task dependencies, and live tree monitor.
   - `dsh-ops@0.5.13`: Fast native file and PTC runtime tools for Windows, macOS, and Linux (requires Node 24+).
 
+## Built-In Visual Workflows (`workflows/`)
+
+- **Daily Meta Ads & Shopify Ops** (`daily-meta-shopify-ops`): Pull matching Shopify sales and ALL paginated active Meta Ads metrics via Composio, diagnose blended MER and winners/bleeders with Gemini 4 Neon, run hard math validation (`validate-ops-report.mjs`), pause for explicit owner approval before any live ad edits, then verify after applying.
+- **Pure-Code Animated Video (Lemo-Opuscar)** (`pure-code-video-opuscar`): Produce animated ads and explainer films entirely in code at $0 video credits using the 99 styles from `lemomo-ai/lemo-opuscar`, Gemini 4 Neon direction, `dsh-video-lens` frame/audio QA, and mechanical MP4 validation (`validate-render.mjs`).
+- **Google Flow Image & Video** (`google-flow-media`): Human-paced image and 360p draft video generation inside the single attached Main Browser with cooldown checks and temp upload safety.
+- **Research to Action** (`research-to-action`): Live browser research, Composio context pull, Gemini 4 Neon synthesis, hard validation, and human approval gate.
+
 ## Full Capabilities (No Permission Prompts)
 
 `scripts/dsh.mjs` sets `DSH_PERMISSION_MODE=danger-full-access` automatically so stock DSH starts in **Full Access** (`approval: never`). To run the global `dsh` command with full access from any terminal:

@@ -223,12 +223,119 @@ const comboCompiled = wfCompiler.compileWorkflowBlueprint({
 assert.equal(comboCompiled.ok, true)
 assert.ok(comboCompiled.markdown.includes('antigravity_run'))
 assert.ok(comboCompiled.markdown.includes('codex_review'))
-for (const wfId of ['google-flow-media', 'research-to-action']) {
+for (const wfId of ['google-flow-media', 'research-to-action', 'daily-meta-shopify-ops', 'pure-code-video-opuscar']) {
   const raw = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'workflows', wfId, 'workflow.json'), 'utf8'))
   const res = wfCompiler.compileWorkflowBlueprint(raw)
   assert.equal(res.ok, true, `Starter workflow ${wfId} failed compile`)
+  assert.equal(res.warnings.length, 0, `Workflow ${wfId} has warnings: ${res.warnings.join('; ')}`)
 }
-console.log('  OK: Workflows compile Antigravity, Codex, and starter blueprints cleanly')
+const { validateOpsReport } = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'workflows', 'daily-meta-shopify-ops', 'validate-ops-report.mjs')).href
+)
+const validOps = validateOpsReport(
+  JSON.stringify({
+    store: 'demo-store',
+    dateWindow: 'yesterday',
+    timezone: 'America/Chicago',
+    currency: 'USD',
+    generatedAt: '2026-12-30T14:00:00Z',
+    shopify: { dateRange: { start: '2026-12-29', end: '2026-12-29' }, netSales: 1200, orders: 20, aov: 60 },
+    metaAds: {
+      dateRange: { start: '2026-12-29', end: '2026-12-29' },
+      totalSpend: 400,
+      purchases: 10,
+      purchaseValue: 1000,
+      reportedRoas: 2.5,
+      cpa: 40,
+    },
+    blended: { mer: 3.0 },
+    campaigns: [
+      { id: 'c1', name: 'Prospecting Broad', status: 'ACTIVE', spend: 250 },
+      { id: 'c2', name: 'Retargeting Dynamic', status: 'ACTIVE', spend: 150 },
+    ],
+    proposedActions: [
+      {
+        targetType: 'campaign',
+        targetId: 'c1',
+        targetName: 'Prospecting Broad',
+        action: 'increase_budget',
+        currentValue: 250,
+        proposedValue: 300,
+        reason: 'Blended MER 3.0x above target.',
+        requiresApproval: true,
+      },
+    ],
+  }),
+)
+assert.equal(validOps.ok, true, `Valid ops report failed: ${validOps.errors.join('; ')}`)
+const badOps = validateOpsReport(
+  JSON.stringify({
+    store: 'demo-store',
+    dateWindow: 'yesterday',
+    timezone: 'America/Chicago',
+    currency: 'USD',
+    generatedAt: '2026-12-30T14:00:00Z',
+    shopify: { dateRange: { start: '2026-12-28', end: '2026-12-29' }, netSales: 1200, orders: 20, aov: 60 },
+    metaAds: {
+      dateRange: { start: '2026-12-29', end: '2026-12-29' },
+      totalSpend: 400,
+      purchases: 10,
+      purchaseValue: 1000,
+      reportedRoas: 2.5,
+      cpa: 40,
+    },
+    blended: { mer: 9.9 },
+    campaigns: [{ id: 'c1', name: 'Leak shpat_1234567890abcdef', status: 'ACTIVE', spend: 400 }],
+    proposedActions: [
+      {
+        targetType: 'campaign',
+        targetId: 'c1',
+        targetName: 'Prospecting',
+        action: 'pause',
+        currentValue: 'ACTIVE',
+        proposedValue: 'PAUSED',
+        reason: 'High CPA',
+        requiresApproval: false,
+      },
+    ],
+  }),
+)
+assert.equal(badOps.ok, false, 'Bad ops report must fail validation')
+assert.ok(badOps.errors.some((e) => e.includes('mismatch') && e.includes('start')), 'Must catch date start mismatch')
+assert.ok(badOps.errors.some((e) => e.includes('blended.mer')), 'Must catch wrong MER math')
+assert.ok(badOps.errors.some((e) => e.includes('Shopify token')), 'Must catch leaked shpat_ token')
+assert.ok(badOps.errors.some((e) => e.includes('requiresApproval')), 'Must catch live write missing requiresApproval')
+
+const { validateRenderResult } = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'workflows', 'pure-code-video-opuscar', 'validate-render.mjs')).href
+)
+const validRender = validateRenderResult({
+  filePath: 'outputs/opuscar/teardown/final.mp4',
+  sizeBytes: 250_000,
+  headerHex: '000000206674797069736f6d00000200',
+  probe: {
+    streams: [{ codec_type: 'video', width: 720, height: 1280, duration: '12.0' }],
+    format: { duration: '12.0' },
+  },
+  expectedRatio: '9:16',
+  minSeconds: 3,
+})
+assert.equal(validRender.ok, true, `Valid render failed: ${validRender.errors.join('; ')}`)
+const badRender = validateRenderResult({
+  filePath: 'outputs/opuscar/teardown/bad.mp4',
+  sizeBytes: 250_000,
+  headerHex: 'deadbeefcafebabe0000000000000000',
+  probe: {
+    streams: [{ codec_type: 'video', width: 1920, height: 1080, duration: '12.0' }],
+    format: { duration: '12.0' },
+  },
+  expectedRatio: '9:16',
+  minSeconds: 3,
+})
+assert.equal(badRender.ok, false, 'Bad render must fail validation')
+assert.ok(badRender.errors.some((e) => e.includes('ftyp')), 'Must catch invalid MP4 magic header')
+assert.ok(badRender.errors.some((e) => e.includes('Aspect ratio')), 'Must catch aspect ratio mismatch')
+console.log('  OK: Workflows compile Antigravity, Codex, 4 starter workflows, and both hard validator scripts cleanly')
 
 console.log('\n=== 5. ecom-dsh-antigravity verification (CLI + native ACP) ===')
 const agyMod = await import(
