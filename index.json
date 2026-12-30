@@ -1,17 +1,26 @@
 {
   "format": 1,
   "title": "Ecom DSH Plugin Pack",
-  "description": "Lean 4-plugin pack for official DeepSeek Harness: Composio OAuth, Single Attached Persistent Agent Browser, Visual Workflows, and Official Antigravity CLI Connector.",
+  "description": "Lean zero-build plugin pack for official DeepSeek Harness 0.4.x: Composio OAuth, Single Attached Browser, Visual Workflows, Antigravity (CLI + ACP), Codex, Designer Themes, Smart Auto-Compaction, plus verified dsh-plugin.org picks.",
   "metadata": {
     "categories": {
       "connectors": {
         "title": "Connectors"
       },
+      "models": {
+        "title": "Models & AI"
+      },
       "automation": {
         "title": "Automation"
       },
-      "models": {
-        "title": "Models & AI"
+      "appearance": {
+        "title": "Appearance"
+      },
+      "performance": {
+        "title": "Context & Speed"
+      },
+      "community": {
+        "title": "Community Picks"
       }
     },
     "labels": {
@@ -23,6 +32,9 @@
       },
       "no-build": {
         "title": "Zero Build"
+      },
+      "community": {
+        "title": "dsh-plugin.org"
       }
     }
   },
@@ -59,11 +71,11 @@
       "versions": [
         {
           "version": "0.2.1",
-          "publishTimestamp": 1798609878,
+          "publishTimestamp": 1798618948,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "448985ed30489c61c8ae2a1473a98ce1e660f0b8",
+            "commit": "c044526d42b0fee28675ace0e81f942814c93b3f",
             "path": "packages/ecom-plugin-composio"
           },
           "engines": {
@@ -102,11 +114,11 @@
       "versions": [
         {
           "version": "0.2.2",
-          "publishTimestamp": 1798609878,
+          "publishTimestamp": 1798618948,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "448985ed30489c61c8ae2a1473a98ce1e660f0b8",
+            "commit": "c044526d42b0fee28675ace0e81f942814c93b3f",
             "path": "packages/ecom-plugin-browser"
           },
           "engines": {
@@ -118,7 +130,7 @@
     {
       "name": "ecom-dsh-workflows",
       "title": "Visual Workflows",
-      "description": "Visual n8n-style workflow builder for DeepSeek Harness: connect Composio apps, Persistent Browser, Computer Use, Antigravity (Neon), validator gates, and human approvals.",
+      "description": "Visual n8n-style workflow builder for DeepSeek Harness: connect Composio apps, Persistent Browser, Computer Use, Antigravity (Neon / ACP), Codex, validator gates, and human approvals.",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCIgZmlsbD0ibm9uZSI+CiAgPHJlY3QgeD0iMTQiIHk9IjE0IiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI0IiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM2NDc0OEIiIHN0cm9rZS13aWR0aD0iMyIvPgogIDxyZWN0IHg9IjMwIiB5PSIzNCIgd2lkdGg9IjI2IiBoZWlnaHQ9IjI0IiByeD0iNyIgZmlsbD0iI0ZGRkZGRiIvPgogIDxyZWN0IHg9IjcyIiB5PSIzNCIgd2lkdGg9IjI2IiBoZWlnaHQ9IjI0IiByeD0iNyIgZmlsbD0iI0UyRThGMCIvPgogIDxyZWN0IHg9IjcyIiB5PSI3MCIgd2lkdGg9IjI2IiBoZWlnaHQ9IjI0IiByeD0iNyIgZmlsbD0iI0ZGRkZGRiIvPgogIDxwYXRoIGQ9Ik01NiA0Nkg3MiIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik02NCA0NlY3NEM2NCA3OC40IDY3LjYgODIgNzIgODIiIHN0cm9rZT0iI0NCRDVFMSIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==",
       "author": "cchyang00",
       "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-workflows",
@@ -134,6 +146,7 @@
           "mind-map",
           "automation",
           "antigravity",
+          "codex",
           "composio"
         ],
         "labels": [
@@ -143,12 +156,12 @@
       },
       "versions": [
         {
-          "version": "0.2.1",
-          "publishTimestamp": 1798609878,
+          "version": "0.2.2",
+          "publishTimestamp": 1798618948,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "448985ed30489c61c8ae2a1473a98ce1e660f0b8",
+            "commit": "c044526d42b0fee28675ace0e81f942814c93b3f",
             "path": "packages/ecom-workflows"
           },
           "engines": {
@@ -159,8 +172,8 @@
     },
     {
       "name": "ecom-dsh-antigravity",
-      "title": "Antigravity Connector",
-      "description": "Official Google Antigravity CLI (agy) connector for DeepSeek Harness: call Gemini 4 Neon, Carbon, and Orchestrator directly from chats and workflows with zero OAuth proxies.",
+      "title": "Antigravity Connector (CLI + ACP)",
+      "description": "Official Google Antigravity CLI (agy) and native ACP (agy acp --stdio) connector for DeepSeek Harness: call Gemini 4 Neon, Carbon, and Orchestrator with persistent sessions and zero OAuth proxies.",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCIgZmlsbD0ibm9uZSI+CiAgPHJlY3QgeD0iMTQiIHk9IjE0IiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI0IiBmaWxsPSIjMTExODI3IiBzdHJva2U9IiMzNzQxNTEiIHN0cm9rZS13aWR0aD0iMyIvPgogIDxlbGxpcHNlIGN4PSI2NCIgY3k9IjY0IiByeD0iMzQiIHJ5PSIxNCIgdHJhbnNmb3JtPSJyb3RhdGUoLTI4IDY0IDY0KSIgc3Ryb2tlPSIjOUNBM0FGIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik02NCAzNEw3MS4yIDU2LjhMOTQgNjRMNzEuMiA3MS4yTDY0IDk0TDU2LjggNzEuMkwzNCA2NEw1Ni44IDU2LjhMNjQgMzRaIiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo=",
       "author": "cchyang00",
       "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-antigravity",
@@ -173,11 +186,12 @@
         "keywords": [
           "antigravity",
           "agy",
+          "acp",
           "gemini",
           "neon",
           "carbon",
           "orchestrator",
-          "cli"
+          "subagent"
         ],
         "labels": [
           "official",
@@ -186,16 +200,290 @@
       },
       "versions": [
         {
-          "version": "0.2.1",
-          "publishTimestamp": 1798609878,
+          "version": "0.3.0",
+          "publishTimestamp": 1798618948,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "448985ed30489c61c8ae2a1473a98ce1e660f0b8",
+            "commit": "c044526d42b0fee28675ace0e81f942814c93b3f",
             "path": "packages/ecom-plugin-antigravity"
           },
           "engines": {
             "dsh": ">=0.3.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ecom-dsh-codex",
+      "title": "Codex Connector",
+      "description": "Official OpenAI Codex CLI connector for DeepSeek Harness: call codex exec, review, multi-turn resume, and native subagent delegation using your existing Codex sign-in.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzExMTgyNyIvPgogIDxwYXRoIGQ9Ik0xOCAyMmwxMCAxMC0xMCAxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZjlmYWZiIiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPGxpbmUgeDE9IjMzIiB5MT0iNDIiIHgyPSI0NiIgeTI9IjQyIiBzdHJva2U9IiNmOWZhZmIiIHN0cm9rZS13aWR0aD0iNC41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSI0NiIgY3k9IjIxIiByPSI0IiBmaWxsPSIjOTRhM2I4Ii8+Cjwvc3ZnPgo=",
+      "author": "cchyang00",
+      "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-codex",
+      "repository": {
+        "url": "https://github.com/cchyang00/ecom-dsh",
+        "directory": "packages/ecom-plugin-codex"
+      },
+      "metadata": {
+        "category": "models",
+        "keywords": [
+          "codex",
+          "openai",
+          "cli",
+          "review",
+          "resume",
+          "subagent"
+        ],
+        "labels": [
+          "official",
+          "no-build"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1798618948,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/cchyang00/ecom-dsh",
+            "commit": "c044526d42b0fee28675ace0e81f942814c93b3f",
+            "path": "packages/ecom-plugin-codex"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ecom-dsh-themes",
+      "title": "Designer Themes",
+      "description": "Curated light and dark designer themes plus accent color swatches for DeepSeek Harness, built natively on semantic --dsw-alias-* tokens with zero layout hacks.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMWUyZSIvPgogIDxjaXJjbGUgY3g9IjI0IiBjeT0iMjQiIHI9IjkiIGZpbGw9IiM3YWEyZjciLz4KICA8Y2lyY2xlIGN4PSI0MCIgY3k9IjI0IiByPSI5IiBmaWxsPSIjY2JhNmY3Ii8+CiAgPGNpcmNsZSBjeD0iMjQiIGN5PSI0MCIgcj0iOSIgZmlsbD0iIzY4YjY4NCIvPgogIDxjaXJjbGUgY3g9IjQwIiBjeT0iNDAiIHI9IjkiIGZpbGw9IiNkOTliNTIiLz4KPC9zdmc+Cg==",
+      "author": "cchyang00",
+      "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-themes",
+      "repository": {
+        "url": "https://github.com/cchyang00/ecom-dsh",
+        "directory": "packages/ecom-plugin-themes"
+      },
+      "metadata": {
+        "category": "appearance",
+        "keywords": [
+          "themes",
+          "dark-mode",
+          "light-mode",
+          "tokyo-night",
+          "catppuccin",
+          "accent",
+          "palette"
+        ],
+        "labels": [
+          "official",
+          "no-build"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1798618948,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/cchyang00/ecom-dsh",
+            "commit": "c044526d42b0fee28675ace0e81f942814c93b3f",
+            "path": "packages/ecom-plugin-themes"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ecom-dsh-compaction",
+      "title": "Smart Auto-Compaction",
+      "description": "High-efficiency 2-stage auto-compaction for DeepSeek Harness: zero-LLM proactive tool-result micro-pruning, stale read deduplication, and early smart-threshold compaction (default 35% / 350k) with tunable presets.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE4MTgxYiIvPgogIDxwYXRoIGQ9Ik0yMCAxOGwxMiA4IDEyLTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2Y0ZjRmNSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNMTggMzJoMjgiIHN0cm9rZT0iI2ExYTFhYSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJNMjAgNDZsMTItOCAxMiA4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmNGY0ZjUiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=",
+      "author": "cchyang00",
+      "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-compaction",
+      "repository": {
+        "url": "https://github.com/cchyang00/ecom-dsh",
+        "directory": "packages/ecom-plugin-compaction"
+      },
+      "metadata": {
+        "category": "performance",
+        "keywords": [
+          "compaction",
+          "tokens",
+          "context",
+          "pruner",
+          "memory",
+          "efficiency",
+          "350k"
+        ],
+        "labels": [
+          "official",
+          "no-build"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1798618948,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/cchyang00/ecom-dsh",
+            "commit": "c044526d42b0fee28675ace0e81f942814c93b3f",
+            "path": "packages/ecom-plugin-compaction"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-context",
+      "title": "DSH Context Inspector",
+      "description": "Live context usage dashboard, token trends, file activity, and /context command to see exactly what fills every conversation.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE0IiB5PSIzNCIgd2lkdGg9IjgiIGhlaWdodD0iMTYiIHJ4PSIyIiBmaWxsPSIjMzhiZGY4Ii8+PHJlY3QgeD0iMjgiIHk9IjIyIiB3aWR0aD0iOCIgaGVpZ2h0PSIyOCIgcng9IjIiIGZpbGw9IiM4MThjZjgiLz48cmVjdCB4PSI0MiIgeT0iMTQiIHdpZHRoPSI4IiBoZWlnaHQ9IjM2IiByeD0iMiIgZmlsbD0iI2E3OGJmYSIvPjwvc3ZnPg==",
+      "author": "bowenliang123",
+      "homepage": "https://github.com/bowenliang123/dsh-context",
+      "repository": {
+        "url": "https://github.com/bowenliang123/dsh-context"
+      },
+      "metadata": {
+        "category": "community",
+        "keywords": [
+          "context",
+          "tokens",
+          "dashboard",
+          "inspector",
+          "dsh-plugin"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.101.3",
+          "publishTimestamp": 1798618948,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.4.0-rc.1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-better-sidebar",
+      "title": "Better Sidebar Workbench",
+      "description": "Upgrades the right sidebar into an editable file, terminal, Git, and subagent workbench with one-click fallback to official tabs.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE4MTgxYiIvPjxyZWN0IHg9IjEzIiB5PSIxNCIgd2lkdGg9IjM4IiBoZWlnaHQ9IjM2IiByeD0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTRlNGU3IiBzdHJva2Utd2lkdGg9IjMuNSIvPjxsaW5lIHgxPSIzNiIgeTE9IjE0IiB4Mj0iMzYiIHkyPSI1MCIgc3Ryb2tlPSIjZTRlNGU3IiBzdHJva2Utd2lkdGg9IjMuNSIvPjxyZWN0IHg9IjQwIiB5PSIyMSIgd2lkdGg9IjciIGhlaWdodD0iNCIgcng9IjEuNSIgZmlsbD0iIzk0YTNiOCIvPjxyZWN0IHg9IjQwIiB5PSIyOSIgd2lkdGg9IjciIGhlaWdodD0iNCIgcng9IjEuNSIgZmlsbD0iIzk0YTNiOCIvPjwvc3ZnPg==",
+      "author": "omdsh-dev",
+      "homepage": "https://github.com/omdsh-dev/dsh-better-sidebar",
+      "repository": {
+        "url": "https://github.com/omdsh-dev/dsh-better-sidebar"
+      },
+      "metadata": {
+        "category": "community",
+        "keywords": [
+          "sidebar",
+          "workbench",
+          "terminal",
+          "git",
+          "files",
+          "dsh-plugin"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.37.0",
+          "publishTimestamp": 1798618948,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.4.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-deja",
+      "title": "Deja-Vu Session Recall",
+      "description": "Local zero-cloud MCP memory and session history search across DSH, Codex, Claude Code, Cursor, OpenCode, and Gemini CLI.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMjkzYiIvPjxjaXJjbGUgY3g9IjI5IiBjeT0iMjkiIHI9IjExIiBmaWxsPSJub25lIiBzdHJva2U9IiNlMmU4ZjAiIHN0cm9rZS13aWR0aD0iNCIvPjxsaW5lIHgxPSIzNyIgeTE9IjM3IiB4Mj0iNDgiIHkyPSI0OCIgc3Ryb2tlPSIjZTJlOGYwIiBzdHJva2Utd2lkdGg9IjQuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+",
+      "author": "vshulcz",
+      "homepage": "https://github.com/vshulcz/deja-vu",
+      "repository": {
+        "url": "https://github.com/vshulcz/deja-vu"
+      },
+      "metadata": {
+        "category": "community",
+        "keywords": [
+          "memory",
+          "search",
+          "history",
+          "recall",
+          "mcp",
+          "local"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.26.3",
+          "publishTimestamp": 1798618948,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0-rc.2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@nanmicoder/dsh-agent-teams",
+      "title": "Agent Teams",
+      "description": "Multi-agent team collaboration (captain, members, task dependencies, messaging) driven by natural language with a live tree monitor.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE3MTcxNyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMjAiIHI9IjYiIGZpbGw9IiNmNWY1ZjUiLz48Y2lyY2xlIGN4PSIxOSIgY3k9IjQxIiByPSI1IiBmaWxsPSIjYTNhM2EzIi8+PGNpcmNsZSBjeD0iNDUiIGN5PSI0MSIgcj0iNSIgZmlsbD0iI2EzYTNhMyIvPjxwYXRoIGQ9Ik0yOSAyNWwtNyAxMU0zNSAyNWw3IDExIiBzdHJva2U9IiM3MzczNzMiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+",
+      "author": "nanmicoder",
+      "homepage": "https://github.com/nanmicoder/dsh-agent-teams",
+      "repository": {
+        "url": "https://github.com/nanmicoder/dsh-agent-teams"
+      },
+      "metadata": {
+        "category": "community",
+        "keywords": [
+          "multi-agent",
+          "teams",
+          "swarm",
+          "orchestration",
+          "dsh-plugin"
+        ],
+        "labels": [
+          "community"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.34",
+          "publishTimestamp": 1798618948,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.1.2-alpha.2"
           }
         }
       ]
