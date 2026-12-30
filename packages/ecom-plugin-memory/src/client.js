@@ -58,9 +58,9 @@ window.__ModuleLoader__.load({
         background: var(--dsw-alias-bg-base, #ffffff);
       }
       .em-pill-on {
-        color: var(--dsw-alias-state-success-primary, #059669);
-        border-color: rgba(16,185,129,0.35);
-        background: rgba(16,185,129,0.08);
+        color: var(--dsw-alias-label-primary, #111827);
+        border-color: var(--dsw-alias-border-l2, rgba(0,0,0,0.16));
+        background: var(--dsw-alias-bg-layer-2, #f3f4f6);
       }
       .em-dot {
         width: 7px;
@@ -212,9 +212,9 @@ window.__ModuleLoader__.load({
         background: rgba(220,38,38,0.06);
       }
       .em-banner-ok {
-        color: var(--dsw-alias-state-success-primary, #059669);
-        border-color: rgba(16,185,129,0.28);
-        background: rgba(16,185,129,0.06);
+        color: var(--dsw-alias-label-primary, #111827);
+        border-color: var(--dsw-alias-border-l2, rgba(0,0,0,0.14));
+        background: var(--dsw-alias-bg-layer-2, #f3f4f6);
       }
       .em-result {
         padding: 10px 12px;
@@ -600,13 +600,12 @@ window.__ModuleLoader__.load({
                 'button',
                 {
                   type: 'button',
-                  className: 'em-pill em-pill-toggle' + (autoOn ? ' em-pill-on' : ''),
+                  className: 'em-btn',
                   disabled: busy === 'toggle',
                   onClick: handleToggleAutoMemory,
                   title: 'Toggle automatic memory learning during conversations',
                 },
-                h('span', { className: 'em-dot', style: { background: autoOn ? '#059669' : '#9ca3af' } }),
-                'Auto-Memory: ' + (autoOn ? 'ON' : 'OFF'),
+                'Auto-Memory: ' + (autoOn ? 'On' : 'Off'),
               ),
               h('button', { type: 'button', className: 'em-btn', onClick: openSkill }, 'Playbook'),
               h(
@@ -624,7 +623,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'em-stats' },
-            h('span', { className: 'em-pill em-pill-on' }, 'Compaction-Proof'),
+            h('span', { className: 'em-pill' }, 'Compaction-Proof'),
             h('span', { className: 'em-pill' }, 'Global ' + (userText.length + memoryText.length) + ' / ' + (userLimit + memLimit)),
             h('span', { className: 'em-pill' }, projects.length + ' Project' + (projects.length === 1 ? '' : 's')),
             h('span', { className: 'em-pill' }, mergedBots.length + ' Bot' + (mergedBots.length === 1 ? '' : 's')),
@@ -924,7 +923,7 @@ window.__ModuleLoader__.load({
                     }),
                     h('input', {
                       className: 'em-input',
-                      placeholder: 'durable lesson or rule (no secrets)',
+                      placeholder: 'Durable lesson or rule...',
                       value: factValue,
                       onChange: (e) => setFactValue(e.target.value),
                     }),

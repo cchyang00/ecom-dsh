@@ -1325,7 +1325,7 @@ button[aria-label^='Context injection'],
 .eb-tk-card-top { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 .eb-tk-tools { font-size: 11px; color: var(--dsw-alias-label-tertiary, #9ca3af); }
 .eb-val-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16)); background: var(--dsw-alias-bg-layer-1, #f8f9fa); font-size: 12.5px; }
-.eb-val-pass { border-color: rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.06); }
+.eb-val-pass { border-color: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.14)); background: var(--dsw-alias-bg-layer-2, #f3f4f6); }
 .eb-val-fail { border-color: rgba(220, 38, 38, 0.3); background: rgba(220, 38, 38, 0.06); }
 .eb-hero-wrap {
   display: flex;
@@ -1471,7 +1471,7 @@ button[aria-label^='Context injection'],
           strokeWidth: 2.3,
           strokeLinecap: 'round',
           strokeLinejoin: 'round',
-          style: { flexShrink: 0, color: '#059669' },
+          style: { flexShrink: 0, color: 'var(--dsw-alias-label-secondary, #6b7280)' },
         },
         h('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' }),
         h('path', { d: 'm9 12 2 2 4-4' }),
@@ -2326,7 +2326,7 @@ button[aria-label^='Context injection'],
                     'div',
                     { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 } },
                     h('span', { className: 'eb-pill-meta' }, activeSkill.fromComposio ? 'Baked from Composio' : 'Source: ' + activeSkill.source),
-                    activeSkill.hardEnforced ? h('span', { className: 'eb-pill-meta', style: { color: '#059669' } }, 'Rule-Enforced') : null,
+                    activeSkill.hardEnforced ? h('span', { className: 'eb-pill-meta' }, 'Rule-Enforced') : null,
                   ),
                   h('pre', { className: 'eb-pre' }, activeSkill.found ? activeSkill.content || '(Empty SKILL.md)' : 'SKILL.md was not found in skill folders.'),
                 )
@@ -2794,7 +2794,7 @@ button[aria-label^='Context injection'],
                       ),
                       compMsg ? h('div', { className: 'eb-desc' }, compMsg) : null,
                       stagedComposio.length > 0
-                        ? h('div', { className: 'eb-chip-row eb-chip-row-left' }, stagedComposio.map((s) => h('span', { key: s.composioSlug, className: 'eb-pill-meta', style: { color: '#059669' } }, 'Staged: ' + s.composioSlug)))
+                        ? h('div', { className: 'eb-chip-row eb-chip-row-left' }, stagedComposio.map((s) => h('span', { key: s.composioSlug, className: 'eb-pill-meta' }, 'Staged: ' + s.composioSlug)))
                         : null,
                       compResults.length > 0
                         ? h(

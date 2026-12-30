@@ -139,9 +139,9 @@ window.__ModuleLoader__.load({
         background: rgba(220, 38, 38, 0.06);
       }
       .ebr-banner-ok {
-        color: var(--dsw-alias-state-success-primary, #059669);
-        border-color: rgba(16, 185, 129, 0.28);
-        background: rgba(16, 185, 129, 0.06);
+        color: var(--dsw-alias-label-primary, #111827);
+        border-color: var(--dsw-alias-border-l2, rgba(0,0,0,0.14));
+        background: var(--dsw-alias-bg-layer-2, #f3f4f6);
       }
       .ebr-tab-item {
         background: var(--dsw-alias-bg-base, #ffffff);

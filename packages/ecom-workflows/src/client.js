@@ -180,9 +180,9 @@ window.__ModuleLoader__.load({
   background: var(--dsw-alias-bg-layer-1, #f9fafb);
 }
 .ew-pill-ok {
-  color: #059669;
-  border-color: rgba(16, 185, 129, 0.3);
-  background: rgba(16, 185, 129, 0.08);
+  color: var(--dsw-alias-label-primary, #111827);
+  border-color: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.14));
+  background: var(--dsw-alias-bg-layer-2, #f3f4f6);
 }
 .ew-pill-err {
   color: #dc2626;

@@ -212,9 +212,9 @@ window.__ModuleLoader__.load({
         background: var(--dsw-alias-bg-base, #ffffff);
       }
       .eo-badge-on {
-        color: #059669;
-        border-color: rgba(16,185,129,0.3);
-        background: rgba(16,185,129,0.08);
+        color: var(--dsw-alias-label-primary, #111827);
+        border-color: var(--dsw-alias-border-l2, rgba(0,0,0,0.14));
+        background: var(--dsw-alias-bg-layer-2, #f3f4f6);
       }
       .eo-badge-warn {
         color: #b45309;
@@ -1394,7 +1394,7 @@ window.__ModuleLoader__.load({
                     h('div', { className: 'eo-mono', style: { marginTop: 8 } }, 'Primary: ' + remote.primaryUrl),
                     h('div', { className: 'eo-mono', style: { marginTop: 3, color: '#6b7280' } }, 'LAN: ' + remote.lanUrl),
                     remote.tailscaleUrl ? h('div', { className: 'eo-mono', style: { marginTop: 3, color: '#6b7280' } }, 'Tailscale: ' + remote.tailscaleUrl) : null,
-                    remote.publicUrl ? h('div', { className: 'eo-mono', style: { marginTop: 3, color: '#059669' } }, 'Public: ' + remote.publicUrl) : null,
+                    remote.publicUrl ? h('div', { className: 'eo-mono', style: { marginTop: 3, color: 'var(--dsw-alias-label-primary, #111827)' } }, 'Public: ' + remote.publicUrl) : null,
                     h(
                       'div',
                       { className: 'eo-btns', style: { marginTop: 10 } },
