@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
         display: flex;
         align-items: center;
         gap: 10px;
+        flex-wrap: wrap;
       }
       .ebr-title {
         font-size: 18px;
@@ -77,7 +78,7 @@ window.__ModuleLoader__.load({
         color: var(--dsw-alias-label-secondary, #6b7280);
         margin: 0;
         line-height: 1.45;
-        word-break: break-all;
+        overflow-wrap: anywhere;
       }
       .ebr-row {
         display: flex;
@@ -87,7 +88,7 @@ window.__ModuleLoader__.load({
       }
       .ebr-input {
         flex: 1;
-        min-width: 200px;
+        min-width: 190px;
         padding: 8px 11px;
         border-radius: var(--dsw-radius-md, 10px);
         border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,0.14));
@@ -263,6 +264,13 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function statusLabel(attached, running, port) {
+      if (attached && running) return 'Attached · Live · Port ' + port
+      if (attached && !running) return 'Attached · Closed · Port ' + port
+      if (running) return 'Live · Port ' + port
+      return 'Not Attached · Port ' + port
+    }
+
     function createBrowserSection(ctx) {
       return function BrowserSection() {
         const [status, setStatus] = React.useState(null)
@@ -272,6 +280,7 @@ window.__ModuleLoader__.load({
         const [error, setError] = React.useState('')
         const [notice, setNotice] = React.useState('')
         const [urlInput, setUrlInput] = React.useState('')
+        const [portInput, setPortInput] = React.useState('')
         const [skillModal, setSkillModal] = React.useState(null)
 
         const loadStatus = React.useCallback(async () => {
@@ -280,11 +289,13 @@ window.__ModuleLoader__.load({
           try {
             const [res, cdRes] = await Promise.all([
               ctx.connection.rpc.call('/ecom-browser', 'status', {}),
-              ctx.connection.rpc.call('/ecom-browser', 'cooldown', {
-                action: 'check',
-                site: 'google-flow',
-                targetAction: 'video_draft',
-              }).catch(() => null),
+              ctx.connection.rpc
+                .call('/ecom-browser', 'cooldown', {
+                  action: 'check',
+                  site: 'google-flow',
+                  targetAction: 'video_draft',
+                })
+                .catch(() => null),
             ])
             if (!res || !res.ok) {
               throw new Error((res && res.error && res.error.message) || 'Failed to check browser status')
@@ -307,17 +318,67 @@ window.__ModuleLoader__.load({
           }
         }, [loadStatus])
 
-        const handleEnsure = async () => {
-          setBusy('ensure')
+        const handleAttachManaged = async () => {
+          setBusy('attachManaged')
           setError('')
           setNotice('')
           try {
-            const res = await ctx.connection.rpc.call('/ecom-browser', 'ensure', {})
+            const res = await ctx.connection.rpc.call('/ecom-browser', 'attach', { mode: 'managed' })
             if (!res || !res.ok) {
-              throw new Error((res && res.error && res.error.message) || 'Failed to start browser')
+              throw new Error((res && res.error && res.error.message) || 'Failed to attach Main Browser')
             }
             setStatus(res.value)
-            setNotice('Persistent Browser is live on port ' + res.value.port + '.')
+            if (res.value.warning) {
+              setError(res.value.warning)
+            } else {
+              setNotice('Main Browser attached and live on port ' + res.value.port + '.')
+            }
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err))
+          } finally {
+            setBusy('')
+          }
+        }
+
+        const handleAttachExternal = async (e) => {
+          if (e && e.preventDefault) e.preventDefault()
+          const parsedPort = Number(String(portInput || '').trim())
+          if (!Number.isInteger(parsedPort)) {
+            setError('Enter a valid CDP port number such as 9222.')
+            return
+          }
+          setBusy('attachExternal')
+          setError('')
+          setNotice('')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-browser', 'attach', {
+              mode: 'external',
+              port: parsedPort,
+            })
+            if (!res || !res.ok) {
+              throw new Error((res && res.error && res.error.message) || 'Could not attach to that port')
+            }
+            setPortInput('')
+            setStatus(res.value)
+            setNotice('Attached existing browser on port ' + res.value.port + '. Every agent will reuse it.')
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err))
+          } finally {
+            setBusy('')
+          }
+        }
+
+        const handleResetConfig = async () => {
+          setBusy('resetConfig')
+          setError('')
+          setNotice('')
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-browser', 'resetConfig', {})
+            if (!res || !res.ok) {
+              throw new Error((res && res.error && res.error.message) || 'Failed to reset browser config')
+            }
+            setStatus(res.value)
+            setNotice('Reset Main Browser to default managed port 9355.')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -360,7 +421,7 @@ window.__ModuleLoader__.load({
               throw new Error((res && res.error && res.error.message) || 'Failed to open Google Flow')
             }
             setStatus(res.value)
-            setNotice('Opened Google Flow in Persistent Browser.')
+            setNotice('Opened Google Flow in your attached Main Browser.')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -396,10 +457,10 @@ window.__ModuleLoader__.load({
           try {
             const res = await ctx.connection.rpc.call('/ecom-browser', 'openSetup', {})
             if (!res || !res.ok) {
-              throw new Error((res && res.error && res.error.message) || 'Failed to open sign-in window')
+              throw new Error((res && res.error && res.error.message) || 'Failed to open sign-in tabs')
             }
             setStatus(res.value)
-            setNotice('Opened sign-in tabs. Log in once and your sessions stay saved.')
+            setNotice('Opened sign-in tabs inside your Main Browser. Log in once and sessions stay saved.')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -421,7 +482,7 @@ window.__ModuleLoader__.load({
             }
             setUrlInput('')
             setStatus(res.value)
-            setNotice('Opened page in Persistent Browser.')
+            setNotice('Opened tab in your attached Main Browser.')
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err))
           } finally {
@@ -440,8 +501,12 @@ window.__ModuleLoader__.load({
         }
 
         const running = Boolean(status && status.running)
+        const attached = Boolean(status && status.attached)
+        const mode = (status && status.mode) || 'managed'
         const port = (status && status.port) || 9355
+        const cdpUrl = (status && status.cdpUrl) || 'http://127.0.0.1:' + port
         const tabs = (status && Array.isArray(status.tabs) ? status.tabs : []) || []
+        const isCustomized = mode === 'external' || port !== 9355
 
         return h(
           'div',
@@ -455,22 +520,27 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'ebr-title-row' },
-                h('h2', { className: 'ebr-title' }, 'Persistent Browser'),
+                h('h2', { className: 'ebr-title' }, 'Main Browser'),
                 h(
                   'span',
                   { className: 'ebr-pill' },
                   h('span', {
                     className: 'ebr-dot',
                     style: {
-                      background: running
-                        ? 'var(--dsw-alias-state-success-primary, #10b981)'
-                        : 'var(--dsw-alias-label-tertiary, #9ca3af)',
+                      background:
+                        attached && running
+                          ? 'var(--dsw-alias-label-primary, #111827)'
+                          : 'var(--dsw-alias-label-tertiary, #9ca3af)',
                     },
                   }),
-                  running ? 'Running · Port ' + port : 'Stopped · Port ' + port,
+                  statusLabel(attached, running, port),
                 ),
               ),
-              h('p', { className: 'ebr-sub' }, 'Dedicated auto-healing Chrome profile for signed-in web workflows.'),
+              h(
+                'p',
+                { className: 'ebr-sub' },
+                'Attach one browser here and sign in once. Every agent, workflow, and Playwright tool reuses this exact window.',
+              ),
             ),
             h(
               'button',
@@ -489,7 +559,18 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'ebr-card' },
-            h('h3', { className: 'ebr-card-title' }, 'Quick Controls'),
+            h('h3', { className: 'ebr-card-title' }, 'Attach Main Browser'),
+            h(
+              'p',
+              { className: 'ebr-meta' },
+              'Mode: ' +
+                (mode === 'external'
+                  ? 'Attached External Browser (Port ' + port + ')'
+                  : 'Persistent Profile (Port ' + port + ')') +
+                ' · CDP: ' +
+                cdpUrl +
+                (status && status.profileDir ? ' · Profile: ' + status.profileDir : ''),
+            ),
             h(
               'div',
               { className: 'ebr-row' },
@@ -499,9 +580,19 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: 'ebr-btn ebr-btn-primary ebr-btn-sm',
                   disabled: Boolean(busy),
-                  onClick: handleEnsure,
+                  onClick: handleAttachManaged,
                 },
-                busy === 'ensure' ? 'Starting...' : 'Start / Heal Browser',
+                busy === 'attachManaged' ? 'Attaching...' : 'Launch & Attach Main Browser',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ebr-btn ebr-btn-sm',
+                  disabled: Boolean(busy),
+                  onClick: handleOpenSetup,
+                },
+                busy === 'setup' ? 'Opening...' : 'Open Sign-In Tabs',
               ),
               h(
                 'button',
@@ -521,17 +612,7 @@ window.__ModuleLoader__.load({
                   disabled: Boolean(busy),
                   onClick: handleTest,
                 },
-                busy === 'test' ? 'Testing...' : 'Test Persistence',
-              ),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'ebr-btn ebr-btn-sm',
-                  disabled: Boolean(busy),
-                  onClick: handleOpenSetup,
-                },
-                busy === 'setup' ? 'Opening...' : 'Open Sign-In Window',
+                busy === 'test' ? 'Testing...' : 'Test Connection',
               ),
               h(
                 'button',
@@ -545,11 +626,50 @@ window.__ModuleLoader__.load({
             ),
             h(
               'form',
+              { className: 'ebr-row', onSubmit: handleAttachExternal },
+              h('input', {
+                type: 'text',
+                inputMode: 'numeric',
+                className: 'ebr-input',
+                style: { maxWidth: 250 },
+                placeholder: 'Attach existing CDP port (e.g. 9222)',
+                value: portInput,
+                onChange: (e) => setPortInput(e.target.value),
+              }),
+              h(
+                'button',
+                {
+                  type: 'submit',
+                  className: 'ebr-btn ebr-btn-sm',
+                  disabled: Boolean(busy) || !portInput.trim(),
+                },
+                busy === 'attachExternal' ? 'Attaching...' : 'Attach Existing Port',
+              ),
+              isCustomized
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'ebr-btn ebr-btn-sm',
+                      disabled: Boolean(busy),
+                      onClick: handleResetConfig,
+                    },
+                    'Reset to Default (9355)',
+                  )
+                : null,
+            ),
+            h(
+              'p',
+              { className: 'ebr-meta' },
+              'To reuse your own browser, start Chrome or Edge with --remote-debugging-port=9222 and click Attach Existing Port. Port 9344 is reserved.',
+            ),
+            h(
+              'form',
               { className: 'ebr-row', onSubmit: handleOpenUrl },
               h('input', {
                 type: 'text',
                 className: 'ebr-input',
-                placeholder: 'Open a URL in Persistent Browser...',
+                placeholder: 'Open a tab in Main Browser...',
                 value: urlInput,
                 onChange: (e) => setUrlInput(e.target.value),
               }),
@@ -563,7 +683,6 @@ window.__ModuleLoader__.load({
                 'Open',
               ),
             ),
-            h('p', { className: 'ebr-meta' }, status ? 'Profile: ' + status.profileDir : 'Checking profile...'),
           ),
           h(
             'div',
@@ -583,8 +702,8 @@ window.__ModuleLoader__.load({
                     style: {
                       background:
                         cooldown && cooldown.allowed === false
-                          ? '#d97706'
-                          : '#10b981',
+                          ? '#b45309'
+                          : 'var(--dsw-alias-label-primary, #111827)',
                     },
                   }),
                   cooldown

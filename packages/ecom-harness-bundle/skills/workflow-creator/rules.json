@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "requireReadReferences": ["references/workflow-blueprint.md"],
-  "requireValidatorPassBeforeDone": true,
-  "bannedPatterns": [
-    { "pattern": "\\u2014|\\u2013", "reason": "No em dashes or en dashes in workflow files" },
-    { "pattern": "\\b(TODO|FIXME|TBD|PLACEHOLDER)\\b", "reason": "No unfinished placeholders in workflow blueprints" }
-  ]
-}

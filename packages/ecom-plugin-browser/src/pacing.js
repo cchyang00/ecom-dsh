@@ -3,12 +3,27 @@
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const REPO_ROOT = path.resolve(PLUGIN_ROOT, '..', '..')
+const req = createRequire(import.meta.url)
+
+function resolveAgentBrowserEntry() {
+  try {
+    const pkgPath = req.resolve('agent-browser/package.json')
+    const candidate = path.join(path.dirname(pkgPath), 'bin', 'agent-browser.js')
+    if (fs.existsSync(candidate)) return candidate
+  } catch {
+    // fall through to local repo lookup
+  }
+  const repoCandidate = path.join(REPO_ROOT, 'node_modules', 'agent-browser', 'bin', 'agent-browser.js')
+  if (fs.existsSync(repoCandidate)) return repoCandidate
+  return null
+}
 
 export const PACING_POLICY = Object.freeze({
   defaultMinPauseMs: 900,
@@ -360,13 +375,14 @@ function splitIntoTypingChunks(text, wordsPerChunk = 3) {
 
 function defaultExecAgentBrowser({ port, args, timeoutMs = 20000 }) {
   const fullArgs = ['--cdp', String(port), ...args]
-  const entryJs = path.join(REPO_ROOT, 'node_modules', 'agent-browser', 'bin', 'agent-browser.js')
-  if (fs.existsSync(entryJs)) {
+  const entryJs = resolveAgentBrowserEntry()
+  if (entryJs) {
     const res = spawnSync(process.execPath, [entryJs, ...fullArgs], {
-      cwd: REPO_ROOT,
+      cwd: process.cwd(),
       encoding: 'utf8',
       timeout: timeoutMs,
       shell: false,
+      windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     return {
@@ -381,10 +397,11 @@ function defaultExecAgentBrowser({ port, args, timeoutMs = 20000 }) {
   const useLocal = fs.existsSync(localBin)
   const command = useLocal ? localBin : 'agent-browser'
   const res = spawnSync(command, fullArgs, {
-    cwd: REPO_ROOT,
+    cwd: process.cwd(),
     encoding: 'utf8',
     timeout: timeoutMs,
     shell: process.platform === 'win32',
+    windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   return {

@@ -1,7 +1,7 @@
 {
   "id": "google-flow-media",
   "name": "Google Flow Image & Video",
-  "description": "Generate images and draft videos in Google Flow through the Persistent Agent Browser (CDP 9355) with human-paced clicks, short randomized timers, cooldown spacing, safe temp uploads, and verified Downloads ingest.",
+  "description": "Generate images and draft videos in Google Flow through the single attached Main Browser with human-paced clicks, short randomized timers, cooldown spacing, safe temp uploads, and verified Downloads ingest.",
   "accent": "#0284c7",
   "updatedAt": "2026-12-28T22:25:00.000Z",
   "nodes": [
@@ -21,14 +21,14 @@
       "id": "browser-flow-ready",
       "type": "browser",
       "title": "Open Google Flow",
-      "subtitle": "Persistent Browser (CDP 9355)",
+      "subtitle": "Attached Main Browser",
       "x": 340,
       "y": 80,
       "config": {
         "targetUrl": "https://labs.google/fx/tools/flow",
         "toolHint": "browser_ensure, browser_paced_action",
         "instructions": "Call browser_ensure with https://labs.google/fx/tools/flow, then inspect the page with browser_paced_action (action: snapshot). If Google sign-in, 2FA, passkey, or any verification challenge appears, stop immediately and ask the user to complete it in the visible browser window.",
-        "expectedOutput": "Signed-in Google Flow tab active on CDP port 9355."
+        "expectedOutput": "Signed-in Google Flow tab active in the attached Main Browser."
       }
     },
     {

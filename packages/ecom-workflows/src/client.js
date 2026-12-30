@@ -15,74 +15,24 @@ window.__ModuleLoader__.load({
 
     const NODE_TYPES = [
       { type: 'trigger', label: 'Trigger', category: 'Triggers', color: '#4d6bfe', short: 'T', hint: 'Starting goal, inputs, or schedule' },
-      { type: 'bot', label: 'Bot', category: 'Bots & Skills', color: '#6366f1', short: 'B', hint: 'Delegate step to a dedicated bot' },
-      { type: 'skill', label: 'Skill', category: 'Bots & Skills', color: '#7c3aed', short: 'S', hint: 'Composio saved skill or local SKILL.md' },
+      { type: 'skill', label: 'Skill', category: 'Skills & AI', color: '#7c3aed', short: 'S', hint: 'Composio saved skill or local SKILL.md' },
+      { type: 'antigravity', label: 'Antigravity', category: 'Skills & AI', color: '#1f2937', short: 'G', hint: 'Delegate step to Google Antigravity (Neon / Carbon / Orchestrator)' },
       { type: 'composio', label: 'Composio App', category: 'Apps & Browser', color: '#d97706', short: 'C', hint: 'Shopify, Meta Ads, Gmail, Drive, 500+ apps' },
-      { type: 'browser', label: 'Browser', category: 'Apps & Browser', color: '#0284c7', short: 'W', hint: 'Persistent Agent Browser (CDP 9355)' },
+      { type: 'browser', label: 'Browser', category: 'Apps & Browser', color: '#0284c7', short: 'W', hint: 'Attached Main Browser (default CDP 9355)' },
       { type: 'computer-use', label: 'Computer Use', category: 'Apps & Browser', color: '#0d9488', short: 'U', hint: 'Desktop window control' },
       { type: 'subagent', label: 'Parallel Subagent', category: 'Flow & Safety', color: '#0ea5e9', short: 'P', hint: 'Parallel helper on a disjoint lane' },
-      { type: 'validate', label: 'Validator Gate', category: 'Flow & Safety', color: '#059669', short: 'V', hint: 'Hard mechanical verification check' },
+      { type: 'validate', label: 'Validator Gate', category: 'Flow & Safety', color: '#334155', short: 'V', hint: 'Hard mechanical verification check' },
       { type: 'approval', label: 'Human Approval', category: 'Flow & Safety', color: '#e11d48', short: 'A', hint: 'Pause for explicit owner confirmation' },
-      { type: 'output', label: 'Output', category: 'Output', color: '#334155', short: 'O', hint: 'Final deliverable and /learn capture' },
+      { type: 'output', label: 'Output', category: 'Output', color: '#334155', short: 'O', hint: 'Final deliverable summary' },
     ]
     const TYPE_BY_ID = Object.fromEntries(NODE_TYPES.map((t) => [t.type, t]))
-    const PALETTE_CATEGORIES = ['Triggers', 'Bots & Skills', 'Apps & Browser', 'Flow & Safety', 'Output']
+    const PALETTE_CATEGORIES = ['Triggers', 'Skills & AI', 'Apps & Browser', 'Flow & Safety', 'Output']
 
     function getNodeMeta(type) {
-      return TYPE_BY_ID[type] || TYPE_BY_ID.bot
+      return TYPE_BY_ID[type] || TYPE_BY_ID.skill
     }
 
     const CSS = `
-/* Stack + New Session, Bots, and Workflows cleanly inside sidebar.session.action. */
-[data-slot='sidebar.session.action'] {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 6px !important;
-  width: 100% !important;
-  box-sizing: border-box !important;
-}
-.ew-side-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  box-sizing: border-box;
-}
-.ew-side-btn {
-  width: 100%;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
-  background: var(--dsw-alias-bg-base, #ffffff);
-  color: var(--dsw-alias-label-primary, #111827);
-  font-size: 13px;
-  font-weight: 560;
-  font-family: inherit;
-  cursor: pointer;
-  box-sizing: border-box;
-  transition: background 0.14s ease, border-color 0.14s ease;
-}
-.ew-side-btn-primary {
-  justify-content: center;
-  font-weight: 600;
-  border-color: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.12));
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-}
-.ew-side-btn:hover {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.04));
-  border-color: rgba(77, 107, 254, 0.35);
-}
-.ew-side-btn-rail {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  justify-content: center;
-}
 .ew-shell {
   height: 100%;
   width: 100%;
@@ -613,112 +563,9 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function PlusCircleIcon(props) {
-      const sz = (props && props.size) || 15
-      return h(
-        'svg',
-        {
-          width: sz,
-          height: sz,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 1.9,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-        },
-        h('circle', { cx: 12, cy: 12, r: 9 }),
-        h('path', { d: 'M12 8v8' }),
-        h('path', { d: 'M8 12h8' }),
-      )
-    }
-
-    function BotIcon(props) {
-      const sz = (props && props.size) || 15
-      return h(
-        'svg',
-        {
-          width: sz,
-          height: sz,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 1.9,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-        },
-        h('rect', { x: 4, y: 8, width: 16, height: 11, rx: 3 }),
-        h('path', { d: 'M12 4v4' }),
-        h('circle', { cx: 12, cy: 3.5, r: 1 }),
-        h('circle', { cx: 9.5, cy: 13.5, r: 1 }),
-        h('circle', { cx: 14.5, cy: 13.5, r: 1 }),
-      )
-    }
-
-    function createSidebarWorkflowButton(ctx) {
-      return function SidebarWorkflowButton({ wide }) {
-        const startNewChat = () => {
-          if (ctx.uiWorkspace && typeof ctx.uiWorkspace.startSession === 'function') {
-            ctx.uiWorkspace.startSession()
-          }
-        }
-        const openBots = () => {
-          const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
-          if (layout && typeof layout.selectPanel === 'function') {
-            layout.selectPanel('ecom-bots')
-          }
-        }
-        const openWorkflows = () => {
-          const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
-          if (layout && typeof layout.selectPanel === 'function') {
-            layout.selectPanel(PANEL_ID)
-          }
-        }
-        const isRail = wide === false
-        return h(
-          'div',
-          { className: 'ew-side-stack', style: isRail ? { alignItems: 'center' } : undefined },
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'ew-side-btn ew-side-btn-primary' + (isRail ? ' ew-side-btn-rail' : ''),
-              title: 'New Session',
-              onClick: startNewChat,
-            },
-            h(PlusCircleIcon, { size: 15 }),
-            isRail ? null : h('span', null, 'New Session'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'ew-side-btn' + (isRail ? ' ew-side-btn-rail' : ''),
-              title: 'Bots',
-              onClick: openBots,
-            },
-            h(BotIcon, { size: 15 }),
-            isRail ? null : h('span', null, 'Bots'),
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'ew-side-btn' + (isRail ? ' ew-side-btn-rail' : ''),
-              title: 'Workflows (n8n-style visual builder & installer)',
-              onClick: openWorkflows,
-            },
-            h(WorkflowIcon, { size: 15 }),
-            isRail ? null : h('span', null, 'Workflows'),
-          ),
-        )
-      }
-    }
-
     function createWorkflowsPage(ctx) {
       return function WorkflowsPage() {
         const [workflows, setWorkflows] = React.useState([])
-        const [bots, setBots] = React.useState([])
         const [availableSkills, setAvailableSkills] = React.useState([])
         const [showComposioSkills, setShowComposioSkills] = React.useState(false)
         const [composioQuery, setComposioQuery] = React.useState('')
@@ -827,15 +674,6 @@ window.__ModuleLoader__.load({
 
         React.useEffect(() => {
           void refreshList()
-          ctx.connection.rpc
-            .call('/ecom-bots', 'list', {})
-            .then((res) => {
-              if (res && res.ok) {
-                if (Array.isArray(res.value.bots)) setBots(res.value.bots)
-                if (Array.isArray(res.value.availableSkills)) setAvailableSkills(res.value.availableSkills)
-              }
-            })
-            .catch(() => {})
           return () => {
             if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
           }
@@ -1006,17 +844,30 @@ window.__ModuleLoader__.load({
           setComposioBusy(true)
           setComposioMsg('')
           try {
-            const res = await ctx.connection.rpc.call('/ecom-bots', 'composio.search', { query: composioQuery, limit: 10 })
+            const res = await ctx.connection.rpc.call('/ecom-composio', 'skills.search', { query: composioQuery, limit: 10 })
             if (!res || !res.ok || !res.value || res.value.connected === false) {
               setComposioResults([])
-              setComposioMsg((res && res.value && res.value.error) || 'Connect Composio in ... More -> Settings -> Composio.')
+              setComposioMsg((res && res.error && res.error.message) || (res && res.value && res.value.error) || 'Install and connect Composio in Settings -> Composio.')
               return
             }
             const list = Array.isArray(res.value.skills) ? res.value.skills : []
             setComposioResults(list)
+            setAvailableSkills((prev) => {
+              const seen = new Set(prev.map((s) => s.name))
+              const next = [...prev]
+              for (const sk of list) {
+                const nm = sk.slug || sk.name
+                if (nm && !seen.has(nm)) {
+                  seen.add(nm)
+                  next.push({ name: nm, fromComposio: true })
+                }
+              }
+              return next
+            })
             if (list.length === 0) setComposioMsg('No matching Composio skills found.')
-          } catch (err) {
-            setComposioMsg(err instanceof Error ? err.message : String(err))
+          } catch {
+            setComposioResults([])
+            setComposioMsg('Install and connect Composio in Settings -> Composio.')
           } finally {
             setComposioBusy(false)
           }
@@ -1025,7 +876,7 @@ window.__ModuleLoader__.load({
         const handleBuildInChat = () => {
           setShowInstall(false)
           ctx.uiWorkspace.startSession(undefined, {
-            agentPreset: 'bot-workflow-builder',
+            agentPreset: 'standard',
             prompt:
               'Help me build and save a new n8n-style workflow using workflow_save with autoLayout: true. Ask me the 4 quick questions first.',
             whenDraftExists: 'replace',
@@ -1386,12 +1237,8 @@ window.__ModuleLoader__.load({
                           { className: 'ew-node-text' },
                           h('div', { className: 'ew-node-title' }, node.title),
                           h('div', { className: 'ew-node-sub' }, node.subtitle || meta.label),
-                          cfg.botId
-                            ? h(
-                                'span',
-                                { className: 'ew-node-chip ew-node-chip-bot' },
-                                'Bot: ' + ((bots.find((b) => b.id === cfg.botId) || {}).name || cfg.botId),
-                              )
+                          cfg.agyModel
+                            ? h('span', { className: 'ew-node-chip' }, 'Model: ' + cfg.agyModel)
                             : cfg.workflowId
                               ? h('span', { className: 'ew-node-chip ew-node-chip-bot' }, 'Workflow: ' + cfg.workflowId)
                               : cfg.skillRef
@@ -1487,23 +1334,6 @@ window.__ModuleLoader__.load({
                         NODE_TYPES.map((t) => h('option', { key: t.type, value: t.type }, t.label)),
                       ),
                     ),
-                    selectedNode.type === 'bot'
-                      ? h(
-                          'div',
-                          { className: 'ew-field' },
-                          h('label', { className: 'ew-label' }, 'Assigned Bot'),
-                          h(
-                            'select',
-                            {
-                              className: 'ew-select',
-                              value: (selectedNode.config && selectedNode.config.botId) || '',
-                              onChange: (e) => updateSelectedConfig({ botId: e.target.value }),
-                            },
-                            h('option', { value: '' }, '(Any / Default Assistant)'),
-                            bots.map((b) => h('option', { key: b.id, value: b.id }, b.name)),
-                          ),
-                        )
-                      : null,
                     h(
                       'div',
                       { className: 'ew-field' },
@@ -1613,6 +1443,48 @@ window.__ModuleLoader__.load({
                             value: (selectedNode.config && selectedNode.config.composioToolkit) || '',
                             onChange: (e) => updateSelectedConfig({ composioToolkit: e.target.value }),
                           }),
+                        )
+                      : null,
+                    selectedNode.type === 'antigravity'
+                      ? h(
+                          React.Fragment,
+                          null,
+                          h(
+                            'div',
+                            { className: 'ew-field' },
+                            h('label', { className: 'ew-label' }, 'Antigravity Model'),
+                            h(
+                              'select',
+                              {
+                                className: 'ew-select',
+                                value: (selectedNode.config && selectedNode.config.agyModel) || 'gemini-4-neon-high',
+                                onChange: (e) => updateSelectedConfig({ agyModel: e.target.value }),
+                              },
+                              h('option', { value: 'gemini-4-neon-high' }, 'Gemini Neon (High)'),
+                              h('option', { value: 'gemini-4-neon-xhigh' }, 'Gemini Neon (XHigh)'),
+                              h('option', { value: 'gemini-4-carbon-high' }, 'Gemini Carbon (High)'),
+                              h('option', { value: 'gemini-4-hydrogen-medium' }, 'Gemini Hydrogen (Medium)'),
+                              h('option', { value: 'gemini-pro-orchestrator-neon' }, 'Orchestrator (Neon)'),
+                              h('option', { value: 'claude-opus-5-5-high' }, 'Claude Opus 5.5 (High)'),
+                              h('option', { value: 'claude-sonnet-5-5-high' }, 'Claude Sonnet 5.5 (High)'),
+                            ),
+                          ),
+                          h(
+                            'div',
+                            { className: 'ew-field' },
+                            h('label', { className: 'ew-label' }, 'Execution Mode'),
+                            h(
+                              'select',
+                              {
+                                className: 'ew-select',
+                                value: (selectedNode.config && selectedNode.config.agyMode) || 'plan',
+                                onChange: (e) => updateSelectedConfig({ agyMode: e.target.value }),
+                              },
+                              h('option', { value: 'plan' }, 'Plan / Read-Only (Safe)'),
+                              h('option', { value: 'accept-edits' }, 'Accept Edits'),
+                              h('option', { value: 'auto' }, 'Auto'),
+                            ),
+                          ),
                         )
                       : null,
                     selectedNode.type === 'browser'
@@ -1836,7 +1708,6 @@ window.__ModuleLoader__.load({
       }
 
       const WorkflowsPage = createWorkflowsPage(ctx)
-      const SidebarWorkflowButton = createSidebarWorkflowButton(ctx)
 
       ctx.effect(
         () =>
@@ -1846,20 +1717,16 @@ window.__ModuleLoader__.load({
         'ecom-workflows: main page',
       )
 
-      try {
-        ctx.effect(
-          () =>
-            ctx.slots.inject('sidebar.session.action', () =>
-              ctx.slots.register(
-                { name: 'sidebar.session.action', id: 'ecom-sidebar-workflows', order: 20 },
-                SidebarWorkflowButton,
-              ),
+      ctx.effect(
+        () =>
+          ctx.slots.inject('sidebar.panellist', () =>
+            ctx.slots.register(
+              { name: 'sidebar.panellist', id: PANEL_ID, order: 25, label: () => 'Workflows' },
+              WorkflowIcon,
             ),
-          'ecom-workflows: sidebar button',
-        )
-      } catch {
-        // Non-fatal fallback if slot changes in future DSH builds.
-      }
+          ),
+        'ecom-workflows: sidebar panel',
+      )
     }
 
     exports.apply = apply

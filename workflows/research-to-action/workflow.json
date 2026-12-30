@@ -1,9 +1,9 @@
 {
   "id": "research-to-action",
   "name": "Research to Action",
-  "description": "Simple general workflow: gather live sources, pull connected Composio context, run a dedicated bot, verify mechanically, pause for human approval, and deliver.",
+  "description": "Clean starter workflow: gather live sources, pull connected Composio context, synthesize with Google Antigravity (Gemini 4 Neon), verify mechanically, pause for human approval, and deliver.",
   "accent": "#4d6bfe",
-  "updatedAt": "2026-12-26T22:20:00.000Z",
+  "updatedAt": "2026-12-30T04:00:00.000Z",
   "nodes": [
     {
       "id": "goal-inputs",
@@ -13,7 +13,7 @@
       "x": 50,
       "y": 170,
       "config": {
-        "instructions": "Collect the user's goal, audience, and deadline. Search past memory first via memory_search.",
+        "instructions": "Collect the user's goal, audience, constraints, and target output format before starting.",
         "expectedOutput": "Crisp 3-bullet brief."
       }
     },
@@ -21,17 +21,17 @@
       "id": "browser-research",
       "type": "browser",
       "title": "Live Web Research",
-      "subtitle": "Persistent Browser (CDP 9355)",
+      "subtitle": "Attached Main Browser",
       "x": 330,
       "y": 80,
       "config": {
         "toolHint": "browser_ensure, web_search",
-        "instructions": "Gather verified primary sources and capture exact URLs and facts.",
+        "instructions": "Gather verified primary sources and capture exact URLs and facts inside the single attached Main Browser.",
         "expectedOutput": "Sourced research notes with zero guesses."
       }
     },
     {
-      "id": "memory-check",
+      "id": "composio-context",
       "type": "composio",
       "title": "Pull App Context",
       "subtitle": "Connected Composio apps",
@@ -44,15 +44,17 @@
       }
     },
     {
-      "id": "bot-synthesis",
-      "type": "bot",
-      "title": "Bot Synthesis",
-      "subtitle": "Draft deliverable with Bot Builder",
+      "id": "antigravity-synthesis",
+      "type": "antigravity",
+      "title": "Antigravity Synthesis",
+      "subtitle": "Draft deliverable with Gemini 4 Neon",
       "x": 610,
       "y": 170,
       "config": {
-        "botId": "harness-builder",
-        "instructions": "Combine verified research and app context into the requested deliverable with zero placeholders.",
+        "agyModel": "gemini-4-neon-high",
+        "agyMode": "plan",
+        "toolHint": "antigravity_run",
+        "instructions": "Combine verified research and app context using Gemini 4 Neon into the requested deliverable with zero placeholders.",
         "expectedOutput": "Complete draft ready for validation."
       }
     },
@@ -84,21 +86,21 @@
     {
       "id": "final-output",
       "type": "output",
-      "title": "Deliver & Log",
-      "subtitle": "Summary + save durable lesson",
+      "title": "Deliver Output",
+      "subtitle": "Verified summary and links",
       "x": 1450,
       "y": 170,
       "config": {
-        "expectedOutput": "Short summary with verified links and optional /learn capture."
+        "expectedOutput": "Short plain-English summary with verified links and file paths."
       }
     }
   ],
   "edges": [
     { "id": "e-1", "from": "goal-inputs", "to": "browser-research" },
-    { "id": "e-2", "from": "goal-inputs", "to": "memory-check" },
-    { "id": "e-3", "from": "browser-research", "to": "bot-synthesis" },
-    { "id": "e-4", "from": "memory-check", "to": "bot-synthesis" },
-    { "id": "e-5", "from": "bot-synthesis", "to": "validator-gate" },
+    { "id": "e-2", "from": "goal-inputs", "to": "composio-context" },
+    { "id": "e-3", "from": "browser-research", "to": "antigravity-synthesis" },
+    { "id": "e-4", "from": "composio-context", "to": "antigravity-synthesis" },
+    { "id": "e-5", "from": "antigravity-synthesis", "to": "validator-gate" },
     { "id": "e-6", "from": "validator-gate", "to": "human-approval", "label": "Pass" },
     { "id": "e-7", "from": "human-approval", "to": "final-output", "label": "Approved" }
   ]

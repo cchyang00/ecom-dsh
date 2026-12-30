@@ -216,24 +216,24 @@ window.__ModuleLoader__.load({
     }
 
     function ComposioIcon(props) {
+      const sz = (props && props.size) || 18
       return h(
         'svg',
         {
-          width: (props && props.size) || 18,
-          height: (props && props.size) || 18,
-          viewBox: '0 0 24 24',
+          width: sz,
+          height: sz,
+          viewBox: '0 0 128 128',
           fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 1.8,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
+          style: { flexShrink: 0, display: 'block' },
         },
-        h('circle', { cx: 6, cy: 6, r: 2.5 }),
-        h('circle', { cx: 18, cy: 6, r: 2.5 }),
-        h('circle', { cx: 12, cy: 18, r: 2.5 }),
-        h('path', { d: 'M8.2 7.3L10.7 15.8' }),
-        h('path', { d: 'M15.8 7.3L13.3 15.8' }),
-        h('path', { d: 'M8.5 6H15.5' }),
+        h('rect', { x: 14, y: 14, width: 100, height: 100, rx: 24, fill: '#4F46E5', stroke: '#818CF8', strokeWidth: 3 }),
+        h('circle', { cx: 84, cy: 44, r: 8, fill: '#FFFFFF' }),
+        h('circle', { cx: 84, cy: 84, r: 8, fill: '#FFFFFF' }),
+        h('circle', { cx: 42, cy: 64, r: 8, fill: '#FFFFFF' }),
+        h('path', { d: 'M77 48.5C68 38 50 40 42 56', stroke: '#FFFFFF', strokeWidth: 6.5, strokeLinecap: 'round' }),
+        h('path', { d: 'M42 72C50 88 68 90 77 79.5', stroke: '#FFFFFF', strokeWidth: 6.5, strokeLinecap: 'round' }),
+        h('path', { d: 'M50 64H72', stroke: '#C7D2FE', strokeWidth: 5, strokeLinecap: 'round' }),
+        h('circle', { cx: 72, cy: 64, r: 5, fill: '#C7D2FE' }),
       )
     }
 
@@ -254,7 +254,7 @@ window.__ModuleLoader__.load({
       if (state === 'connected') {
         return {
           label: mcp.toolCount ? 'Connected · ' + mcp.toolCount + ' tools' : 'Connected',
-          color: 'var(--dsw-alias-state-success-primary, #10b981)',
+          color: 'var(--dsw-alias-label-primary, #111827)',
         }
       }
       if (isAuthActive(auth)) {
@@ -464,17 +464,18 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { style: { flex: 1, minWidth: 0 } },
-              h(
-                'div',
-                { className: 'ec-title-row' },
-                h('h2', { className: 'ec-title' }, 'Composio'),
                 h(
-                  'span',
-                  { className: 'ec-pill' },
-                  h('span', { className: 'ec-dot', style: { background: badge.color } }),
-                  badge.label,
+                  'div',
+                  { className: 'ec-title-row' },
+                  h(ComposioIcon, { size: 28 }),
+                  h('h2', { className: 'ec-title' }, 'Composio'),
+                  h(
+                    'span',
+                    { className: 'ec-pill' },
+                    h('span', { className: 'ec-dot', style: { background: badge.color } }),
+                    badge.label,
+                  ),
                 ),
-              ),
               h('p', { className: 'ec-sub' }, '1-click OAuth for Meta Ads, Shopify, Gmail, Drive, 500+ apps, and your saved custom skills.'),
             ),
             h(

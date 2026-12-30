@@ -1,8 +1,10 @@
 {
   "name": "ecom-dsh-browser",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "Official Persistent Agent Browser plugin: auto-healing dedicated Chrome profile on CDP port 9355, 1-time sign-in setup, and Playwright fallback.",
+  "author": "cchyang00",
+  "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-browser",
+  "description": "Single attached Persistent Agent Browser for DeepSeek Harness: sign in once in Settings -> Browser and share that exact browser window across every agent, workflow, and Playwright tool.",
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
@@ -16,6 +18,9 @@
     "cordis.patch.yml",
     "icon.svg"
   ],
+  "dependencies": {
+    "agent-browser": "latest"
+  },
   "engines": {
     "dsh": ">=0.3.0-rc.1 <0.5.0"
   },

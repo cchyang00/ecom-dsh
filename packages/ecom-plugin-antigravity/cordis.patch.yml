@@ -1,0 +1,11 @@
+- insert:
+    - id: ecom-antigravity
+      name: ecom-dsh-antigravity
+
+    - id: ecom-antigravity-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: ecom-antigravity
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-antigravity/package.json')), 'skills')

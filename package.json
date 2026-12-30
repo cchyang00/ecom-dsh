@@ -1,27 +1,19 @@
 {
   "name": "ecom-dsh",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Clean ecommerce and native-ads DeepSeek Harness workspace with Alibaba/GLM Coding Plan routes, Composio MCP, and browser-use tooling.",
+  "description": "Lean 4-plugin DeepSeek Harness plugin pack: Composio OAuth, Single Attached Persistent Agent Browser, Visual Workflows, and Official Antigravity CLI Connector.",
   "dependencies": {
     "@deepseek-ai/dsh": "0.3.0-rc.5",
     "agent-browser": "latest"
   },
   "scripts": {
     "setup": "node ./scripts/setup.mjs",
-    "app": "node ./scripts/app.mjs",
-    "install-app": "node ./scripts/install-shortcuts.mjs",
-    "update": "node ./scripts/update.mjs",
     "dsh": "node ./scripts/dsh.mjs",
     "web": "node ./scripts/dsh.mjs web",
     "web:no-open": "node ./scripts/dsh.mjs web --no-open",
-    "plugins": "node ./scripts/plugins.mjs",
-    "env:check": "node ./scripts/env.mjs check",
-    "verify": "node ./scripts/verify.mjs",
-    "remote": "node ./scripts/remote.mjs",
-    "remote:cf": "node ./scripts/remote.mjs --mode cloudflare",
-    "remote:ts": "node ./scripts/remote.mjs --mode tailscale",
-    "remote:lan": "node ./scripts/remote.mjs --mode lan"
+    "index:build": "node ./scripts/generate-index.mjs",
+    "verify": "node ./scripts/verify.mjs"
   }
 }

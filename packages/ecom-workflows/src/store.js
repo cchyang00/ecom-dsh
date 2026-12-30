@@ -59,6 +59,8 @@ function normalizeNode(raw, idx) {
       ...(cfg.expectedOutput ? { expectedOutput: String(cfg.expectedOutput).trim() } : {}),
       ...(cfg.validatorScript ? { validatorScript: String(cfg.validatorScript).trim() } : {}),
       ...(cfg.requireApproval ? { requireApproval: Boolean(cfg.requireApproval) } : {}),
+      ...(cfg.agyModel ? { agyModel: String(cfg.agyModel).trim() } : {}),
+      ...(cfg.agyMode ? { agyMode: String(cfg.agyMode).trim() } : {}),
     },
   }
 }

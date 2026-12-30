@@ -1,8 +1,10 @@
 {
   "name": "ecom-dsh-workflows",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "Visual mind-map workflow builder that connects bots, Composio apps, persistent browser, computer use, hard validator gates, and human approvals into deterministic agent execution blueprints.",
+  "author": "cchyang00",
+  "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-workflows",
+  "description": "Visual n8n-style workflow builder for DeepSeek Harness: connect Composio apps, Persistent Browser, Computer Use, Antigravity (Neon), validator gates, and human approvals.",
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",
@@ -13,7 +15,8 @@
   },
   "files": [
     "src",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "icon.svg"
   ],
   "engines": {
     "dsh": ">=0.3.0-rc.1 <0.5.0"

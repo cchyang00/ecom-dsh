@@ -1,8 +1,10 @@
 {
   "name": "ecom-dsh-composio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "Official Composio plugin: 1-click OAuth for 500+ connected apps and saved custom skills.",
+  "author": "cchyang00",
+  "homepage": "https://composio.dev",
+  "description": "Official Composio MCP plugin for DeepSeek Harness: 1-click OAuth for 500+ apps (Shopify, Meta Ads, Gmail, Drive) and saved Composio skills.",
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",

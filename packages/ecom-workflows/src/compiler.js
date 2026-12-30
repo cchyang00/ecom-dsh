@@ -2,8 +2,9 @@ export const NODE_TYPE_META = {
   trigger: { label: 'Trigger', color: '#4d6bfe', category: 'Triggers', hint: 'Starting goal, inputs, or schedule' },
   bot: { label: 'Bot', color: '#6366f1', category: 'Bots & Skills', hint: 'Delegate step to a dedicated bot' },
   skill: { label: 'Skill', color: '#7c3aed', category: 'Bots & Skills', hint: 'Composio saved skill or local SKILL.md' },
+  antigravity: { label: 'Antigravity', color: '#1f2937', category: 'Bots & Skills', hint: 'Delegate step to Google Antigravity (Neon / Carbon / Orchestrator)' },
   composio: { label: 'Composio App', color: '#d97706', category: 'Apps & Browser', hint: 'Shopify, Meta Ads, Gmail, Drive, 500+ apps' },
-  browser: { label: 'Browser', color: '#0284c7', category: 'Apps & Browser', hint: 'Persistent Agent Browser (CDP 9355)' },
+  browser: { label: 'Browser', color: '#0284c7', category: 'Apps & Browser', hint: 'Attached Main Browser (default CDP 9355)' },
   'computer-use': { label: 'Computer Use', color: '#0d9488', category: 'Apps & Browser', hint: 'Desktop window control' },
   subagent: { label: 'Parallel Subagent', color: '#0ea5e9', category: 'Flow & Safety', hint: 'Run parallel helper on a disjoint lane' },
   validate: { label: 'Validator Gate', color: '#059669', category: 'Flow & Safety', hint: 'Hard mechanical verification check' },
@@ -160,11 +161,18 @@ export function compileWorkflowBlueprint(workflow, { botsMap = null, currentBotI
       if (cfg.skillRef) {
         lines.push(`  - Skill: \`${cfg.skillRef}\` (load via COMPOSIO_USE_SKILL or local SKILL.md before executing).`)
       }
+      if (node.type === 'antigravity' || cfg.agyModel) {
+        const agyModel = cfg.agyModel || 'gemini-4-neon-high'
+        const agyMode = cfg.agyMode || 'plan'
+        lines.push(
+          `  - Google Antigravity Step: Call \`antigravity_run\` (model: \`${agyModel}\`, mode: \`${agyMode}\`) with the step goal and upstream context, then verify its output before passing downstream.`,
+        )
+      }
       if (cfg.composioToolkit) {
         lines.push(`  - Connected App: \`${cfg.composioToolkit}\` (via Composio OAuth; check ACTIVE connection first).`)
       }
       if (cfg.targetUrl) {
-        lines.push(`  - Target URL: ${cfg.targetUrl} (via Persistent Browser CDP 9355).`)
+        lines.push(`  - Target URL: ${cfg.targetUrl} (via attached Main Browser).`)
       }
       if (cfg.outputLane) {
         lines.push(`  - Disjoint Output Lane: \`${cfg.outputLane}\`.`)
