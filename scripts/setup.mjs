@@ -16,6 +16,11 @@ const CORE_BUNDLES = [
   'packages/ecom-plugin-compaction',
 ]
 
+const RECOMMENDED_NPM_BUNDLES = [
+  'dsh-plugin@2.6.0',
+  'dsh-plugin-upgrader@1.13.1',
+]
+
 const LEGACY_BUNDLES = [
   'ecom-dsh-bundle',
   'ecom-dsh-bots',
@@ -91,7 +96,10 @@ console.log('\n=== 5. Link the 7 standalone plugins ===')
 const bundlePaths = CORE_BUNDLES.map((rel) => path.join(ROOT_DIR, rel))
 runPnpmOrExit(['exec', 'dsh', 'plugin', '--profile', PROFILE, 'add', ...bundlePaths])
 
-console.log('\n=== 6. Run verification suite ===')
+console.log('\n=== 6. Install in-app Plugin Library & Upgrader ===')
+runPnpmOrExit(['exec', 'dsh', 'plugin', '--profile', PROFILE, 'add', ...RECOMMENDED_NPM_BUNDLES])
+
+console.log('\n=== 7. Run verification suite ===')
 runNodeScriptOrExit(path.join(ROOT_DIR, 'scripts', 'verify.mjs'))
 
 console.log('\nSetup complete! Start stock DSH Web UI with: pnpm run web')

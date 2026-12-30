@@ -61,6 +61,8 @@ const requiredNeedles = [
   'ecom-themes',
   'ecom-compaction',
   'ecom-compaction-skills',
+  'dsh-plugin',
+  'dsh-plugin-upgrader',
   'toolLoading: on-demand',
 ]
 for (const needle of requiredNeedles) {
@@ -571,6 +573,8 @@ for (const spec of PLUGIN_SPECS) {
   console.log(`  OK (git): ${pkg.name}@${pkg.version}`)
 }
 const npmEntries = parsedIndex.plugins.filter((p) => p.versions[0].source.type === 'npm')
+assert.ok(npmEntries.some((e) => e.name === 'dsh-plugin'), 'index.json must include dsh-plugin marketplace library')
+assert.ok(npmEntries.some((e) => e.name === 'dsh-plugin-upgrader'), 'index.json must include dsh-plugin-upgrader')
 for (const entry of npmEntries) {
   const target = marketInstallTarget(entry.name, entry.versions[0])
   assert.equal(target.spec, `${entry.name}@${entry.versions[0].version}`)
