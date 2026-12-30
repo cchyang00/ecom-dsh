@@ -1,7 +1,7 @@
 {
   "format": 1,
   "title": "Ecom DSH Plugin Pack",
-  "description": "Lean zero-build plugin pack for official DeepSeek Harness 0.4.x plus the dsh-plugin.org in-app marketplace library and 24 live-verified community picks.",
+  "description": "Lean zero-build plugin pack for official DeepSeek Harness 0.4.x plus the dsh-plugin.org in-app marketplace library and 31 live-verified community picks (including the 13-plugin Node 22 Auto Pack).",
   "metadata": {
     "categories": {
       "marketplace": {
@@ -83,11 +83,11 @@
       "versions": [
         {
           "version": "0.2.1",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "1e1160ff6a9e6f1a973e4498027692d354d97196",
+            "commit": "fb3bb9ec0b9c95b11bf620058a83043eddee4121",
             "path": "packages/ecom-plugin-composio"
           },
           "engines": {
@@ -127,11 +127,11 @@
       "versions": [
         {
           "version": "0.3.0",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "1e1160ff6a9e6f1a973e4498027692d354d97196",
+            "commit": "fb3bb9ec0b9c95b11bf620058a83043eddee4121",
             "path": "packages/ecom-plugin-browser"
           },
           "engines": {
@@ -170,11 +170,11 @@
       "versions": [
         {
           "version": "0.2.2",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "1e1160ff6a9e6f1a973e4498027692d354d97196",
+            "commit": "fb3bb9ec0b9c95b11bf620058a83043eddee4121",
             "path": "packages/ecom-workflows"
           },
           "engines": {
@@ -214,11 +214,11 @@
       "versions": [
         {
           "version": "0.3.2",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "1e1160ff6a9e6f1a973e4498027692d354d97196",
+            "commit": "fb3bb9ec0b9c95b11bf620058a83043eddee4121",
             "path": "packages/ecom-plugin-antigravity"
           },
           "engines": {
@@ -256,11 +256,11 @@
       "versions": [
         {
           "version": "0.1.2",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "1e1160ff6a9e6f1a973e4498027692d354d97196",
+            "commit": "fb3bb9ec0b9c95b11bf620058a83043eddee4121",
             "path": "packages/ecom-plugin-codex"
           },
           "engines": {
@@ -299,11 +299,11 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "1e1160ff6a9e6f1a973e4498027692d354d97196",
+            "commit": "fb3bb9ec0b9c95b11bf620058a83043eddee4121",
             "path": "packages/ecom-plugin-themes"
           },
           "engines": {
@@ -342,11 +342,11 @@
       "versions": [
         {
           "version": "0.1.1",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "1e1160ff6a9e6f1a973e4498027692d354d97196",
+            "commit": "fb3bb9ec0b9c95b11bf620058a83043eddee4121",
             "path": "packages/ecom-plugin-compaction"
           },
           "engines": {
@@ -383,7 +383,7 @@
       "versions": [
         {
           "version": "2.6.0",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           }
@@ -417,7 +417,7 @@
       "versions": [
         {
           "version": "1.13.1",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -453,7 +453,7 @@
       "versions": [
         {
           "version": "4.17.27",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -489,7 +489,7 @@
       "versions": [
         {
           "version": "3.8.2",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -526,7 +526,7 @@
       "versions": [
         {
           "version": "1.7.6",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -537,9 +537,114 @@
       ]
     },
     {
+      "name": "@liustack/modlens",
+      "title": "ModLens Auto Vision",
+      "description": "Automatic paste-to-vision for text-only models (DeepSeek, GLM) powered by your free Antigravity CLI with structured OCR and layout analysis.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE3MTcxNyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMzIiIHI9IjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlNWU1ZTUiIHN0cm9rZS13aWR0aD0iMy41Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iNSIgZmlsbD0iIzM4YmRmOCIvPjwvc3ZnPg==",
+      "author": "Leon Liu",
+      "homepage": "https://github.com/liustack/modlens#readme",
+      "repository": {
+        "url": "https://github.com/liustack/modlens"
+      },
+      "metadata": {
+        "category": "models",
+        "keywords": [
+          "vision",
+          "images",
+          "ocr",
+          "screenshots",
+          "antigravity",
+          "auto"
+        ],
+        "labels": [
+          "community",
+          "featured"
+        ]
+      },
+      "versions": [
+        {
+          "version": "3.28.1",
+          "publishTimestamp": 1798640393,
+          "source": {
+            "type": "npm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@liustack/modsearch",
+      "title": "ModSearch Free Web & X Search",
+      "description": "Zero-config keyless web search, X (Twitter) search, and single-page fetch with automatic failover across Firecrawl, Parallel, Keenable, You.com, and more.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE0IiB5PSIxNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzM4YmRmOCIvPjxyZWN0IHg9IjM0IiB5PSIxNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzgxOGNmOCIvPjxyZWN0IHg9IjE0IiB5PSIzNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iI2E3OGJmYSIvPjxyZWN0IHg9IjM0IiB5PSIzNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iI2UyZThmMCIvPjwvc3ZnPg==",
+      "author": "Leon Liu",
+      "homepage": "https://github.com/liustack/modsearch#readme",
+      "repository": {
+        "url": "https://github.com/liustack/modsearch"
+      },
+      "metadata": {
+        "category": "connectors",
+        "keywords": [
+          "search",
+          "web",
+          "twitter",
+          "x",
+          "free",
+          "keyless"
+        ],
+        "labels": [
+          "community",
+          "featured"
+        ]
+      },
+      "versions": [
+        {
+          "version": "5.10.19",
+          "publishTimestamp": 1798640393,
+          "source": {
+            "type": "npm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-video-lens",
+      "title": "Video Lens (Frame + Audio)",
+      "description": "Gives text-only agents eyes and ears on local video files with fast ffprobe metadata, scene-aware frame sampling, and audio transcript support.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE3MTcxNyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMzIiIHI9IjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlNWU1ZTUiIHN0cm9rZS13aWR0aD0iMy41Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iNSIgZmlsbD0iIzM4YmRmOCIvPjwvc3ZnPg==",
+      "author": "dundunhan",
+      "homepage": "https://github.com/dundunhan/dsh-video-lens",
+      "repository": {
+        "url": "https://github.com/dundunhan/dsh-video-lens"
+      },
+      "metadata": {
+        "category": "models",
+        "keywords": [
+          "video",
+          "frames",
+          "audio",
+          "ffprobe",
+          "creative",
+          "review"
+        ],
+        "labels": [
+          "community",
+          "featured"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.3.2",
+          "publishTimestamp": 1798640393,
+          "source": {
+            "type": "npm"
+          }
+        }
+      ]
+    },
+    {
       "name": "dsh-mnemon",
       "title": "Mnemon Layered Memory",
-      "description": "Composable layered memory for DeepSeek Harness combining runtime memory, project documents, and switchable memory spaces.",
+      "description": "Composable layered memory for DeepSeek Harness combining runtime memory, project documents, switchable memory spaces, and self-evolving skills.",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE2IiB5PSIxNyIgd2lkdGg9IjMyIiBoZWlnaHQ9IjgiIHJ4PSIzIiBmaWxsPSIjZTJlOGYwIi8+PHJlY3QgeD0iMTYiIHk9IjI4IiB3aWR0aD0iMzIiIGhlaWdodD0iOCIgcng9IjMiIGZpbGw9IiM5NGEzYjgiLz48cmVjdCB4PSIxNiIgeT0iMzkiIHdpZHRoPSIyMiIgaGVpZ2h0PSI4IiByeD0iMyIgZmlsbD0iIzY0NzQ4YiIvPjwvc3ZnPg==",
       "author": "omdsh-dev",
       "homepage": "https://github.com/omdsh-dev/dsh-mnemon#readme",
@@ -553,21 +658,23 @@
           "context",
           "project",
           "layered",
-          "recall"
+          "recall",
+          "skills"
         ],
         "labels": [
-          "community"
+          "community",
+          "featured"
         ]
       },
       "versions": [
         {
-          "version": "1.0.10",
-          "publishTimestamp": 1798620526,
+          "version": "1.0.11",
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
           "engines": {
-            "dsh": ">=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.1 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || 0.4.0-alpha.1 || 0.4.0-rc.1 || 0.4.0-rc.2"
+            "dsh": ">=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.1 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || 0.4.0-alpha.1 || 0.4.0-rc.1 || 0.4.0-rc.2 || 0.4.1-alpha.1"
           }
         }
       ]
@@ -598,7 +705,7 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           }
@@ -632,7 +739,7 @@
       "versions": [
         {
           "version": "0.26.3",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -668,12 +775,49 @@
       "versions": [
         {
           "version": "0.1.39",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
           "engines": {
             "dsh": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-rewind-plugin",
+      "title": "In-Window Rewind (/rewind)",
+      "description": "Claude Code style in-window conversation rewind to any earlier message with optional workspace file restore and zero forking.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMjkzYiIvPjxyZWN0IHg9IjE2IiB5PSIxNyIgd2lkdGg9IjMyIiBoZWlnaHQ9IjgiIHJ4PSIzIiBmaWxsPSIjZTJlOGYwIi8+PHJlY3QgeD0iMTYiIHk9IjI4IiB3aWR0aD0iMzIiIGhlaWdodD0iOCIgcng9IjMiIGZpbGw9IiM5NGEzYjgiLz48cmVjdCB4PSIxNiIgeT0iMzkiIHdpZHRoPSIyMiIgaGVpZ2h0PSI4IiByeD0iMyIgZmlsbD0iIzY0NzQ4YiIvPjwvc3ZnPg==",
+      "author": "SiriLee",
+      "homepage": "https://github.com/SiriLee/dsh-rewind#readme",
+      "repository": {
+        "url": "https://github.com/SiriLee/dsh-rewind"
+      },
+      "metadata": {
+        "category": "memory",
+        "keywords": [
+          "rewind",
+          "undo",
+          "rollback",
+          "safety",
+          "restore"
+        ],
+        "labels": [
+          "community",
+          "featured"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.30.2",
+          "publishTimestamp": 1798640393,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.4.0-rc.1 <0.5.0-0"
           }
         }
       ]
@@ -698,18 +842,129 @@
           "dsh-plugin"
         ],
         "labels": [
-          "community"
+          "community",
+          "featured"
         ]
       },
       "versions": [
         {
           "version": "0.101.3",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
           "engines": {
             "dsh": ">=0.4.0-rc.1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-cost-meter",
+      "title": "Cost Meter & Quota Tracker",
+      "description": "Real-time per-session and daily token spend, budgets, balances, coding plan quotas, and peak/off-peak pricing alerts.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE0IiB5PSIzNCIgd2lkdGg9IjgiIGhlaWdodD0iMTYiIHJ4PSIyIiBmaWxsPSIjMzhiZGY4Ii8+PHJlY3QgeD0iMjgiIHk9IjIyIiB3aWR0aD0iOCIgaGVpZ2h0PSIyOCIgcng9IjIiIGZpbGw9IiM4MThjZjgiLz48cmVjdCB4PSI0MiIgeT0iMTQiIHdpZHRoPSI4IiBoZWlnaHQ9IjM2IiByeD0iMiIgZmlsbD0iI2E3OGJmYSIvPjwvc3ZnPg==",
+      "author": "Han-1413141",
+      "homepage": "https://github.com/Han-1413141/dsh-cost-meter#readme",
+      "repository": {
+        "url": "https://github.com/Han-1413141/dsh-cost-meter"
+      },
+      "metadata": {
+        "category": "performance",
+        "keywords": [
+          "cost",
+          "spend",
+          "budget",
+          "quota",
+          "tokens",
+          "meter"
+        ],
+        "labels": [
+          "community",
+          "featured"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.9.143",
+          "publishTimestamp": 1798640393,
+          "source": {
+            "type": "npm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-client-auto-continue",
+      "title": "Auto-Continue on Interrupts",
+      "description": "Host-side recovery that automatically resumes turns interrupted by 429 rate limits, timeouts, transient 5xx errors, or restarts.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzE3MTcxNyIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMjAiIHI9IjYiIGZpbGw9IiNmNWY1ZjUiLz48Y2lyY2xlIGN4PSIxOSIgY3k9IjQxIiByPSI1IiBmaWxsPSIjYTNhM2EzIi8+PGNpcmNsZSBjeD0iNDUiIGN5PSI0MSIgcj0iNSIgZmlsbD0iI2EzYTNhMyIvPjxwYXRoIGQ9Ik0yOSAyNWwtNyAxMU0zNSAyNWw3IDExIiBzdHJva2U9IiM3MzczNzMiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+",
+      "author": "HsiangNianian",
+      "homepage": "https://github.com/HsiangNianian/dsh-auto-continue",
+      "repository": {
+        "url": "https://github.com/HsiangNianian/dsh-auto-continue"
+      },
+      "metadata": {
+        "category": "automation",
+        "keywords": [
+          "auto-continue",
+          "retry",
+          "resume",
+          "429",
+          "long-running"
+        ],
+        "labels": [
+          "community",
+          "featured"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.24.3",
+          "publishTimestamp": 1798640393,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.1.0-rc.7"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-config-manager",
+      "title": "Config Manager (Backup & Sync)",
+      "description": "One-click backup, restore, export, import, and cross-PC migration for your DeepSeek Harness plugins, MCP servers, and skills.",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE0IiB5PSIxNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzM4YmRmOCIvPjxyZWN0IHg9IjM0IiB5PSIxNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzgxOGNmOCIvPjxyZWN0IHg9IjE0IiB5PSIzNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iI2E3OGJmYSIvPjxyZWN0IHg9IjM0IiB5PSIzNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iI2UyZThmMCIvPjwvc3ZnPg==",
+      "author": "xiajiajun516",
+      "homepage": "https://github.com/xiajiajun516/dsh-config-manager#readme",
+      "repository": {
+        "url": "https://github.com/xiajiajun516/dsh-config-manager"
+      },
+      "metadata": {
+        "category": "marketplace",
+        "keywords": [
+          "backup",
+          "restore",
+          "export",
+          "import",
+          "sync",
+          "migration"
+        ],
+        "labels": [
+          "community",
+          "featured"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.20.0",
+          "publishTimestamp": 1798640393,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.1.0-rc.6 <0.5.0-0"
           }
         }
       ]
@@ -740,7 +995,7 @@
       "versions": [
         {
           "version": "1.0.2",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           }
@@ -774,7 +1029,7 @@
       "versions": [
         {
           "version": "0.37.0",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -785,14 +1040,14 @@
       ]
     },
     {
-      "name": "dsh-genui",
+      "name": "@changfenhuang/dsh-genui",
       "title": "GenUI Inline Widgets",
-      "description": "Renders interactive charts, forms, calculators, and dashboards inline inside DeepSeek Harness replies.",
+      "description": "Renders interactive charts, plots, forms, calculators, Mermaid diagrams, and 3D widgets inline inside DeepSeek Harness replies.",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNiIgZmlsbD0iIzFlMWUyZSIvPjxyZWN0IHg9IjE1IiB5PSIxNyIgd2lkdGg9IjM0IiBoZWlnaHQ9IjMwIiByeD0iNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjY2RkNmY0IiBzdHJva2Utd2lkdGg9IjMuNSIvPjxsaW5lIHgxPSIxNSIgeTE9IjI3IiB4Mj0iNDkiIHkyPSIyNyIgc3Ryb2tlPSIjODliNGZhIiBzdHJva2Utd2lkdGg9IjMuNSIvPjwvc3ZnPg==",
-      "author": "lhuans",
-      "homepage": "https://lhuans.github.io/dsh-genui/",
+      "author": "omdsh-dev",
+      "homepage": "https://github.com/omdsh-dev/dsh-genui",
       "repository": {
-        "url": "https://github.com/lhuans/dsh-genui"
+        "url": "https://github.com/omdsh-dev/dsh-genui"
       },
       "metadata": {
         "category": "appearance",
@@ -801,21 +1056,23 @@
           "charts",
           "widgets",
           "interactive",
+          "mermaid",
           "dashboards"
         ],
         "labels": [
-          "community"
+          "community",
+          "featured"
         ]
       },
       "versions": [
         {
-          "version": "0.3.7",
-          "publishTimestamp": 1798620526,
+          "version": "0.23.0",
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
           "engines": {
-            "dsh": ">=0.0.1-rc.1 <0.1.0 || >=0.1.0-rc.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.4.1-0"
+            "dsh": "^0.2.0-rc.1 <0.2.3-alpha.1 || ^0.2.1-alpha.1 <0.2.3-alpha.1 || ^0.2.2-alpha.2 <0.2.3-alpha.1 || ^0.2.3-alpha.2 || ^0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.4.1-0"
           }
         }
       ]
@@ -846,7 +1103,7 @@
       "versions": [
         {
           "version": "0.9.104",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -882,7 +1139,7 @@
       "versions": [
         {
           "version": "0.25.0",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           }
@@ -915,7 +1172,7 @@
       "versions": [
         {
           "version": "1.0.6",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           }
@@ -948,7 +1205,7 @@
       "versions": [
         {
           "version": "1.5.30",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -978,13 +1235,14 @@
           "sync"
         ],
         "labels": [
-          "community"
+          "community",
+          "featured"
         ]
       },
       "versions": [
         {
-          "version": "2.16.3",
-          "publishTimestamp": 1798620526,
+          "version": "2.16.4",
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           }
@@ -1018,7 +1276,7 @@
       "versions": [
         {
           "version": "5.16.2",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           }
@@ -1051,7 +1309,7 @@
       "versions": [
         {
           "version": "0.4.19",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -1087,7 +1345,7 @@
       "versions": [
         {
           "version": "1.2.6",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -1123,7 +1381,7 @@
       "versions": [
         {
           "version": "0.31.0",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           }
@@ -1150,13 +1408,14 @@
           "dsh-plugin"
         ],
         "labels": [
-          "community"
+          "community",
+          "featured"
         ]
       },
       "versions": [
         {
           "version": "0.1.34",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },
@@ -1193,7 +1452,7 @@
       "versions": [
         {
           "version": "0.5.13",
-          "publishTimestamp": 1798620526,
+          "publishTimestamp": 1798640393,
           "source": {
             "type": "npm"
           },

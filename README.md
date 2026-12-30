@@ -28,41 +28,62 @@ No custom fork to maintain: install stock DSH once, add one Plugin Market index 
 | **Designer Themes** (`ecom-dsh-themes`) | `0.1.0` | 8 high-contrast Light and Dark themes (Warm Paper, Cool Slate, Nord Frost, Midnight Obsidian, Tokyo Night, Catppuccin Mocha, Espresso Dark, Forest Sage) plus 6 accent swatches using native `--dsw-alias-*` tokens. |
 | **Smart Auto-Compaction** (`ecom-dsh-compaction`) | `0.1.1` | 2-stage context engine: zero-LLM proactive tool-result pruning and stale duplicate read folding, plus early smart compaction (default **Sharp: 35% / 350k cap**) with tunable presets in Settings. |
 
-## In-App Plugin Library (Installed by Default via `setup.mjs`)
+## In-App Plugin Library & Node 22 Auto Pack (Installed by Default via `setup.mjs`)
 
 - **DSH Plugin Library** (`dsh-plugin@2.6.0`): Official `dsh-plugin.org` marketplace inside DSH to browse, search, and install 6,000+ verified npm plugins out of 23,000+ indexed without leaving the app.
 - **Plugin Upgrader & Rollback** (`dsh-plugin-upgrader@1.13.1`): 1-click plugin upgrades, version history, rollback, live pnpm progress, and confirmed multi-select uninstall.
+- **Node 22 Auto Pack (13 set-and-forget plugins):**
+  - `dsh-mnemon@1.0.11`: Layered memory (runtime, project docs, switchable spaces) and self-evolving skills.
+  - `dsh-deja@0.26.3`: Local zero-cloud session recall across DSH, Codex, Claude Code, Cursor, OpenCode, and Gemini CLI.
+  - `@liustack/modlens@3.28.1`: Auto paste-to-vision for text-only models powered by your free Antigravity CLI.
+  - `@liustack/modsearch@5.10.19`: Keyless free web search, X (Twitter) search, and page fetch with auto-failover.
+  - `dsh-video-lens@0.3.2`: Local video metadata, scene-aware frame sampling, and audio transcript support.
+  - `dsh-rewind-plugin@0.30.2`: Claude Code style `/rewind` to roll back messages and edited files in-window.
+  - `dsh-client-auto-continue@0.24.3`: Auto-resumes long runs after 429 rate limits, timeouts, 5xx errors, or restarts.
+  - `@changfenhuang/dsh-genui@0.23.0`: Inline interactive charts, tables, forms, calculators, and Mermaid diagrams.
+  - `dsh-context@0.101.3`: Live context usage dashboard, token trends, and `/context` command.
+  - `dsh-cost-meter@1.9.143`: Real-time per-session and daily token spend, budgets, and quotas.
+  - `dsh-pocket@2.16.4`: Scan a QR code on your phone to control your PC DSH remotely.
+  - `dsh-config-manager@0.20.0`: 1-click backup, restore, export, import, and cross-PC migration.
+  - `@nanmicoder/dsh-agent-teams@0.1.34`: Captain-led multi-agent teams with task dependencies and live progress tree (1 click on Approve & Run).
 
-## Curated Community Picks (24 Verified on DSH 0.4.0-rc.2)
+## Curated Community Picks (31 Verified on DSH 0.4.0-rc.2)
 
 Every community plugin below is live-verified on stock `@deepseek-ai/dsh@0.4.0-rc.2` and listed inside [index.json](index.json):
 
 - **Thinking, Vision & Search:**
+  - `@liustack/modlens@3.28.1`: Auto paste-to-vision for text-only models via free Antigravity CLI.
+  - `@liustack/modsearch@5.10.19`: Keyless free web and X search with auto-failover.
+  - `dsh-video-lens@0.3.2`: Local video frame and audio understanding.
   - `dsh-thinking-levels@4.17.27`: Per-turn reasoning effort control with auto-adjustment across tool rounds.
-  - `dsh-vision-router@3.8.2`: Free vision chain and pixel-level image tools for text-only models.
+  - `dsh-vision-router@3.8.2`: Free vision chain and pixel-level image tools for text-only models (requires Node 24+).
   - `dsh-free-search@1.7.6`: Keyless multi-engine web search across 39 engines (21 require no API key).
 - **Memory, Self-Evolution & Safety:**
-  - `dsh-mnemon@1.0.10`: Composable layered memory (runtime, project docs, switchable spaces).
+  - `dsh-mnemon@1.0.11`: Composable layered memory and self-evolving skills.
   - `dsh-memory-evolve@0.1.0`: Layered global, user, project, branch, and daily memory with skill self-evolution.
   - `dsh-deja@0.26.3`: Zero-cloud local session recall across DSH, Codex, Claude Code, Cursor, OpenCode, and Gemini CLI.
+  - `dsh-rewind-plugin@0.30.2`: In-window `/rewind` conversation and workspace file rollback.
   - `@goodandready/dsh-time-machine@0.1.39`: Smart checkpoints, safety guards, and instant rollback.
 - **Context, UI & Skills:**
   - `dsh-context@0.101.3`: Live context usage dashboard, token trends, and `/context` command.
+  - `dsh-cost-meter@1.9.143`: Real-time session/daily spend, budgets, and quotas.
   - `dsh-plugin-context-mode@1.0.2`: SQLite FTS5 indexing and context window protection.
-  - `dsh-better-sidebar@0.37.0`: Editable file, terminal, Git, and subagent right sidebar workbench.
-  - `dsh-genui@0.3.7`: Interactive charts, forms, calculators, and dashboards inline in replies.
+  - `dsh-better-sidebar@0.37.0`: Editable file, terminal, Git, and subagent right sidebar workbench (requires Node 24+).
+  - `@changfenhuang/dsh-genui@0.23.0`: Interactive charts, forms, calculators, Mermaid diagrams, and dashboards inline in replies.
   - `dsh-tidy-display@0.9.104`: Clean reading view and message rail for effortless scanning.
   - `dsh-claude-style@0.25.0`: Claude Code Desktop visual theme overhaul.
   - `dsh-plugin-message-history@1.0.6`: Arrow-key persistent prompt history navigation.
   - `@michengai/dsh-skills-manager@1.5.30`: Unified local Agent Skills manager inside DSH.
 - **Remote, Alerts, Automation & Speed:**
-  - `dsh-pocket@2.16.3`: Scan a QR code on your phone to control your PC DSH remotely.
+  - `dsh-pocket@2.16.4`: Scan a QR code on your phone to control your PC DSH remotely.
+  - `dsh-config-manager@0.20.0`: 1-click backup, restore, and cross-PC config migration.
+  - `dsh-client-auto-continue@0.24.3`: Auto-resumes interrupted long runs on 429, timeout, or restart.
   - `@xmanrui/dsh-im@5.16.2`: Connect Telegram, WhatsApp, Slack, Discord, WeChat, Lark, and more.
   - `@goodandready/dsh-plugin-notify@0.4.19`: Audio chimes, toasts, desktop push, and webhooks on completion.
   - `@michengai/dsh-automation@1.2.6`: Scheduled recurring tasks in isolated DSH sessions.
   - `@aiwayds/dsh-subagent-registry@0.31.0`: Register `~/.dsh/agents/*.md` custom specialist subagents.
   - `@nanmicoder/dsh-agent-teams@0.1.34`: Multi-agent captain, members, task dependencies, and live tree monitor.
-  - `dsh-ops@0.5.13`: Fast native file and PTC runtime tools for Windows, macOS, and Linux.
+  - `dsh-ops@0.5.13`: Fast native file and PTC runtime tools for Windows, macOS, and Linux (requires Node 24+).
 
 ## Full Capabilities (No Permission Prompts)
 

@@ -19,6 +19,20 @@ const CORE_BUNDLES = [
 const RECOMMENDED_NPM_BUNDLES = [
   'dsh-plugin@2.6.0',
   'dsh-plugin-upgrader@1.13.1',
+  // Node 22 Auto Pack (13 live-verified plugins on DSH 0.4.0-rc.2)
+  'dsh-mnemon@1.0.11',
+  'dsh-deja@0.26.3',
+  '@liustack/modlens@3.28.1',
+  '@liustack/modsearch@5.10.19',
+  'dsh-video-lens@0.3.2',
+  'dsh-rewind-plugin@0.30.2',
+  'dsh-client-auto-continue@0.24.3',
+  '@changfenhuang/dsh-genui@0.23.0',
+  'dsh-context@0.101.3',
+  'dsh-cost-meter@1.9.143',
+  'dsh-pocket@2.16.4',
+  'dsh-config-manager@0.20.0',
+  '@nanmicoder/dsh-agent-teams@0.1.34',
 ]
 
 const LEGACY_BUNDLES = [

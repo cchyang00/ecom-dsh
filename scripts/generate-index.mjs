@@ -93,7 +93,7 @@ const CAT_ICONS = {
   ),
 }
 
-// All 24 entries verified live via `dsh plugin add` + `--dump-config` on stock @deepseek-ai/dsh@0.4.0-rc.2.
+// All entries verified live via `dsh plugin add` + `--dump-config` on stock @deepseek-ai/dsh@0.4.0-rc.2.
 const COMMUNITY_PICKS = [
   // Plugin Library & Lifecycle (featured)
   {
@@ -172,21 +172,63 @@ const COMMUNITY_PICKS = [
     keywords: ['search', 'web', 'free', 'keyless', 'duckduckgo', 'bing'],
     icon: CAT_ICONS.marketplace,
   },
+  {
+    name: '@liustack/modlens',
+    version: '3.28.1',
+    title: 'ModLens Auto Vision',
+    description:
+      'Automatic paste-to-vision for text-only models (DeepSeek, GLM) powered by your free Antigravity CLI with structured OCR and layout analysis.',
+    author: 'Leon Liu',
+    homepage: 'https://github.com/liustack/modlens#readme',
+    repository: { url: 'https://github.com/liustack/modlens' },
+    category: 'models',
+    labels: ['community', 'featured'],
+    keywords: ['vision', 'images', 'ocr', 'screenshots', 'antigravity', 'auto'],
+    icon: CAT_ICONS.models,
+  },
+  {
+    name: '@liustack/modsearch',
+    version: '5.10.19',
+    title: 'ModSearch Free Web & X Search',
+    description:
+      'Zero-config keyless web search, X (Twitter) search, and single-page fetch with automatic failover across Firecrawl, Parallel, Keenable, You.com, and more.',
+    author: 'Leon Liu',
+    homepage: 'https://github.com/liustack/modsearch#readme',
+    repository: { url: 'https://github.com/liustack/modsearch' },
+    category: 'connectors',
+    labels: ['community', 'featured'],
+    keywords: ['search', 'web', 'twitter', 'x', 'free', 'keyless'],
+    icon: CAT_ICONS.marketplace,
+  },
+  {
+    name: 'dsh-video-lens',
+    version: '0.3.2',
+    title: 'Video Lens (Frame + Audio)',
+    description:
+      'Gives text-only agents eyes and ears on local video files with fast ffprobe metadata, scene-aware frame sampling, and audio transcript support.',
+    author: 'dundunhan',
+    homepage: 'https://github.com/dundunhan/dsh-video-lens',
+    repository: { url: 'https://github.com/dundunhan/dsh-video-lens' },
+    category: 'models',
+    labels: ['community', 'featured'],
+    keywords: ['video', 'frames', 'audio', 'ffprobe', 'creative', 'review'],
+    icon: CAT_ICONS.models,
+  },
 
   // Memory, Self-Evolution & Safety Rollback
   {
     name: 'dsh-mnemon',
-    version: '1.0.10',
+    version: '1.0.11',
     title: 'Mnemon Layered Memory',
     description:
-      'Composable layered memory for DeepSeek Harness combining runtime memory, project documents, and switchable memory spaces.',
+      'Composable layered memory for DeepSeek Harness combining runtime memory, project documents, switchable memory spaces, and self-evolving skills.',
     author: 'omdsh-dev',
     homepage: 'https://github.com/omdsh-dev/dsh-mnemon#readme',
     repository: { url: 'https://github.com/omdsh-dev/dsh-mnemon' },
-    engines: { dsh: '>=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.1 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || 0.4.0-alpha.1 || 0.4.0-rc.1 || 0.4.0-rc.2' },
+    engines: { dsh: '>=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.1 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || 0.4.0-alpha.1 || 0.4.0-rc.1 || 0.4.0-rc.2 || 0.4.1-alpha.1' },
     category: 'memory',
-    labels: ['community'],
-    keywords: ['memory', 'context', 'project', 'layered', 'recall'],
+    labels: ['community', 'featured'],
+    keywords: ['memory', 'context', 'project', 'layered', 'recall', 'skills'],
     icon: CAT_ICONS.memory,
   },
   {
@@ -233,6 +275,21 @@ const COMMUNITY_PICKS = [
     keywords: ['checkpoint', 'rollback', 'safety', 'backup', 'undo'],
     icon: CAT_ICONS.memory,
   },
+  {
+    name: 'dsh-rewind-plugin',
+    version: '0.30.2',
+    title: 'In-Window Rewind (/rewind)',
+    description:
+      'Claude Code style in-window conversation rewind to any earlier message with optional workspace file restore and zero forking.',
+    author: 'SiriLee',
+    homepage: 'https://github.com/SiriLee/dsh-rewind#readme',
+    repository: { url: 'https://github.com/SiriLee/dsh-rewind' },
+    engines: { dsh: '>=0.4.0-rc.1 <0.5.0-0' },
+    category: 'memory',
+    labels: ['community', 'featured'],
+    keywords: ['rewind', 'undo', 'rollback', 'safety', 'restore'],
+    icon: CAT_ICONS.memory,
+  },
 
   // Context, UI, Interactive Rendering & Skills
   {
@@ -246,9 +303,53 @@ const COMMUNITY_PICKS = [
     repository: { url: 'https://github.com/bowenliang123/dsh-context' },
     engines: { dsh: '>=0.4.0-rc.1' },
     category: 'performance',
-    labels: ['community'],
+    labels: ['community', 'featured'],
     keywords: ['context', 'tokens', 'dashboard', 'inspector', 'dsh-plugin'],
     icon: CAT_ICONS.performance,
+  },
+  {
+    name: 'dsh-cost-meter',
+    version: '1.9.143',
+    title: 'Cost Meter & Quota Tracker',
+    description:
+      'Real-time per-session and daily token spend, budgets, balances, coding plan quotas, and peak/off-peak pricing alerts.',
+    author: 'Han-1413141',
+    homepage: 'https://github.com/Han-1413141/dsh-cost-meter#readme',
+    repository: { url: 'https://github.com/Han-1413141/dsh-cost-meter' },
+    category: 'performance',
+    labels: ['community', 'featured'],
+    keywords: ['cost', 'spend', 'budget', 'quota', 'tokens', 'meter'],
+    icon: CAT_ICONS.performance,
+  },
+  {
+    name: 'dsh-client-auto-continue',
+    version: '0.24.3',
+    title: 'Auto-Continue on Interrupts',
+    description:
+      'Host-side recovery that automatically resumes turns interrupted by 429 rate limits, timeouts, transient 5xx errors, or restarts.',
+    author: 'HsiangNianian',
+    homepage: 'https://github.com/HsiangNianian/dsh-auto-continue',
+    repository: { url: 'https://github.com/HsiangNianian/dsh-auto-continue' },
+    engines: { dsh: '>=0.1.0-rc.7' },
+    category: 'automation',
+    labels: ['community', 'featured'],
+    keywords: ['auto-continue', 'retry', 'resume', '429', 'long-running'],
+    icon: CAT_ICONS.automation,
+  },
+  {
+    name: 'dsh-config-manager',
+    version: '0.20.0',
+    title: 'Config Manager (Backup & Sync)',
+    description:
+      'One-click backup, restore, export, import, and cross-PC migration for your DeepSeek Harness plugins, MCP servers, and skills.',
+    author: 'xiajiajun516',
+    homepage: 'https://github.com/xiajiajun516/dsh-config-manager#readme',
+    repository: { url: 'https://github.com/xiajiajun516/dsh-config-manager' },
+    engines: { dsh: '>=0.1.0-rc.6 <0.5.0-0' },
+    category: 'marketplace',
+    labels: ['community', 'featured'],
+    keywords: ['backup', 'restore', 'export', 'import', 'sync', 'migration'],
+    icon: CAT_ICONS.marketplace,
   },
   {
     name: 'dsh-plugin-context-mode',
@@ -280,18 +381,18 @@ const COMMUNITY_PICKS = [
     icon: CAT_ICONS.community,
   },
   {
-    name: 'dsh-genui',
-    version: '0.3.7',
+    name: '@changfenhuang/dsh-genui',
+    version: '0.23.0',
     title: 'GenUI Inline Widgets',
     description:
-      'Renders interactive charts, forms, calculators, and dashboards inline inside DeepSeek Harness replies.',
-    author: 'lhuans',
-    homepage: 'https://lhuans.github.io/dsh-genui/',
-    repository: { url: 'https://github.com/lhuans/dsh-genui' },
-    engines: { dsh: '>=0.0.1-rc.1 <0.1.0 || >=0.1.0-rc.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.4.1-0' },
+      'Renders interactive charts, plots, forms, calculators, Mermaid diagrams, and 3D widgets inline inside DeepSeek Harness replies.',
+    author: 'omdsh-dev',
+    homepage: 'https://github.com/omdsh-dev/dsh-genui',
+    repository: { url: 'https://github.com/omdsh-dev/dsh-genui' },
+    engines: { dsh: '^0.2.0-rc.1 <0.2.3-alpha.1 || ^0.2.1-alpha.1 <0.2.3-alpha.1 || ^0.2.2-alpha.2 <0.2.3-alpha.1 || ^0.2.3-alpha.2 || ^0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-alpha.1 <0.4.1-0' },
     category: 'appearance',
-    labels: ['community'],
-    keywords: ['genui', 'charts', 'widgets', 'interactive', 'dashboards'],
+    labels: ['community', 'featured'],
+    keywords: ['genui', 'charts', 'widgets', 'interactive', 'mermaid', 'dashboards'],
     icon: CAT_ICONS.appearance,
   },
   {
@@ -356,7 +457,7 @@ const COMMUNITY_PICKS = [
   // Remote Access, Alerts, Automation, Subagents & Native Speed
   {
     name: 'dsh-pocket',
-    version: '2.16.3',
+    version: '2.16.4',
     title: 'DSH Pocket (Phone Remote)',
     description:
       'Scan a QR code from your phone to control and monitor your computer DeepSeek Harness session over LAN or secure relay.',
@@ -364,7 +465,7 @@ const COMMUNITY_PICKS = [
     homepage: 'https://github.com/shaobeichen/dsh-pocket',
     repository: { url: 'https://github.com/shaobeichen/dsh-pocket' },
     category: 'remote',
-    labels: ['community'],
+    labels: ['community', 'featured'],
     keywords: ['mobile', 'phone', 'qr', 'remote', 'sync'],
     icon: CAT_ICONS.remote,
   },
@@ -437,7 +538,7 @@ const COMMUNITY_PICKS = [
     repository: { url: 'https://github.com/nanmicoder/dsh-agent-teams' },
     engines: { dsh: '>=0.1.2-alpha.2' },
     category: 'automation',
-    labels: ['community'],
+    labels: ['community', 'featured'],
     keywords: ['multi-agent', 'teams', 'swarm', 'orchestration', 'dsh-plugin'],
     icon: CAT_ICONS.automation,
   },
@@ -593,7 +694,7 @@ async function main() {
     format: 1,
     title: 'Ecom DSH Plugin Pack',
     description:
-      'Lean zero-build plugin pack for official DeepSeek Harness 0.4.x plus the dsh-plugin.org in-app marketplace library and 24 live-verified community picks.',
+      `Lean zero-build plugin pack for official DeepSeek Harness 0.4.x plus the dsh-plugin.org in-app marketplace library and ${COMMUNITY_PICKS.length} live-verified community picks (including the 13-plugin Node 22 Auto Pack).`,
     metadata: {
       categories: {
         marketplace: { title: 'Plugin Library' },
