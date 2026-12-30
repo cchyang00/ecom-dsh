@@ -26,7 +26,7 @@ import {
 } from './store.js'
 
 const SERVER_NAME = 'ecom-workflows'
-const SERVER_VERSION = '0.7.0'
+const SERVER_VERSION = '0.7.1'
 const DEFAULT_PROTOCOL_VERSION = '2024-11-05'
 
 const SERVER_INSTRUCTIONS = [

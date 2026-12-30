@@ -1037,66 +1037,74 @@ try {
   const meDone = await callMcpTool('workflow_step_complete', { workflowId: 'meta-ads-evaluate', runId: meStart.runId, nodeId: 'deliver-meta-calls', summary: 'Delivered scorecard', cwd: mcpOutTmp })
   assert.equal(meDone.status, 'completed')
 
-  // Section 4c (inside MCP): deep-research-learning-doc 3-lane parallel session + validator retry isolation
+  // Section 4c (inside MCP): deep-research-learning-doc 2-pass iterative Gemini Deep Research + validator retry isolation
   const ldDateMcp = '2026-12-30'
   const ldSlugMcp = 'mcp-ld'
   const ldDirMcp = path.join(mcpOutTmp, 'outputs', 'learning-docs', `${ldDateMcp}-${ldSlugMcp}`)
-  await fsp.mkdir(ldDirMcp, { recursive: true })
-  const makeRevBlock = (idx, asin, stars, quote) =>
-    `### [REV-${String(idx).padStart(2, '0')}] | ASIN: ${asin} | ${stars} star | Date: 2026-10-12\n**URL:** https://www.amazon.com/dp/${asin}\n**Title:** Buyer note ${idx}\n> ${quote}\n`
-  const makeQaBlock = (idx, asin) =>
-    `### [QA-${String(idx).padStart(2, '0')}] | ASIN: ${asin} | Date: 2026-10-01\n**URL:** https://www.amazon.com/dp/${asin}\n**Question:** Does this handle compact storage easily for daily use ${idx}?\n> Yes, it folds flat and fits neatly inside a drawer or tote bag.\n`
-  const makeRedBlock = (idx) =>
-    `### [RED-${String(idx).padStart(2, '0')}] | r/BuyItForLife | Date: 2026-10-05 | Upvotes: ${10 + idx}\n**URL:** https://www.reddit.com/r/BuyItForLife/comments/abc${idx}/sample_thread/\n> Honest buyer feedback number ${idx} explaining why compact durability matters daily.\n`
-  const asinsSample = ['B000000001', 'B000000002', 'B000000003']
-  const amazonSample = [
-    ...Array.from({ length: 15 }, (_, i) => makeRevBlock(i + 1, asinsSample[i % 3], 5, 'Compact sturdy build that fits in a kitchen drawer and handles daily use reliably.')),
-    ...Array.from({ length: 8 }, (_, i) => makeRevBlock(i + 16, asinsSample[i % 3], 2, 'Smaller than expected and the charging cord felt short out of the box.')),
-    ...Array.from({ length: 8 }, (_, i) => makeQaBlock(i + 1, asinsSample[i % 3])),
-  ].join('\n')
-  const redditSample = Array.from({ length: 10 }, (_, i) => makeRedBlock(i + 1)).join('\n')
-  await fsp.writeFile(path.join(ldDirMcp, 'scope.json'), JSON.stringify({ topic: 'Demo compact gear', mode: 'full', keywords: ['compact', 'nonexistenthabit'] }), 'utf8')
-  await fsp.writeFile(path.join(ldDirMcp, 'raw-gemini-report.md'), validRawMd, 'utf8')
-  await fsp.writeFile(path.join(ldDirMcp, 'sources.json'), validSourcesJson, 'utf8')
-  await fsp.writeFile(path.join(ldDirMcp, 'AMAZON_REVIEWS_RAW.md'), amazonSample, 'utf8')
-  await fsp.writeFile(path.join(ldDirMcp, 'REDDIT_THREADS_RAW.md'), redditSample, 'utf8')
-  runNodeScriptOrExit(path.join(mcpRootTmp, 'workflows', 'deep-research-learning-doc', 'build-voc-report.mjs'), ['--dir', ldDirMcp], { stdio: 'ignore' })
+  await fsp.mkdir(path.join(ldDirMcp, 'round-1'), { recursive: true })
+  await fsp.mkdir(path.join(ldDirMcp, 'round-2'), { recursive: true })
+  const r2BodyWords = Array.from({ length: 440 }, (_, i) => `deepdive${i}`).join(' ')
+  const validR2RawMd = `# Round 2 Deep-Dive Report\n\n## Mechanism Breakdown\n\n${r2BodyWords}\n\n## Verification Sources\n\nSee https://example.edu/deep-study-1 and https://example.gov/safety-2.\n`
+  const validR2SourcesJson = JSON.stringify({
+    topic: 'Sleep mask light-seal mechanism deep dive',
+    date: ldDateMcp,
+    geminiChatUrl: 'https://gemini.google.com/app/round2xyz789',
+    wordCount: 455,
+    sources: [
+      { title: 'Deep Study 1', url: 'https://example.edu/deep-study-1' },
+      { title: 'Safety Data 2', url: 'https://example.gov/safety-2' },
+      { title: 'Overlap From R1', url: 'https://example.org/study-1' },
+    ],
+  })
+  const analysisWords = Array.from({ length: 95 }, (_, i) => `analysis${i}`).join(' ')
+  const validAnalysisMd = `# Round 1 Analysis & Deep-Dive Selection\n\n## High-Value Angles Chosen for Round 2\n\n${analysisWords}\n`
+
+  await fsp.writeFile(path.join(ldDirMcp, 'round-1', 'raw-report.md'), validRawMd, 'utf8')
+  await fsp.writeFile(path.join(ldDirMcp, 'round-1', 'sources.json'), validSourcesJson, 'utf8')
+  await fsp.writeFile(path.join(ldDirMcp, 'analysis-round-1.md'), validAnalysisMd, 'utf8')
+  await fsp.writeFile(path.join(ldDirMcp, 'round-2', 'raw-report.md'), validR2RawMd, 'utf8')
+  await fsp.writeFile(path.join(ldDirMcp, 'round-2', 'sources.json'), validR2SourcesJson, 'utf8')
+  runNodeScriptOrExit(path.join(mcpRootTmp, 'workflows', 'deep-research-learning-doc', 'build-learning-index.mjs'), ['--dir', ldDirMcp], { stdio: 'ignore' })
 
   const ldWords = (n) => Array.from({ length: n }, (_, i) => `verifiedword${i}`).join(' ')
   const validLearningDoc = [
     '# Agent Learning Document',
     '',
-    `## Executive Brief\n\n${ldWords(90)} grounded in [REV-01], [REV-16], and [SRC-01].`,
+    `## Executive Brief\n\n${ldWords(105)} grounded in [R1-01] and [R2-01].`,
     '',
-    `## Verified Buyer Voice\n\n${ldWords(90)} quoting [REV-02], [REV-03], and [RED-01].`,
+    `## Round 1 Landscape\n\n${ldWords(105)} citing [R1-01], [R1-02], and [R1-03].`,
     '',
-    `## Buyer Avatars\n\n${ldWords(90)} supported by [RED-02] and [SRC-02].`,
+    `## Deep-Dive Breakthroughs\n\n${ldWords(105)} proven by [R2-01] and [R2-02].`,
     '',
-    `## Objections\n\n${ldWords(90)} citing [REV-17], [QA-01], and [QA-02].`,
+    `## Buyer Psychology & Objections\n\n${ldWords(105)} backed by [R1-02] and [R2-02].`,
     '',
-    `## Creative Angles\n\n${ldWords(90)} backed by [SRC-03] and [RED-03].`,
+    `## Actionable Angles\n\n${ldWords(105)} synthesizing [R1-03] and [R2-01].`,
     '',
-    `## Agent Quick-Reference\n\n${ldWords(90)} confirming pruned assumption checks.`,
+    `## Agent Quick-Reference\n\n${ldWords(105)} with clean verified source mapping.`,
     '',
   ].join('\n')
 
   const ldStart = await callMcpTool('workflow_run_start', {
     workflowId: 'deep-research-learning-doc',
-    task: 'Build receipt-backed learning doc',
+    task: 'Build 2-pass Gemini learning doc',
     vars: { date: ldDateMcp, slug: ldSlugMcp },
     cwd: mcpOutTmp,
   })
-  const ldAfterScope = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'research-scope', summary: 'Scope locked', cwd: mcpOutTmp })
-  assert.equal(ldAfterScope.activeSteps.length, 3, 'Stage 2 of deep-research-learning-doc must expose 3 parallel lanes')
-  await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'lane-gemini-deep', summary: 'Gemini report saved', cwd: mcpOutTmp })
-  await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'lane-amazon-voc', summary: 'Amazon receipts saved', cwd: mcpOutTmp })
-  await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'lane-reddit-voc', summary: 'Reddit receipts saved', cwd: mcpOutTmp })
-  const ldAfterIdx = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'build-voc-index', summary: 'Evidence index built', cwd: mcpOutTmp })
-  assert.equal(ldAfterIdx.activeSteps[0].nodeId, 'synthesize-learning-doc')
+  assert.equal(ldStart.activeSteps[0].nodeId, 'craft-round1-prompt')
+  const ldS2 = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'craft-round1-prompt', summary: 'Prompt written', cwd: mcpOutTmp })
+  assert.equal(ldS2.activeSteps[0].nodeId, 'run-gemini-round1')
+  const ldS3 = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'run-gemini-round1', summary: 'Round 1 saved', cwd: mcpOutTmp })
+  assert.equal(ldS3.activeSteps[0].nodeId, 'analyze-and-pick-drills')
+  const ldS4 = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'analyze-and-pick-drills', summary: 'Picked R2 drills', cwd: mcpOutTmp })
+  assert.equal(ldS4.activeSteps[0].nodeId, 'run-gemini-round2')
+  const ldS5 = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'run-gemini-round2', summary: 'Round 2 saved', cwd: mcpOutTmp })
+  assert.equal(ldS5.activeSteps[0].nodeId, 'build-learning-index')
+  const ldS6 = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'build-learning-index', summary: 'Source index built', cwd: mcpOutTmp })
+  assert.equal(ldS6.activeSteps[0].nodeId, 'synthesize-learning-doc')
 
-  await fsp.writeFile(path.join(ldDirMcp, 'LEARNING_DOC.md'), '# Incomplete\n\nCiting fake [REV-99].\n', 'utf8')
+  await fsp.writeFile(path.join(ldDirMcp, 'LEARNING_DOC.md'), '# Incomplete\n\nCiting fake [R2-99].\n', 'utf8')
   const ldBad = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'synthesize-learning-doc', summary: 'Initial draft', cwd: mcpOutTmp })
-  assert.equal(ldBad.status, 'retry_required', 'Validator must fail on hallucinated [REV-99] and missing sections')
+  assert.equal(ldBad.status, 'retry_required', 'Validator must fail on hallucinated [R2-99] and missing sections')
   assert.equal(ldBad.activeSteps[0].nodeId, 'synthesize-learning-doc', 'Retry must target synthesize-learning-doc only')
 
   await fsp.writeFile(path.join(ldDirMcp, 'LEARNING_DOC.md'), validLearningDoc, 'utf8')
@@ -1105,7 +1113,7 @@ try {
   const ldDone = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'deliver-learning-doc', summary: 'Delivered learning doc', cwd: mcpOutTmp })
   assert.equal(ldDone.status, 'completed')
 
-  console.log('  OK: Stdio MCP server (12 tools, blueprint resources, cross-workspace discovery, validator retry, report_only & approval pause, 3-lane learning doc) passed')
+  console.log('  OK: Stdio MCP server (12 tools, blueprint resources, cross-workspace discovery, validator retry, report_only & approval pause, 2-pass Gemini learning doc) passed')
 } finally {
   if (mcpChild && mcpChild.exitCode === null && mcpChild.signalCode === null) {
     await new Promise((resolve) => {
@@ -1127,41 +1135,62 @@ try {
   await fsp.rm(mcpEvolveTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 }
 
-console.log('\n=== 4c. Deep Research Learning Doc (VoC audit + citation validator + dry-run) ===')
-const { buildVocAndEvidenceIndex } = await import(
-  pathToFileURL(path.join(ROOT_DIR, 'workflows', 'deep-research-learning-doc', 'build-voc-report.mjs')).href
+console.log('\n=== 4c. Deep Research Learning Doc (2-Pass Gemini Index + dual-round citation validator + dry-run) ===')
+const { buildLearningIndex } = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'workflows', 'deep-research-learning-doc', 'build-learning-index.mjs')).href
 )
 const { validateLearningDoc } = await import(
   pathToFileURL(path.join(ROOT_DIR, 'workflows', 'deep-research-learning-doc', 'validate-learning-doc.mjs')).href
 )
-const roVoc = buildVocAndEvidenceIndex({
-  dirPath: 'outputs/learning-docs/demo-ro',
-  mode: 'research-only',
-  sourcesJsonText: validSourcesJson,
-  geminiReportText: validRawMd,
-  redditRawText: '### [RED-01] | r/BuyItForLife | Date: 2026-10-05 | Upvotes: 12\n**URL:** https://www.reddit.com/r/BuyItForLife/comments/xyz1/demo/\n> Real customer note mentioning finding0 inside lived experience.\n',
-  keywords: ['finding0', 'missingtermxyz'],
+const r2SampleMd = `# Round 2 Deep Dive\n\n## Mechanism Proof\n\n${Array.from({ length: 420 }, (_, i) => `proof${i}`).join(' ')}\n`
+const r2SampleSources = JSON.stringify({
+  topic: 'Mechanism deep dive',
+  date: '2026-12-30',
+  geminiChatUrl: 'https://gemini.google.com/app/r2check',
+  wordCount: 430,
+  sources: [
+    { title: 'Deep Study A', url: 'https://example.edu/deep-a' },
+    { title: 'Deep Study B', url: 'https://example.gov/deep-b' },
+    { title: 'Repeat R1', url: 'https://example.org/study-1' },
+  ],
 })
-assert.equal(roVoc.ok, true, `research-only VoC index should pass: ${roVoc.evidenceIndex.gateFailures.join('; ')}`)
-assert.deepEqual(roVoc.evidenceIndex.zeroMentionKeywords, ['missingtermxyz'])
+const analysisSampleMd = `# Round 1 Analysis\n\n## Chosen Drill-Downs\n\n${Array.from({ length: 90 }, (_, i) => `reason${i}`).join(' ')}\n`
 
-const incompleteFull = buildVocAndEvidenceIndex({
-  dirPath: 'outputs/learning-docs/demo-fail',
-  mode: 'full',
-  amazonRawText: '### [REV-01] | ASIN: B000000001 | 5 star | Date: 2026-10-01\n**URL:** https://www.amazon.com/dp/B000000001\n> Short valid review text here.\n',
-  sourcesJsonText: validSourcesJson,
+const passIdx = buildLearningIndex({
+  dirPath: 'outputs/learning-docs/demo-2pass',
+  round1RawText: validRawMd,
+  round1SourcesText: validSourcesJson,
+  analysisText: analysisSampleMd,
+  round2RawText: r2SampleMd,
+  round2SourcesText: r2SampleSources,
 })
-assert.equal(incompleteFull.ok, false, 'Incomplete full-mode receipts must fail gate')
-assert.ok(incompleteFull.evidenceIndex.gateFailures.length >= 4)
+assert.equal(passIdx.ok, true, `2-pass learning index should pass: ${passIdx.evidenceIndex.gateFailures.join('; ')}`)
+assert.equal(passIdx.evidenceIndex.round2.newSourcesCount, 2, 'Must count 2 brand-new Round 2 sources after deduplicating Repeat R1')
+assert.equal(passIdx.evidenceIndex.uniqueExternalSourceCount, 5)
+
+const missingR2Idx = buildLearningIndex({
+  dirPath: 'outputs/learning-docs/demo-missing-r2',
+  round1RawText: validRawMd,
+  round1SourcesText: validSourcesJson,
+  analysisText: '',
+  round2RawText: '',
+  round2SourcesText: '',
+})
+assert.equal(missingR2Idx.ok, false, 'Missing Round 2 and analysis-round-1.md must fail index gate')
+assert.ok(missingR2Idx.evidenceIndex.gateFailures.some((e) => e.includes('analysis-round-1.md')))
+assert.ok(missingR2Idx.evidenceIndex.gateFailures.some((e) => e.includes('round-2/raw-report.md')))
 
 const badLdRes = validateLearningDoc({
   dirPath: 'outputs/learning-docs/bad',
-  evidenceIndexText: JSON.stringify(roVoc.evidenceIndex),
-  vocReportText: roVoc.vocReportMarkdown,
-  learningDocText: '# Bad \u2014 Doc\n\nFake [REV-99] and token shpat_1234567890abcdef.\n',
+  evidenceIndexText: JSON.stringify(passIdx.evidenceIndex),
+  sourceLedgerText: passIdx.sourceLedgerMarkdown,
+  analysisText: analysisSampleMd,
+  learningDocText: '# Bad \u2014 Doc\n\nFake [R1-99] and [R2-99] with token shpat_1234567890abcdef.\n',
 })
 assert.equal(badLdRes.ok, false)
-assert.ok(badLdRes.errors.some((e) => e.includes('REV-99')))
+assert.ok(badLdRes.errors.some((e) => e.includes('R1-99') && e.includes('R2-99')))
+assert.ok(badLdRes.errors.some((e) => e.includes('at least 3 distinct verified Round 1')))
+assert.ok(badLdRes.errors.some((e) => e.includes('at least 2 distinct verified Round 2')))
 assert.ok(badLdRes.errors.some((e) => e.includes('em dash or en dash')))
 assert.ok(badLdRes.errors.some((e) => e.includes('Shopify token')))
 assert.ok(badLdRes.errors.some((e) => e.includes('missing required section heading')))
@@ -1171,9 +1200,9 @@ const ldDry = runNodeScriptOrExit(
   ['deep-research-learning-doc', '--dry-run'],
   { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' },
 )
-assert.ok(ldDry.stdout.includes('PARALLEL Promise.all x3'), 'CLI dry-run must show 3 parallel research lanes')
+assert.ok(ldDry.stdout.includes('run-gemini-round1') && ldDry.stdout.includes('run-gemini-round2'))
 assert.ok(ldDry.stdout.includes('validate-learning-doc.mjs'))
-console.log('  OK: Deep Research Learning Doc VoC index, citation gate, and 3-lane parallel dry-run passed')
+console.log('  OK: Deep Research Learning Doc 2-pass Gemini index, dual-round citation gate, and dry-run passed')
 
 console.log('\n=== 4d. TrendTrack Swipe Dissection & 1:1 Clone (Real FFmpeg + validator + Evolve .py) ===')
 const { validateSwipeCloneDir, validateSwipeClonePayload } = await import(

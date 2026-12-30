@@ -56,7 +56,6 @@ export const STARTER_SETUP_URLS = [
   'https://gemini.google.com/app',
   'https://labs.google/fx/tools/flow',
   'https://app.trendtrack.io/',
-  'https://www.amazon.com/',
 ]
 
 function readPersistentBrowserSkill() {
@@ -396,12 +395,12 @@ function registerBrowserTools(tCtx) {
     defineTool({
       name: 'browser_open_setup',
       description:
-        'Open sign-in tabs inside the single attached Main Browser window so the user can log in once (Google, Google Flow, Amazon, or custom URLs). Meta Ads and Shopify use Composio OAuth.',
+        'Open sign-in tabs inside the single attached Main Browser window so the user can log in once (Google, Gemini, Google Flow, TrendTrack, or custom URLs). Meta Ads and Shopify use Composio OAuth.',
       parameters: {
         urls: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Optional custom sign-in URLs. Defaults to Google, Google Flow, and Amazon.',
+          description: 'Optional custom sign-in URLs. Defaults to Google, Gemini, Google Flow, and TrendTrack.',
         },
       },
       output: {

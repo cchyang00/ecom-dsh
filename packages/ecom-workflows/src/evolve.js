@@ -113,7 +113,7 @@ export function extractValidatorIssueSlug(valNodeId, errText = '') {
   if (/placeholder|nan/.test(s)) return 'placeholder-or-nan'
   if (/missing required section|learning_doc/i.test(s)) return 'missing-learning-section'
   if (/unknown receipt id|unverified receipt|cite at least/i.test(s)) return 'unverified-receipt-id'
-  if (/voc receipt|amazon asin|4-5 star|1-3 star/i.test(s)) return 'voc-receipt-gate'
+  if (/learning index|round-1|round-2|minimum .* sources/i.test(s)) return 'learning-index-gate'
   if (/shot_map_sheet|jpeg|magic/i.test(s)) return 'missing-shot-map'
   if (/missing cut|cut parity|blueprint\.json/i.test(s)) return 'cut-parity-mismatch'
   if (/watch original \+ fill|empty swap/i.test(s)) return 'unfinished-dissection-slot'
