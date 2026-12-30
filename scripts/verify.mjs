@@ -223,7 +223,11 @@ const comboCompiled = wfCompiler.compileWorkflowBlueprint({
 assert.equal(comboCompiled.ok, true)
 assert.ok(comboCompiled.markdown.includes('antigravity_run'))
 assert.ok(comboCompiled.markdown.includes('codex_review'))
-for (const wfId of ['google-flow-media', 'research-to-action', 'daily-meta-shopify-ops', 'pure-code-video-opuscar']) {
+const geminiSkillPath = path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'skills', 'gemini-web-deep-research', 'SKILL.md')
+assert.ok(fs.existsSync(geminiSkillPath), 'Missing gemini-web-deep-research SKILL.md')
+const geminiSkillText = fs.readFileSync(geminiSkillPath, 'utf8')
+assert.ok(!geminiSkillText.includes('\u2014') && !geminiSkillText.includes('\u2013'), 'gemini-web-deep-research SKILL.md must not contain em/en dashes')
+for (const wfId of ['google-flow-media', 'research-to-action', 'daily-meta-shopify-ops', 'pure-code-video-opuscar', 'gemini-web-deep-research']) {
   const raw = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'workflows', wfId, 'workflow.json'), 'utf8'))
   const res = wfCompiler.compileWorkflowBlueprint(raw)
   assert.equal(res.ok, true, `Starter workflow ${wfId} failed compile`)
@@ -511,7 +515,120 @@ const badRender = validateRenderResult({
 assert.equal(badRender.ok, false, 'Bad render must fail validation')
 assert.ok(badRender.errors.some((e) => e.includes('ftyp')), 'Must catch invalid MP4 magic header')
 assert.ok(badRender.errors.some((e) => e.includes('Aspect ratio')), 'Must catch aspect ratio mismatch')
-console.log('  OK: Workflows compile Antigravity, Codex, 4 starter workflows, and both hard validator scripts cleanly')
+
+// Gemini Web Deep Research validator + E2E retry isolation test
+const { validateResearchOutput } = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'workflows', 'gemini-web-deep-research', 'validate-research.mjs')).href
+)
+const longBodyWords = Array.from({ length: 640 }, (_, i) => `finding${i}`).join(' ')
+const validRawMd = `# Deep Research Report\n\n## Executive Overview\n\n${longBodyWords}\n\n## Primary Sources\n\nSee https://example.org/study-1 and https://example.com/report-2.\n`
+const validSourcesJson = JSON.stringify({
+  topic: 'Customer sleep mask pain points',
+  date: '2026-12-30',
+  geminiChatUrl: 'https://gemini.google.com/app/abc123def456',
+  wordCount: 655,
+  sources: [
+    { title: 'Sleep Study', url: 'https://example.org/study-1' },
+    { title: 'Consumer Report', url: 'https://example.com/report-2' },
+    { title: 'Ergonomics Note', url: 'https://example.net/note-3' },
+  ],
+})
+const validSummaryWords = Array.from({ length: 85 }, (_, i) => `insight${i}`).join(' ')
+const validSummaryMd = `# Executive Summary\n\n## Key Takeaways\n\n${validSummaryWords} verified via https://example.org/study-1 for buyer angle clarity.\n`
+const validResearch = validateResearchOutput({
+  dirPath: 'outputs/gemini-deep-research/2026-12-30-demo',
+  rawMarkdown: validRawMd,
+  sourcesJsonText: validSourcesJson,
+  summaryMarkdown: validSummaryMd,
+})
+assert.equal(validResearch.ok, true, `Valid research failed: ${validResearch.errors.join('; ')}`)
+assert.ok(validResearch.summary.rawWordCount >= 600)
+assert.equal(validResearch.summary.uniqueSourceCount, 3)
+
+const badResearch = validateResearchOutput({
+  dirPath: 'outputs/gemini-deep-research/bad',
+  rawMarkdown: '# Too Short\n\nSomething went wrong while generating with AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz123456.\n',
+  sourcesJsonText: JSON.stringify({
+    topic: 'Bad test',
+    date: '2026-12-30',
+    geminiChatUrl: 'https://example.com/not-gemini?token=secret123',
+    wordCount: 10,
+    sources: [
+      { title: 'Self Link', url: 'https://gemini.google.com/app/xyz' },
+      { title: 'One Real', url: 'https://example.org/only-one' },
+      { title: 'Local', url: 'http://127.0.0.1:3080/x' },
+    ],
+  }),
+  summaryMarkdown: '# Brief\n\nShort summary \u2014 no citations.\n',
+})
+assert.equal(badResearch.ok, false, 'Bad research output must fail validation')
+assert.ok(badResearch.errors.some((e) => e.includes('word count is too low') && e.includes('raw-report.md')), 'Must catch low raw word count')
+assert.ok(badResearch.errors.some((e) => e.includes('geminiChatUrl')), 'Must catch invalid geminiChatUrl')
+assert.ok(badResearch.errors.some((e) => e.includes('unique external')), 'Must catch too few external sources after filtering self-links')
+assert.ok(badResearch.errors.some((e) => e.includes('em dash or en dash')), 'Must catch em/en dash in summary.md')
+assert.ok(badResearch.errors.some((e) => e.includes('Google API key')), 'Must catch leaked AIza key')
+assert.ok(badResearch.errors.some((e) => e.includes('Session token query')), 'Must catch leaked ?token=')
+assert.ok(badResearch.errors.some((e) => e.includes('Something went wrong')), 'Must catch Gemini error string')
+
+const grTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-gemini-'))
+try {
+  const srcGrDir = path.join(ROOT_DIR, 'workflows', 'gemini-web-deep-research')
+  const dstGrDir = path.join(grTmp, 'workflows', 'gemini-web-deep-research')
+  await fsp.mkdir(dstGrDir, { recursive: true })
+  await fsp.cp(srcGrDir, dstGrDir, { recursive: true })
+
+  const grDate = '2026-12-30'
+  const grSlug = 'sleep-mask'
+  const grOutDir = path.join(grTmp, 'outputs', 'gemini-deep-research', `${grDate}-${grSlug}`)
+  let runDeepCount = 0
+  let extractCount = 0
+
+  const grRun = await wfEngine.executeWorkflowPipeline({
+    root: grTmp,
+    workflowId: 'gemini-web-deep-research',
+    task: 'Research sleep mask pain points',
+    vars: { date: grDate, slug: grSlug },
+    maxValidatorRetries: 2,
+    stepExecutor: async ({ node, retryFeedback }) => {
+      if (node.id === 'run-deep-research') {
+        runDeepCount += 1
+        return { ok: true, summary: 'Deep research completed in Gemini Web.' }
+      }
+      if (node.id === 'extract-and-package') {
+        extractCount += 1
+        await fsp.mkdir(grOutDir, { recursive: true })
+        if (extractCount === 1) {
+          await fsp.writeFile(path.join(grOutDir, 'raw-report.md'), '# Short\n\nIncomplete capture.\n', 'utf8')
+          await fsp.writeFile(path.join(grOutDir, 'sources.json'), JSON.stringify({ topic: 'Sleep mask', date: grDate, geminiChatUrl: 'https://gemini.google.com/app/abc', wordCount: 4, sources: [] }), 'utf8')
+          await fsp.writeFile(path.join(grOutDir, 'summary.md'), '# Summary\n\nToo short.\n', 'utf8')
+          return { ok: true, summary: 'Initial incomplete extraction.' }
+        }
+        assert.ok(retryFeedback.includes('word count is too low'), 'Retry must receive exact validate-research.mjs error feedback')
+        await fsp.writeFile(path.join(grOutDir, 'raw-report.md'), validRawMd, 'utf8')
+        await fsp.writeFile(path.join(grOutDir, 'sources.json'), validSourcesJson, 'utf8')
+        await fsp.writeFile(path.join(grOutDir, 'summary.md'), validSummaryMd, 'utf8')
+        return { ok: true, summary: 'Re-extracted full report and citations.' }
+      }
+      return { ok: true, summary: `Done ${node.id}` }
+    },
+  })
+  assert.equal(grRun.status, 'completed', `Gemini research run should complete (got ${grRun.status})`)
+  assert.equal(runDeepCount, 1, 'Retry MUST NOT re-run Stage 3 run-deep-research')
+  assert.equal(extractCount, 2, 'Validator failure MUST retry ONLY Stage 4 extract-and-package')
+  assert.equal(grRun.nodes['validate-research'].status, 'passed')
+  assert.equal(grRun.nodes['validate-research'].attempts, 2)
+  assert.equal(grRun.nodes['deliver-and-learn'].status, 'passed')
+
+  const grDry = runNodeScriptOrExit(
+    path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'run-pipeline.mjs'),
+    ['gemini-web-deep-research', '--dry-run'],
+    { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' },
+  )
+  assert.ok(grDry.stdout.includes('validate-research.mjs'), 'CLI dry-run must show validate-research.mjs')
+} finally {
+  await fsp.rm(grTmp, { recursive: true, force: true })
+}
+console.log('  OK: Workflows compile Antigravity, Codex, 5 starter workflows, and all 3 hard validator scripts cleanly')
 
 console.log('\n=== 5. ecom-dsh-antigravity verification (CLI + native ACP) ===')
 const agyMod = await import(

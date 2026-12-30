@@ -21,8 +21,8 @@ No custom fork to maintain: install stock DSH once, add one Plugin Market index 
 | Plugin | Version | What It Adds |
 | :--- | :--- | :--- |
 | **Composio** (`ecom-dsh-composio`) | `0.2.1` | Official Composio MCP with 1-click OAuth for 500+ apps (Shopify, Meta Ads, Gmail, Drive) and saved skills. |
-| **Persistent Agent Browser** (`ecom-dsh-browser`) | `0.3.0` | Single Attached Main Browser (default CDP `9355`, port `9344` reserved) powered by Google's official `chrome-devtools-mcp` attached via `--browserUrl` (zero `--autoConnect` popups), plus human-paced actions and Google Flow cooldowns. |
-| **Visual Workflows** (`ecom-dsh-workflows`) | `0.4.0` | Script-driven n8n-style pipeline engine and Blueprint Studio: real `Promise.all` parallel subagents, Node-executed validator scripts with auto-retry, code-locked approval pauses, CLI runner (`run-pipeline.mjs`), live canvas run status, and auto-generated `BLUEPRINT.md` docs. |
+| **Persistent Agent Browser** (`ecom-dsh-browser`) | `0.3.1` | Single Attached Main Browser (default CDP `9355`, port `9344` reserved) powered by Google's official `chrome-devtools-mcp` attached via `--browserUrl` (zero `--autoConnect` popups), plus human-paced actions, Google Flow cooldowns, and the `gemini-web-deep-research` skill. |
+| **Visual Workflows** (`ecom-dsh-workflows`) | `0.4.1` | Script-driven n8n-style pipeline engine and Blueprint Studio: real `Promise.all` parallel subagents, Node-executed validator scripts with auto-retry, code-locked approval pauses, CLI runner (`run-pipeline.mjs`), live canvas run status, and auto-generated `BLUEPRINT.md` docs. |
 | **Antigravity Connector** (`ecom-dsh-antigravity`) | `0.3.2` | Official signed-in `agy` CLI + persistent native ACP (`agy acp --stdio`) sessions + `antigravity-acp` subagent provider. Defaults to `auto` mode (zero permission prompts). |
 | **Codex Connector** (`ecom-dsh-codex`) | `0.1.2` | Official signed-in OpenAI Codex CLI (`codex_status`, `codex_run`, `codex_review`, thread resume) + native `codex` subagent provider. Defaults to full-access mode (zero prompts). |
 | **Designer Themes** (`ecom-dsh-themes`) | `0.1.0` | 8 high-contrast Light and Dark themes (Warm Paper, Cool Slate, Nord Frost, Midnight Obsidian, Tokyo Night, Catppuccin Mocha, Espresso Dark, Forest Sage) plus 6 accent swatches using native `--dsw-alias-*` tokens. |
@@ -87,17 +87,20 @@ Every community plugin below is live-verified on stock `@deepseek-ai/dsh@0.4.0-r
 
 ## Built-In Visual Workflows & Script-Driven Pipeline Engine (`workflows/`)
 
-Workflows are NOT just prompt timelines. `ecom-dsh-workflows@0.4.0` runs them through a real Node state machine ([engine.js](packages/ecom-workflows/src/engine.js)) that enforces:
+Workflows are NOT just prompt timelines. `ecom-dsh-workflows@0.4.1` runs them through a real Node state machine ([engine.js](packages/ecom-workflows/src/engine.js)) that enforces:
 - **Real parallel fan-out** (`Promise.all` across independent Stage lanes).
 - **Real mechanical validator scripts** (Node runs `validate-*.mjs`, blocks downstream steps on non-zero exit, and auto-retries the upstream step with exact failure errors).
 - **Code-locked approval pauses** (stops at `waiting_approval` until you approve, pick report-only, or reject).
 - **Standalone CLI execution** (or **Run Pipeline** inside DSH):
   ```powershell
+  node packages/ecom-workflows/src/run-pipeline.mjs gemini-web-deep-research --dry-run
   node packages/ecom-workflows/src/run-pipeline.mjs daily-meta-shopify-ops --dry-run
   node packages/ecom-workflows/src/run-pipeline.mjs daily-meta-shopify-ops --var date=2026-12-29
   ```
 
 Every workflow saves both `workflow.json` and an auto-generated, human-readable `BLUEPRINT.md` documenting its plugins, skills, exact tools, models, memory, parallel subagent lanes, validators, and hard rules:
+
+- **Gemini Web Deep Research** (`gemini-web-deep-research`, [BLUEPRINT.md](workflows/gemini-web-deep-research/BLUEPRINT.md)): Run full Gemini Deep Research on `gemini.google.com/app` through the attached Main Browser (`chrome-devtools-mcp`), confirm the research plan, extract the full verbatim report and cited external URLs, verify mechanically (`validate-research.mjs`), and save durable notes to memory.
 
 - **Daily Meta Ads & Shopify Ops** (`daily-meta-shopify-ops`, [BLUEPRINT.md](workflows/daily-meta-shopify-ops/BLUEPRINT.md)): Pull matching Shopify sales and ALL paginated active Meta Ads metrics in parallel via Composio, diagnose blended MER and winners/bleeders with Gemini 4 Neon, run hard math validation (`validate-ops-report.mjs`), pause for explicit owner approval before any live ad edits, then verify after applying.
 - **Pure-Code Animated Video (Lemo-Opuscar)** (`pure-code-video-opuscar`, [BLUEPRINT.md](workflows/pure-code-video-opuscar/BLUEPRINT.md)): Produce animated ads and explainer films entirely in code at $0 video credits using the 99 styles from `lemomo-ai/lemo-opuscar`, Gemini 4 Neon direction, `dsh-video-lens` frame/audio QA, and mechanical MP4 validation (`validate-render.mjs`).

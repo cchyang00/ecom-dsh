@@ -5,7 +5,7 @@ import path from 'node:path'
 
 const DEFAULT_PORT = 9355
 const RESERVED_PORTS = new Set([9344])
-const APP_PATH_PREFIXES = ['/fx/tools/flow', '/videos', '/signin']
+const APP_PATH_PREFIXES = ['/fx/tools/flow', '/videos', '/signin', '/app']
 
 let launchInFlight = null
 

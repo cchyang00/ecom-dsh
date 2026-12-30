@@ -53,6 +53,7 @@ const req = createRequire(import.meta.url)
 
 export const STARTER_SETUP_URLS = [
   'https://accounts.google.com/',
+  'https://gemini.google.com/app',
   'https://labs.google/fx/tools/flow',
   'https://www.amazon.com/',
 ]

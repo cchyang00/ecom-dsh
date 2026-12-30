@@ -45,18 +45,18 @@ function parseArgs(argv) {
 }
 
 async function createCliStepExecutor(root) {
-  let runAgyPrompt = null
-  let runCodexExec = null
+  let runAntigravityPrompt = null
+  let runCodexPrompt = null
   let runCodexReview = null
   try {
     const agyMod = await import(pathToFileURL(path.join(root, 'packages', 'ecom-plugin-antigravity', 'src', 'index.js')).href)
-    if (typeof agyMod.runAgyPrompt === 'function') runAgyPrompt = agyMod.runAgyPrompt
+    if (typeof agyMod.runAntigravityPrompt === 'function') runAntigravityPrompt = agyMod.runAntigravityPrompt
   } catch {
     // Antigravity connector optional
   }
   try {
     const codexMod = await import(pathToFileURL(path.join(root, 'packages', 'ecom-plugin-codex', 'src', 'index.js')).href)
-    if (typeof codexMod.runCodexExec === 'function') runCodexExec = codexMod.runCodexExec
+    if (typeof codexMod.runCodexPrompt === 'function') runCodexPrompt = codexMod.runCodexPrompt
     if (typeof codexMod.runCodexReview === 'function') runCodexReview = codexMod.runCodexReview
   } catch {
     // Codex connector optional
@@ -64,27 +64,27 @@ async function createCliStepExecutor(root) {
 
   return async ({ node, prompt }) => {
     const cfg = node.config || {}
-    if (node.type === 'codex' && runCodexExec) {
+    if (node.type === 'codex' && runCodexPrompt) {
       if (cfg.codexTaskType === 'review' && runCodexReview) {
         const res = await runCodexReview({ uncommitted: true, model: cfg.codexModel, cwd: root })
-        return { ok: Boolean(res?.ok !== false), summary: String(res?.output || res?.summary || 'Codex review complete.') }
+        return { ok: Boolean(res?.ok !== false), summary: String(res?.response || res?.output || res?.summary || 'Codex review complete.') }
       }
-      const res = await runCodexExec({
+      const res = await runCodexPrompt({
         prompt,
         sandbox: cfg.codexSandbox || 'danger-full-access',
         model: cfg.codexModel,
         cwd: root,
       })
-      return { ok: Boolean(res?.ok !== false), summary: String(res?.output || res?.summary || 'Codex step complete.') }
+      return { ok: Boolean(res?.ok !== false), summary: String(res?.response || res?.output || res?.summary || 'Codex step complete.') }
     }
-    if (runAgyPrompt) {
-      const res = await runAgyPrompt({
+    if (runAntigravityPrompt) {
+      const res = await runAntigravityPrompt({
         prompt,
         model: cfg.agyModel || 'gemini-4-neon-high',
         mode: cfg.agyMode || 'auto',
         cwd: root,
       })
-      return { ok: Boolean(res?.ok !== false), summary: String(res?.output || res?.text || 'Antigravity step complete.') }
+      return { ok: Boolean(res?.ok !== false), summary: String(res?.response || res?.output || res?.text || 'Antigravity step complete.') }
     }
     return {
       ok: false,
