@@ -28,6 +28,23 @@ export function resolveInside(root, ...segments) {
   return resolvedTarget
 }
 
+export function normalizeStringList(raw, { splitCommas = true } = {}) {
+  const items = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(splitCommas ? /[\r\n,]+/ : /[\r\n]+/)
+      : []
+  const seen = new Set()
+  const out = []
+  for (const entry of items) {
+    const cleaned = String(entry ?? '').trim()
+    if (!cleaned || seen.has(cleaned)) continue
+    seen.add(cleaned)
+    out.push(cleaned)
+  }
+  return out
+}
+
 function normalizeNode(raw, idx) {
   if (!raw || typeof raw !== 'object') return null
   const rawType = String(raw.type || 'skill').trim().toLowerCase()
@@ -40,27 +57,51 @@ function normalizeNode(raw, idx) {
     }
   })()
   const cfg = raw.config && typeof raw.config === 'object' ? raw.config : {}
+  const plugins = normalizeStringList(cfg.plugins)
+  const skills = normalizeStringList([
+    ...(Array.isArray(cfg.skills) ? cfg.skills : normalizeStringList(cfg.skills)),
+    ...(cfg.skillRef ? [cfg.skillRef] : []),
+  ])
+  const tools = normalizeStringList(
+    Array.isArray(cfg.tools) && cfg.tools.length > 0
+      ? cfg.tools
+      : typeof cfg.tools === 'string' && cfg.tools.trim()
+        ? cfg.tools
+        : cfg.toolHint || '',
+  )
+  const memory = normalizeStringList(cfg.memory)
+  const hardRules = normalizeStringList(cfg.hardRules, { splitCommas: false })
+
   return {
     id,
     type,
     title: String(raw.title ?? NODE_TYPE_META[type].label).trim() || NODE_TYPE_META[type].label,
     subtitle: String(raw.subtitle ?? '').trim(),
-    x: Number.isFinite(Number(raw.x)) ? Math.round(Number(raw.x)) : 60 + idx * 260,
+    x: Number.isFinite(Number(raw.x)) ? Math.round(Number(raw.x)) : 60 + idx * 340,
     y: Number.isFinite(Number(raw.y)) ? Math.round(Number(raw.y)) : 120,
     config: {
-      ...(cfg.skillRef ? { skillRef: String(cfg.skillRef).trim() } : {}),
+      ...(cfg.skillRef ? { skillRef: String(cfg.skillRef).trim() } : skills[0] ? { skillRef: skills[0] } : {}),
+      ...(skills.length ? { skills } : {}),
+      ...(plugins.length ? { plugins } : {}),
+      ...(tools.length ? { tools } : {}),
+      ...(memory.length ? { memory } : {}),
+      ...(hardRules.length ? { hardRules } : {}),
+      ...(cfg.subagentRole ? { subagentRole: String(cfg.subagentRole).trim() } : {}),
       ...(cfg.composioToolkit ? { composioToolkit: String(cfg.composioToolkit).trim() } : {}),
       ...(cfg.targetUrl ? { targetUrl: String(cfg.targetUrl).trim() } : {}),
       ...(cfg.outputLane ? { outputLane: String(cfg.outputLane).trim() } : {}),
       ...(cfg.workflowId ? { workflowId: sanitizeSlug(cfg.workflowId) } : {}),
       ...(cfg.botId ? { botId: String(cfg.botId).trim() } : {}),
-      ...(cfg.toolHint ? { toolHint: String(cfg.toolHint).trim() } : {}),
+      ...(cfg.toolHint ? { toolHint: String(cfg.toolHint).trim() } : tools.length ? { toolHint: tools.join(', ') } : {}),
       ...(cfg.instructions ? { instructions: String(cfg.instructions).trim() } : {}),
       ...(cfg.expectedOutput ? { expectedOutput: String(cfg.expectedOutput).trim() } : {}),
       ...(cfg.validatorScript ? { validatorScript: String(cfg.validatorScript).trim() } : {}),
       ...(cfg.requireApproval ? { requireApproval: Boolean(cfg.requireApproval) } : {}),
       ...(cfg.agyModel ? { agyModel: String(cfg.agyModel).trim() } : {}),
       ...(cfg.agyMode ? { agyMode: String(cfg.agyMode).trim() } : {}),
+      ...(cfg.codexTaskType ? { codexTaskType: String(cfg.codexTaskType).trim() } : {}),
+      ...(cfg.codexSandbox ? { codexSandbox: String(cfg.codexSandbox).trim() } : {}),
+      ...(cfg.codexModel ? { codexModel: String(cfg.codexModel).trim() } : {}),
     },
   }
 }
@@ -90,6 +131,11 @@ export function normalizeWorkflow(raw, fallbackId = null) {
     description: String(raw?.description ?? '').trim(),
     accent: String(raw?.accent ?? DEFAULT_ACCENT).trim() || DEFAULT_ACCENT,
     updatedAt: String(raw?.updatedAt ?? new Date().toISOString()),
+    plugins: normalizeStringList(raw?.plugins),
+    skills: normalizeStringList(raw?.skills),
+    memory: normalizeStringList(raw?.memory),
+    hardRules: normalizeStringList(raw?.hardRules, { splitCommas: false }),
+    parallelStrategy: String(raw?.parallelStrategy ?? '').trim(),
     nodes,
     edges,
   }
@@ -103,6 +149,14 @@ export function createStarterWorkflowSpec(name = 'New Workflow') {
     description: 'Describe what this workflow achieves end to end.',
     accent: '#4d6bfe',
     updatedAt: new Date().toISOString(),
+    plugins: ['ecom-dsh-composio', 'dsh-mnemon'],
+    skills: ['composio'],
+    memory: ['dsh-mnemon'],
+    hardRules: [
+      'Never invent metrics, URLs, or file paths.',
+      'Run the validator gate before delivering outputs.',
+    ],
+    parallelStrategy: 'Run independent read-only steps in parallel onto disjoint output lanes.',
     nodes: [
       {
         id: 'trigger',
@@ -111,34 +165,48 @@ export function createStarterWorkflowSpec(name = 'New Workflow') {
         subtitle: 'User request and target outcome',
         x: 60,
         y: 120,
-        config: { instructions: 'Clarify exact inputs and constraints before starting.' },
+        config: {
+          instructions: 'Clarify exact inputs and constraints before starting.',
+          hardRules: ['Lock target output path before writing files.'],
+        },
       },
       {
         id: 'run-skill',
         type: 'skill',
         title: 'Run Saved Skill',
         subtitle: 'Composio or local SKILL.md',
-        x: 340,
+        x: 400,
         y: 120,
-        config: { instructions: 'Load the bound skill first and follow every step and rule.' },
+        config: {
+          skillRef: 'composio',
+          skills: ['composio'],
+          plugins: ['ecom-dsh-composio'],
+          tools: ['COMPOSIO_SEARCH_SKILLS', 'COMPOSIO_SEARCH_TOOLS'],
+          instructions: 'Load the bound skill first and follow every step and rule.',
+        },
       },
       {
         id: 'verify',
         type: 'validate',
         title: 'Hard Validator Gate',
         subtitle: 'Zero-hallucination check',
-        x: 620,
+        x: 740,
         y: 120,
-        config: { instructions: 'Verify real files and outputs on disk before finishing.' },
+        config: {
+          instructions: 'Verify real files and outputs on disk before finishing.',
+        },
       },
       {
         id: 'output',
         type: 'output',
         title: 'Final Output',
         subtitle: 'Verified summary and links',
-        x: 900,
+        x: 1080,
         y: 120,
-        config: { expectedOutput: 'Short summary with verified paths and checks.' },
+        config: {
+          memory: ['dsh-mnemon'],
+          expectedOutput: 'Short summary with verified paths and checks.',
+        },
       },
     ],
     edges: [
@@ -168,6 +236,7 @@ export function listWorkflows(workspaceRoot) {
       const raw = JSON.parse(fs.readFileSync(wfPath, 'utf8'))
       const wf = normalizeWorkflow(raw, entry)
       const compiled = compileWorkflowBlueprint(wf)
+      const inv = compiled.inventory || {}
       items.push({
         id: wf.id,
         name: wf.name,
@@ -176,6 +245,12 @@ export function listWorkflows(workspaceRoot) {
         updatedAt: wf.updatedAt,
         nodeCount: wf.nodes.length,
         edgeCount: wf.edges.length,
+        stageCount: compiled.stageCount,
+        pluginCount: (inv.plugins || []).length,
+        skillCount: (inv.skills || []).length,
+        toolCount: (inv.tools || []).length,
+        hardRuleCount: (inv.hardRules || []).length,
+        parallelStageCount: (inv.parallelStages || []).length,
         valid: compiled.ok,
         errorCount: compiled.errors.length,
       })
@@ -212,26 +287,35 @@ export function saveWorkflow(workspaceRoot, spec, { applyAutoLayout = false } = 
     updatedAt: new Date().toISOString(),
   })
   const finalWf = applyAutoLayout ? autoLayoutWorkflow(normalized) : normalized
+  const compiled = compileWorkflowBlueprint(finalWf)
   const wfRoot = path.join(workspaceRoot, 'workflows')
   fs.mkdirSync(wfRoot, { recursive: true })
   const wfDir = resolveInside(wfRoot, finalWf.id)
   fs.mkdirSync(wfDir, { recursive: true })
   const wfPath = path.join(wfDir, 'workflow.json')
+  const bpPath = path.join(wfDir, 'BLUEPRINT.md')
   fs.writeFileSync(wfPath, JSON.stringify(finalWf, null, 2) + '\n', 'utf8')
+  fs.writeFileSync(bpPath, compiled.markdown + '\n', 'utf8')
   return {
     ...finalWf,
-    compiled: compileWorkflowBlueprint(finalWf),
+    blueprintPath: bpPath,
+    compiled,
   }
 }
 
 export function exportWorkflowJson(workspaceRoot, workflowId) {
   const wf = getWorkflow(workspaceRoot, workflowId)
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: wf.id,
     name: wf.name,
     description: wf.description,
     accent: wf.accent,
+    plugins: wf.plugins,
+    skills: wf.skills,
+    memory: wf.memory,
+    hardRules: wf.hardRules,
+    parallelStrategy: wf.parallelStrategy,
     nodes: wf.nodes,
     edges: wf.edges,
   }

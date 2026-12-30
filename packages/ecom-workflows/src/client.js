@@ -10,8 +10,8 @@ window.__ModuleLoader__.load({
 
     const PANEL_ID = 'ecom-workflows'
     const STYLE_ID = 'ecom-dsh-workflows-styles'
-    const NODE_W = 228
-    const NODE_H = 88
+    const NODE_W = 284
+    const NODE_H = 156
 
     const NODE_TYPES = [
       { type: 'trigger', label: 'Trigger', category: 'Triggers', color: '#4d6bfe', short: 'T', hint: 'Starting goal, inputs, or schedule' },
@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
       { type: 'browser', label: 'Browser', category: 'Apps & Browser', color: '#0284c7', short: 'W', hint: 'Attached Main Browser (default CDP 9355)' },
       { type: 'computer-use', label: 'Computer Use', category: 'Apps & Browser', color: '#0d9488', short: 'U', hint: 'Desktop window control' },
       { type: 'subagent', label: 'Parallel Subagent', category: 'Flow & Safety', color: '#0ea5e9', short: 'P', hint: 'Parallel helper on a disjoint lane' },
-      { type: 'validate', label: 'Validator Gate', category: 'Flow & Safety', color: '#334155', short: 'V', hint: 'Hard mechanical verification check' },
+      { type: 'validate', label: 'Validator Gate', category: 'Flow & Safety', color: '#059669', short: 'V', hint: 'Hard mechanical verification check' },
       { type: 'approval', label: 'Human Approval', category: 'Flow & Safety', color: '#e11d48', short: 'A', hint: 'Pause for explicit owner confirmation' },
       { type: 'output', label: 'Output', category: 'Output', color: '#334155', short: 'O', hint: 'Final deliverable summary' },
     ]
@@ -31,6 +31,118 @@ window.__ModuleLoader__.load({
 
     function getNodeMeta(type) {
       return TYPE_BY_ID[type] || TYPE_BY_ID.skill
+    }
+
+    function splitList(raw, splitCommas) {
+      const items = Array.isArray(raw)
+        ? raw
+        : typeof raw === 'string'
+          ? raw.split(splitCommas ? /[\r\n,]+/ : /[\r\n]+/)
+          : []
+      const seen = new Set()
+      const out = []
+      for (const entry of items) {
+        const cleaned = String(entry == null ? '' : entry).trim()
+        if (!cleaned || seen.has(cleaned)) continue
+        seen.add(cleaned)
+        out.push(cleaned)
+      }
+      return out
+    }
+
+    function getNodeCaps(node) {
+      const cfg = (node && node.config) || {}
+      const plugins = splitList(cfg.plugins, true)
+      const skills = splitList(
+        [].concat(splitList(cfg.skills, true), cfg.skillRef ? [cfg.skillRef] : []),
+        true,
+      )
+      const tools = splitList(
+        Array.isArray(cfg.tools) && cfg.tools.length > 0
+          ? cfg.tools
+          : typeof cfg.tools === 'string' && cfg.tools.trim()
+            ? cfg.tools
+            : cfg.toolHint || '',
+        true,
+      )
+      const memory = splitList(cfg.memory, true)
+      const hardRules = splitList(cfg.hardRules, false)
+      let modelLabel = ''
+      if (node && (node.type === 'antigravity' || cfg.agyModel)) {
+        modelLabel = (cfg.agyModel || 'gemini-4-neon-high') + ' (' + (cfg.agyMode || 'auto') + ')'
+      } else if (node && (node.type === 'codex' || cfg.codexTaskType)) {
+        modelLabel =
+          (cfg.codexTaskType === 'review' ? 'Codex Review' : 'Codex') +
+          (cfg.codexModel ? ': ' + cfg.codexModel : '') +
+          ' (' +
+          (cfg.codexSandbox || 'danger-full-access') +
+          ')'
+      }
+      return {
+        plugins,
+        skills,
+        tools,
+        memory,
+        hardRules,
+        modelLabel,
+        validatorScript: cfg.validatorScript ? String(cfg.validatorScript).trim() : '',
+        outputLane: cfg.outputLane ? String(cfg.outputLane).trim() : '',
+        workflowId: cfg.workflowId ? String(cfg.workflowId).trim() : '',
+        subagentRole: cfg.subagentRole ? String(cfg.subagentRole).trim() : '',
+        requireApproval: Boolean((node && node.type === 'approval') || cfg.requireApproval),
+        isValidator: Boolean((node && node.type === 'validate') || cfg.validatorScript),
+      }
+    }
+
+    function computeStagesAndInventory(wf) {
+      const compiled = (wf && wf.compiled) || {}
+      const nodes = (wf && Array.isArray(wf.nodes) && wf.nodes) || []
+      const stageByNode = new Map()
+      const stages = Array.isArray(compiled.stages) ? compiled.stages : []
+      stages.forEach((st, idx) => {
+        const isPar = (st.nodeIds || []).length > 1
+        for (const id of st.nodeIds || []) {
+          stageByNode.set(id, { stage: st.stage || idx + 1, parallel: isPar, count: (st.nodeIds || []).length })
+        }
+      })
+      const pushUniq = (arr, item) => {
+        if (item && !arr.includes(item)) arr.push(item)
+      }
+      const plugins = splitList(wf && wf.plugins, true)
+      const skills = splitList(wf && wf.skills, true)
+      const tools = []
+      const memory = splitList(wf && wf.memory, true)
+      const models = []
+      const validators = []
+      const subWorkflows = []
+      const hardRules = splitList(wf && wf.hardRules, false).map((text) => ({ scope: 'workflow', text }))
+      const parallelStages = []
+      for (const st of stages) {
+        if ((st.nodeIds || []).length > 1) {
+          parallelStages.push(st)
+        }
+      }
+      for (const n of nodes) {
+        const cap = getNodeCaps(n)
+        for (const p of cap.plugins) pushUniq(plugins, p)
+        for (const s of cap.skills) pushUniq(skills, s)
+        for (const t of cap.tools) pushUniq(tools, t)
+        for (const m of cap.memory) pushUniq(memory, m)
+        if (cap.modelLabel) pushUniq(models, cap.modelLabel)
+        if (cap.validatorScript) pushUniq(validators, cap.validatorScript)
+        if (cap.workflowId) pushUniq(subWorkflows, cap.workflowId)
+        for (const r of cap.hardRules) hardRules.push({ scope: n.title || n.id, text: r })
+      }
+      return {
+        stageByNode,
+        stages,
+        inventory: { plugins, skills, tools, memory, models, validators, subWorkflows, hardRules, parallelStages },
+      }
+    }
+
+    function fmtChipSummary(label, items) {
+      if (!items.length) return ''
+      return label + ': ' + items[0] + (items.length > 1 ? ' +' + (items.length - 1) : '')
     }
 
     const CSS = `
@@ -51,11 +163,56 @@ window.__ModuleLoader__.load({
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 9px 14px;
   border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.1));
   background: var(--dsw-alias-bg-base, #ffffff);
   z-index: 20;
   flex-shrink: 0;
+}
+.ew-stackbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
+  background: var(--dsw-alias-bg-layer-1, #f8fafc);
+  z-index: 19;
+  flex-shrink: 0;
+}
+.ew-stack-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ew-sp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(15, 23, 42, 0.12));
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--dsw-alias-label-primary, #1e293b);
+  white-space: nowrap;
+}
+.ew-sp-muted {
+  color: var(--dsw-alias-label-secondary, #64748b);
+}
+.ew-sp-accent {
+  border-color: rgba(77, 107, 254, 0.35);
+  background: rgba(77, 107, 254, 0.1);
+  color: #4d6bfe;
+}
+.ew-sp-rule {
+  border-color: rgba(217, 119, 6, 0.35);
+  background: rgba(217, 119, 6, 0.1);
+  color: #b45309;
 }
 .ew-row {
   display: flex;
@@ -63,16 +220,47 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 6px;
 }
+.ew-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.12));
+  background: var(--dsw-alias-bg-layer-1, #f3f4f6);
+}
+.ew-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #64748b);
+  font-size: 11.5px;
+  font-weight: 650;
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.ew-seg-btn-on {
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--dsw-alias-label-primary, #0f172a);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
 .ew-select, .ew-input, .ew-textarea {
   background: var(--dsw-alias-bg-layer-1, #f9fafb);
   color: var(--dsw-alias-label-primary, #111827);
   border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.16));
   border-radius: 9px;
   padding: 6px 10px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-family: inherit;
   outline: none;
   box-sizing: border-box;
+  width: 100%;
+}
+.ew-select-inline {
+  width: auto;
+  min-width: 220px;
+  font-weight: 600;
 }
 .ew-select:focus, .ew-input:focus, .ew-textarea:focus {
   border-color: var(--dsw-alias-brand-primary, #4d6bfe);
@@ -83,19 +271,19 @@ window.__ModuleLoader__.load({
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 6px 11px;
-  border-radius: 9px;
+  padding: 5px 10px;
+  border-radius: 8px;
   border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.14));
   background: var(--dsw-alias-bg-base, #ffffff);
   color: var(--dsw-alias-label-primary, #111827);
-  font-size: 12px;
+  font-size: 11.8px;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
 }
 .ew-btn:hover:not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05));
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06));
 }
 .ew-btn:disabled {
   opacity: 0.52;
@@ -116,17 +304,17 @@ window.__ModuleLoader__.load({
   background: transparent;
 }
 .ew-btn-sm {
-  padding: 4px 9px;
-  font-size: 11.5px;
+  padding: 3px 8px;
+  font-size: 11px;
 }
 .ew-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 650;
   border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.12));
   background: var(--dsw-alias-bg-layer-1, #f9fafb);
 }
@@ -142,7 +330,7 @@ window.__ModuleLoader__.load({
 }
 .ew-toast {
   position: absolute;
-  top: 62px;
+  top: 98px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 50;
@@ -150,9 +338,9 @@ window.__ModuleLoader__.load({
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  background: #111827;
-  color: #ffffff;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+  background: var(--dsw-alias-label-primary, #111827);
+  color: var(--dsw-alias-bg-base, #ffffff);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
   pointer-events: none;
 }
 .ew-body {
@@ -166,8 +354,8 @@ window.__ModuleLoader__.load({
   flex: 1;
   position: relative;
   overflow: hidden;
-  background-color: #f6f7f9;
-  background-image: radial-gradient(circle, rgba(100, 116, 139, 0.28) 1.1px, transparent 1.1px);
+  background-color: var(--dsw-alias-bg-layer-1, #f4f6f9);
+  background-image: radial-gradient(circle, rgba(128, 140, 160, 0.26) 1.1px, transparent 1.1px);
   background-size: 22px 22px;
   cursor: grab;
   user-select: none;
@@ -179,15 +367,15 @@ window.__ModuleLoader__.load({
   position: absolute;
   top: 0;
   left: 0;
-  width: 3200px;
-  height: 1800px;
+  width: 3800px;
+  height: 2200px;
   transform-origin: 0 0;
 }
 .ew-svg {
   position: absolute;
   inset: 0;
-  width: 3200px;
-  height: 1800px;
+  width: 3800px;
+  height: 2200px;
   overflow: visible;
   pointer-events: none;
 }
@@ -200,13 +388,13 @@ window.__ModuleLoader__.load({
 }
 .ew-edge-line {
   fill: none;
-  stroke-width: 2.2;
+  stroke-width: 2.3;
   transition: stroke 0.14s ease, stroke-width 0.14s ease;
 }
 .ew-edge-label {
-  font-size: 10.5px;
-  font-weight: 650;
-  fill: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--dsw-alias-label-secondary, #475569);
 }
 .ew-node {
   position: absolute;
@@ -215,33 +403,40 @@ window.__ModuleLoader__.load({
   box-sizing: border-box;
   border-radius: 14px;
   background: var(--dsw-alias-bg-base, #ffffff);
-  border: 1.5px solid rgba(15, 23, 42, 0.12);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
-  padding: 10px 12px;
+  border: 1.5px solid var(--dsw-alias-border-l2, rgba(15, 23, 42, 0.14));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  padding: 10px 12px 8px;
   cursor: move;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 .ew-node:hover {
-  border-color: rgba(77, 107, 254, 0.45);
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.1);
+  border-color: rgba(77, 107, 254, 0.55);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
 }
 .ew-node-sel {
   border-color: #4d6bfe !important;
-  box-shadow: 0 0 0 3px rgba(77, 107, 254, 0.16), 0 10px 26px rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 0 0 3px rgba(77, 107, 254, 0.2), 0 12px 28px rgba(0, 0, 0, 0.15) !important;
+}
+.ew-node-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
 }
 .ew-node-icon {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #ffffff;
   font-weight: 750;
-  font-size: 14px;
+  font-size: 13.5px;
   flex-shrink: 0;
 }
 .ew-node-text {
@@ -251,43 +446,103 @@ window.__ModuleLoader__.load({
   flex-direction: column;
   gap: 2px;
 }
+.ew-node-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
 .ew-node-title {
-  font-size: 12.8px;
-  font-weight: 680;
-  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dsw-alias-label-primary, #0f172a);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.ew-stage-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2, #f1f5f9);
+  color: var(--dsw-alias-label-secondary, #475569);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ew-stage-tag-par {
+  background: rgba(14, 165, 233, 0.16);
+  color: #0284c7;
 }
 .ew-node-sub {
   font-size: 11px;
-  color: #64748b;
+  color: var(--dsw-alias-label-secondary, #64748b);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ew-node-chip {
-  display: inline-block;
-  margin-top: 2px;
-  padding: 1px 6px;
-  border-radius: 999px;
+.ew-node-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  overflow: hidden;
+  max-height: 44px;
+}
+.ew-nc {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 6px;
   font-size: 9.8px;
   font-weight: 650;
-  background: rgba(124, 58, 237, 0.1);
-  color: #6d28d9;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  border: 1px solid transparent;
 }
-.ew-node-chip-app {
-  background: rgba(217, 119, 6, 0.12);
-  color: #b45309;
+.ew-nc-plugin { background: rgba(217, 119, 6, 0.12); color: #d97706; border-color: rgba(217, 119, 6, 0.22); }
+.ew-nc-skill { background: rgba(124, 58, 237, 0.12); color: #7c3aed; border-color: rgba(124, 58, 237, 0.22); }
+.ew-nc-tool { background: rgba(2, 132, 199, 0.12); color: #0284c7; border-color: rgba(2, 132, 199, 0.22); }
+.ew-nc-model { background: var(--dsw-alias-bg-layer-2, #f1f5f9); color: var(--dsw-alias-label-primary, #1e293b); border-color: var(--dsw-alias-border-l1, rgba(15, 23, 42, 0.12)); }
+.ew-nc-lane { background: rgba(14, 165, 233, 0.14); color: #0369a1; border-color: rgba(14, 165, 233, 0.25); }
+.ew-node-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--dsw-alias-border-l2, rgba(100, 116, 139, 0.28));
+  font-size: 9.8px;
+  font-weight: 650;
+  color: var(--dsw-alias-label-secondary, #64748b);
+  min-height: 18px;
 }
-.ew-node-chip-bot {
-  background: rgba(99, 102, 241, 0.12);
-  color: #4338ca;
+.ew-dock-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
+.ew-db {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--dsw-alias-bg-layer-1, #f8fafc);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(15, 23, 42, 0.12));
+  color: var(--dsw-alias-label-secondary, #475569);
+}
+.ew-db-rule { color: #d97706; border-color: rgba(217, 119, 6, 0.28); background: rgba(217, 119, 6, 0.08); }
+.ew-db-val { color: #059669; border-color: rgba(5, 150, 105, 0.28); background: rgba(5, 150, 105, 0.08); }
+.ew-db-app { color: #e11d48; border-color: rgba(225, 29, 72, 0.28); background: rgba(225, 29, 72, 0.08); }
+.ew-db-mem { color: #6366f1; border-color: rgba(99, 102, 241, 0.28); background: rgba(99, 102, 241, 0.08); }
 .ew-port {
   position: absolute;
   top: 50%;
@@ -296,11 +551,10 @@ window.__ModuleLoader__.load({
   height: 13px;
   border-radius: 999px;
   border: 2px solid #94a3b8;
-  background: #ffffff;
+  background: var(--dsw-alias-bg-base, #ffffff);
   box-sizing: border-box;
   cursor: crosshair;
   z-index: 4;
-  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
 }
 .ew-port:hover {
   transform: translateY(-50%) scale(1.25);
@@ -317,9 +571,9 @@ window.__ModuleLoader__.load({
   width: 19px;
   height: 19px;
   border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.18);
-  background: #ffffff;
-  color: #475569;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(15, 23, 42, 0.2));
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--dsw-alias-label-secondary, #475569);
   font-size: 13px;
   font-weight: 600;
   line-height: 1;
@@ -328,7 +582,6 @@ window.__ModuleLoader__.load({
   justify-content: center;
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
   z-index: 5;
   padding: 0;
 }
@@ -351,30 +604,30 @@ window.__ModuleLoader__.load({
   gap: 3px;
   padding: 4px;
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+  background: var(--dsw-alias-bg-base, #ffffff);
+  border: 1px solid var(--dsw-alias-border-l2, rgba(15, 23, 42, 0.14));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
 .ew-zoom-val {
   min-width: 44px;
   text-align: center;
   font-size: 11.5px;
   font-weight: 650;
-  color: #475569;
+  color: var(--dsw-alias-label-secondary, #475569);
 }
 .ew-palette {
   position: absolute;
-  top: 62px;
+  top: 102px;
   left: 14px;
   z-index: 35;
-  width: 270px;
-  max-height: calc(100% - 88px);
+  width: 280px;
+  max-height: calc(100% - 122px);
   overflow-y: auto;
   padding: 12px;
   border-radius: 15px;
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.18);
+  background: var(--dsw-alias-bg-base, #ffffff);
+  border: 1px solid var(--dsw-alias-border-l2, rgba(15, 23, 42, 0.14));
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -384,7 +637,7 @@ window.__ModuleLoader__.load({
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #94a3b8;
+  color: var(--dsw-alias-label-secondary, #94a3b8);
   margin-bottom: 4px;
 }
 .ew-pal-item {
@@ -399,9 +652,10 @@ window.__ModuleLoader__.load({
   text-align: left;
   font-family: inherit;
   cursor: pointer;
+  color: var(--dsw-alias-label-primary, #0f172a);
 }
 .ew-pal-item:hover {
-  background: #f1f5f9;
+  background: var(--dsw-alias-bg-layer-2, #f1f5f9);
 }
 .ew-pal-dot {
   width: 26px;
@@ -416,7 +670,7 @@ window.__ModuleLoader__.load({
   flex-shrink: 0;
 }
 .ew-inspector {
-  width: 320px;
+  width: 348px;
   flex-shrink: 0;
   border-left: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.1));
   background: var(--dsw-alias-bg-base, #ffffff);
@@ -445,9 +699,11 @@ window.__ModuleLoader__.load({
   gap: 4px;
 }
 .ew-label {
-  font-size: 11.5px;
-  font-weight: 650;
-  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dsw-alias-label-secondary, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .ew-link-row {
   display: flex;
@@ -456,15 +712,73 @@ window.__ModuleLoader__.load({
   gap: 6px;
   padding: 5px 8px;
   border-radius: 8px;
-  background: #f8fafc;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: var(--dsw-alias-bg-layer-1, #f8fafc);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(15, 23, 42, 0.08));
   font-size: 11.5px;
+}
+.ew-doc-wrap {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 26px 40px;
+  background: var(--dsw-alias-bg-layer-1, #f6f7f9);
+}
+.ew-doc-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ew-doc-card {
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(15, 23, 42, 0.1));
+  background: var(--dsw-alias-bg-base, #ffffff);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ew-doc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.ew-doc-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+}
+.ew-doc-step {
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(15, 23, 42, 0.1));
+  background: var(--dsw-alias-bg-layer-1, #f8fafc);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ew-doc-kv {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-primary, #1e293b);
+}
+.ew-doc-kv strong {
+  color: var(--dsw-alias-label-secondary, #475569);
+  font-weight: 700;
+}
+.ew-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--dsw-alias-bg-layer-2, #e2e8f0);
+  color: var(--dsw-alias-label-primary, #0f172a);
 }
 .ew-backdrop {
   position: fixed;
   inset: 0;
   z-index: 12500;
-  background: rgba(15, 23, 42, 0.42);
+  background: rgba(15, 23, 42, 0.48);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -473,10 +787,11 @@ window.__ModuleLoader__.load({
 .ew-modal {
   width: min(640px, 100%);
   max-height: 84vh;
-  background: #ffffff;
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--dsw-alias-label-primary, #0f172a);
   border-radius: 16px;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+  border: 1px solid var(--dsw-alias-border-l2, rgba(15, 23, 42, 0.14));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -486,7 +801,7 @@ window.__ModuleLoader__.load({
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(15, 23, 42, 0.08));
 }
 .ew-modal-body {
   padding: 16px 18px;
@@ -499,8 +814,9 @@ window.__ModuleLoader__.load({
   margin: 0;
   padding: 12px;
   border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: var(--dsw-alias-bg-layer-1, #f8fafc);
+  color: var(--dsw-alias-label-primary, #0f172a);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(15, 23, 42, 0.1));
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11.5px;
   white-space: pre-wrap;
@@ -546,7 +862,7 @@ window.__ModuleLoader__.load({
     }
 
     function bezierPath(x1, y1, x2, y2) {
-      const dx = Math.max(54, Math.abs(x2 - x1) * 0.48)
+      const dx = Math.max(58, Math.abs(x2 - x1) * 0.46)
       return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
     }
 
@@ -564,6 +880,17 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function renderTagChips(items, emptyText) {
+      if (!items || !items.length) {
+        return h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, emptyText || 'None attached')
+      }
+      return h(
+        'div',
+        { className: 'ew-stack-pills' },
+        items.map((item) => h('span', { key: item, className: 'ew-sp' }, item)),
+      )
+    }
+
     function createWorkflowsPage(ctx) {
       return function WorkflowsPage() {
         const [workflows, setWorkflows] = React.useState([])
@@ -574,11 +901,13 @@ window.__ModuleLoader__.load({
         const [composioMsg, setComposioMsg] = React.useState('')
         const [composioBusy, setComposioBusy] = React.useState(false)
         const [current, setCurrent] = React.useState(null)
+        const [viewMode, setViewMode] = React.useState('canvas')
+        const [showWfInspector, setShowWfInspector] = React.useState(false)
+        const [showRawMd, setShowRawMd] = React.useState(false)
         const [selectedNodeId, setSelectedNodeId] = React.useState('')
         const [selectedEdgeId, setSelectedEdgeId] = React.useState('')
         const [showPalette, setShowPalette] = React.useState(false)
         const [appendFromId, setAppendFromId] = React.useState('')
-        const [showBlueprint, setShowBlueprint] = React.useState(false)
         const [showInstall, setShowInstall] = React.useState(false)
         const [installTab, setInstallTab] = React.useState('paste')
         const [installUrl, setInstallUrl] = React.useState('')
@@ -588,7 +917,7 @@ window.__ModuleLoader__.load({
         const [toast, setToast] = React.useState('')
         const [busy, setBusy] = React.useState(false)
         const [pan, setPan] = React.useState({ x: 36, y: 50 })
-        const [zoom, setZoom] = React.useState(0.92)
+        const [zoom, setZoom] = React.useState(0.72)
         const [dragState, setDragState] = React.useState(null)
         const [connectState, setConnectState] = React.useState(null)
         const canvasRef = React.useRef(null)
@@ -604,7 +933,7 @@ window.__ModuleLoader__.load({
           const nodes = wf && Array.isArray(wf.nodes) ? wf.nodes : []
           if (nodes.length === 0) {
             setPan({ x: 36, y: 50 })
-            setZoom(0.92)
+            setZoom(0.78)
             return
           }
           let minX = Infinity
@@ -624,14 +953,14 @@ window.__ModuleLoader__.load({
             canvasRef.current && typeof canvasRef.current.getBoundingClientRect === 'function'
               ? canvasRef.current.getBoundingClientRect()
               : null
-          const availW = rect && rect.width > 200 ? rect.width : 1040
-          const availH = rect && rect.height > 200 ? rect.height : 700
+          const availW = rect && rect.width > 200 ? rect.width : 1080
+          const availH = rect && rect.height > 200 ? rect.height : 680
           const spanX = Math.max(NODE_W, maxX - minX)
           const spanY = Math.max(NODE_H, maxY - minY)
           const padX = 72
-          const padY = 96
+          const padY = 88
           const nextZoom = Math.max(
-            0.45,
+            0.36,
             Math.min(1, Math.min((availW - padX) / spanX, (availH - padY) / spanY)),
           )
           const roundedZoom = Math.round(nextZoom * 100) / 100
@@ -647,6 +976,7 @@ window.__ModuleLoader__.load({
             setCurrent(res.value)
             setSelectedNodeId('')
             setSelectedEdgeId('')
+            setShowWfInspector(false)
             fitWorkflowToCanvas(res.value)
           }
         }, [fitWorkflowToCanvas])
@@ -738,7 +1068,7 @@ window.__ModuleLoader__.load({
               setNewName('')
               setCurrent(res.value)
               await refreshList(res.value.id)
-              notify('Created "' + res.value.name + '"')
+              notify('Created blueprint "' + res.value.name + '"')
             } else {
               notify((res && res.error && res.error.message) || 'Could not create workflow')
             }
@@ -757,11 +1087,18 @@ window.__ModuleLoader__.load({
               setWorkflows((prev) =>
                 prev.map((w) =>
                   w.id === res.value.id
-                    ? { ...w, name: res.value.name, nodeCount: res.value.nodes.length, edgeCount: res.value.edges.length, valid: res.value.compiled.ok, errorCount: res.value.compiled.errors.length }
+                    ? {
+                        ...w,
+                        name: res.value.name,
+                        nodeCount: res.value.nodes.length,
+                        edgeCount: res.value.edges.length,
+                        valid: res.value.compiled.ok,
+                        errorCount: res.value.compiled.errors.length,
+                      }
                     : w,
                 ),
               )
-              notify('Saved workflow')
+              notify('Saved workflow.json + BLUEPRINT.md')
             } else {
               notify((res && res.error && res.error.message) || 'Could not save workflow')
             }
@@ -776,8 +1113,23 @@ window.__ModuleLoader__.load({
           if (res && res.ok && res.value) {
             setCurrent(res.value)
             fitWorkflowToCanvas(res.value)
-            notify('Auto-aligned nodes')
+            notify('Auto-aligned blueprint stages')
           }
+        }
+
+        const handleCopyMarkdown = async () => {
+          const md = (current && current.compiled && current.compiled.markdown) || ''
+          if (!md) return
+          try {
+            if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(md)
+              notify('Copied BLUEPRINT.md to clipboard')
+              return
+            }
+          } catch {
+            // fallback below
+          }
+          notify('Copy failed; expand Raw Compiled Markdown below')
         }
 
         const handleExport = async () => {
@@ -789,24 +1141,22 @@ window.__ModuleLoader__.load({
           }
           const jsonText = JSON.stringify(res.value, null, 2)
           try {
-            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+            if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
               await navigator.clipboard.writeText(jsonText)
             }
           } catch {
             // ignore clipboard failure
           }
           try {
-            if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
-              const blob = new Blob([jsonText], { type: 'application/json' })
-              const href = URL.createObjectURL(blob)
-              const a = document.createElement('a')
-              a.href = href
-              a.download = current.id + '.workflow.json'
-              document.body.appendChild(a)
-              a.click()
-              document.body.removeChild(a)
-              URL.revokeObjectURL(href)
-            }
+            const blob = new Blob([jsonText], { type: 'application/json' })
+            const href = URL.createObjectURL(blob)
+            const a = document.createElement('a')
+            a.href = href
+            a.download = current.id + '.workflow.json'
+            document.body.appendChild(a)
+            a.click()
+            document.body.removeChild(a)
+            URL.revokeObjectURL(href)
           } catch {
             // ignore download failure
           }
@@ -848,7 +1198,7 @@ window.__ModuleLoader__.load({
             const res = await ctx.connection.rpc.call('/ecom-composio', 'skills.search', { query: composioQuery, limit: 10 })
             if (!res || !res.ok || !res.value || res.value.connected === false) {
               setComposioResults([])
-              setComposioMsg((res && res.error && res.error.message) || (res && res.value && res.value.error) || 'Install and connect Composio in Settings -> Composio.')
+              setComposioMsg((res && res.error && res.error.message) || (res && res.value && res.value.error) || 'Connect Composio in Settings -> Composio.')
               return
             }
             const list = Array.isArray(res.value.skills) ? res.value.skills : []
@@ -868,7 +1218,7 @@ window.__ModuleLoader__.load({
             if (list.length === 0) setComposioMsg('No matching Composio skills found.')
           } catch {
             setComposioResults([])
-            setComposioMsg('Install and connect Composio in Settings -> Composio.')
+            setComposioMsg('Connect Composio in Settings -> Composio.')
           } finally {
             setComposioBusy(false)
           }
@@ -879,7 +1229,7 @@ window.__ModuleLoader__.load({
           ctx.uiWorkspace.startSession(undefined, {
             agentPreset: 'standard',
             prompt:
-              'Help me build and save a new n8n-style workflow using workflow_save with autoLayout: true. Ask me the 4 quick questions first.',
+              'Help me build and save a detailed n8n-style workflow blueprint using workflow_save with autoLayout: true, including plugins, skills, exact tools, memory, parallelStrategy, and hardRules.',
             whenDraftExists: 'replace',
           })
         }
@@ -888,8 +1238,8 @@ window.__ModuleLoader__.load({
           if (!current) return
           const md = (current.compiled && current.compiled.markdown) || ''
           const prompt = [
-            'Run the saved workflow "' + current.name + '" (`' + current.id + '`).',
-            'Follow every stage, skill, validator gate, and approval pause strictly in order:',
+            'Run the saved workflow blueprint "' + current.name + '" (`' + current.id + '`, doc: `workflows/' + current.id + '/BLUEPRINT.md`).',
+            'Follow every attached plugin, skill, exact tool, parallel subagent lane, hard rule, validator gate, and approval pause strictly in order:',
             '',
             md,
           ].join('\n')
@@ -912,8 +1262,8 @@ window.__ModuleLoader__.load({
             idx += 1
             id = baseSlug + '-' + idx
           }
-          const x = srcNode ? srcNode.x + 280 : snap(100 + (current.nodes.length % 4) * 260)
-          const y = srcNode ? srcNode.y : snap(120 + Math.floor(current.nodes.length / 4) * 140)
+          const x = srcNode ? srcNode.x + 340 : snap(100 + (current.nodes.length % 4) * 320)
+          const y = srcNode ? srcNode.y : snap(120 + Math.floor(current.nodes.length / 4) * 190)
           const nextNode = {
             id,
             type,
@@ -929,8 +1279,14 @@ window.__ModuleLoader__.load({
           }
           setCurrent({ ...current, nodes: [...current.nodes, nextNode], edges: nextEdges })
           setSelectedNodeId(id)
+          setShowWfInspector(false)
           setShowPalette(false)
           setAppendFromId('')
+        }
+
+        const updateWorkflowMeta = (patch) => {
+          if (!current) return
+          setCurrent({ ...current, ...patch })
         }
 
         const updateSelectedNode = (patch) => {
@@ -987,13 +1343,12 @@ window.__ModuleLoader__.load({
           setConnectState(null)
         }
 
-        const fitView = () => {
-          fitWorkflowToCanvas(current)
-        }
+        const fitView = () => fitWorkflowToCanvas(current)
 
         const selectedNode = current ? current.nodes.find((n) => n.id === selectedNodeId) : null
-        const compiled = (current && current.compiled) || { ok: true, errors: [], markdown: '' }
+        const compiled = (current && current.compiled) || { ok: true, errors: [], markdown: '', stages: [] }
         const nodeMap = new Map(((current && current.nodes) || []).map((n) => [n.id, n]))
+        const { stageByNode, stages, inventory } = computeStagesAndInventory(current)
 
         return h(
           'div',
@@ -1007,7 +1362,7 @@ window.__ModuleLoader__.load({
               h(
                 'select',
                 {
-                  className: 'ew-select',
+                  className: 'ew-select ew-select-inline',
                   value: (current && current.id) || '',
                   onChange: (e) => e.target.value && loadWorkflowById(e.target.value),
                 },
@@ -1015,21 +1370,45 @@ window.__ModuleLoader__.load({
                   ? h('option', { value: '' }, 'No workflows yet')
                   : workflows.map((w) => h('option', { key: w.id, value: w.id }, w.name)),
               ),
+              h(
+                'div',
+                { className: 'ew-seg' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'ew-seg-btn' + (viewMode === 'canvas' ? ' ew-seg-btn-on' : ''),
+                    onClick: () => setViewMode('canvas'),
+                  },
+                  'Canvas',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'ew-seg-btn' + (viewMode === 'blueprint' ? ' ew-seg-btn-on' : ''),
+                    onClick: () => setViewMode('blueprint'),
+                  },
+                  'Blueprint Doc',
+                ),
+              ),
               h('button', { type: 'button', className: 'ew-btn', onClick: () => setShowNewModal(true) }, '+ New'),
               h('button', { type: 'button', className: 'ew-btn', onClick: () => setShowInstall(true) }, 'Install'),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'ew-btn',
-                  disabled: !current,
-                  onClick: () => {
-                    setAppendFromId('')
-                    setShowPalette(!showPalette)
-                  },
-                },
-                '+ Add Node',
-              ),
+              viewMode === 'canvas'
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'ew-btn',
+                      disabled: !current,
+                      onClick: () => {
+                        setAppendFromId('')
+                        setShowPalette(!showPalette)
+                      },
+                    },
+                    '+ Add Node',
+                  )
+                : null,
             ),
             h(
               'div',
@@ -1039,33 +1418,85 @@ window.__ModuleLoader__.load({
                     'span',
                     { className: 'ew-pill ' + (compiled.ok ? 'ew-pill-ok' : 'ew-pill-err') },
                     compiled.ok
-                      ? 'Valid · ' + current.nodes.length + ' nodes'
+                      ? 'Valid · ' + current.nodes.length + ' steps · ' + stages.length + ' stages'
                       : compiled.errors.length + ' error(s)',
                   )
                 : null,
-              selectedEdgeId
+              selectedEdgeId && viewMode === 'canvas'
                 ? h(
                     'button',
                     { type: 'button', className: 'ew-btn ew-btn-danger', onClick: () => deleteEdge(selectedEdgeId) },
                     'Delete Wire',
                   )
                 : null,
-              h('button', { type: 'button', className: 'ew-btn', disabled: !current, onClick: () => setShowBlueprint(true) }, 'Blueprint'),
-              h('button', { type: 'button', className: 'ew-btn', disabled: !current, onClick: handleAutoLayout }, 'Auto-Layout'),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ew-btn',
+                  disabled: !current,
+                  onClick: () => {
+                    setSelectedNodeId('')
+                    setShowWfInspector(!showWfInspector)
+                  },
+                },
+                'Workflow Rules',
+              ),
+              viewMode === 'canvas'
+                ? h('button', { type: 'button', className: 'ew-btn', disabled: !current, onClick: handleAutoLayout }, 'Auto-Layout')
+                : null,
               h('button', { type: 'button', className: 'ew-btn', disabled: !current, onClick: handleExport }, 'Export'),
               h('button', { type: 'button', className: 'ew-btn', disabled: !current || busy, onClick: handleSave }, busy ? 'Saving...' : 'Save'),
               h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: !current, onClick: handleRunInChat }, 'Run in Chat'),
             ),
           ),
+          current
+            ? h(
+                'div',
+                { className: 'ew-stackbar' },
+                h(
+                  'div',
+                  { className: 'ew-stack-pills' },
+                  h(
+                    'span',
+                    { className: 'ew-sp' },
+                    'Plugins (' + inventory.plugins.length + ')',
+                    inventory.plugins.length ? h('span', { className: 'ew-sp-muted' }, inventory.plugins.slice(0, 3).join(', ') + (inventory.plugins.length > 3 ? ' +' + (inventory.plugins.length - 3) : '')) : null,
+                  ),
+                  h(
+                    'span',
+                    { className: 'ew-sp' },
+                    'Skills (' + inventory.skills.length + ')',
+                    inventory.skills.length ? h('span', { className: 'ew-sp-muted' }, inventory.skills.slice(0, 3).join(', ') + (inventory.skills.length > 3 ? ' +' + (inventory.skills.length - 3) : '')) : null,
+                  ),
+                  h('span', { className: 'ew-sp' }, 'Tools (' + inventory.tools.length + ')'),
+                  inventory.memory.length
+                    ? h('span', { className: 'ew-sp ew-sp-accent' }, 'Memory: ' + inventory.memory.join(', '))
+                    : null,
+                  inventory.parallelStages.length
+                    ? h('span', { className: 'ew-sp ew-sp-accent' }, inventory.parallelStages.length + ' Parallel Stage(s)')
+                    : null,
+                  h('span', { className: 'ew-sp ew-sp-rule' }, inventory.hardRules.length + ' Hard Rules'),
+                  inventory.validators.length
+                    ? h('span', { className: 'ew-sp' }, inventory.validators.length + ' Validator Script(s)')
+                    : null,
+                ),
+                h(
+                  'span',
+                  { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748b)', fontFamily: 'ui-monospace, Menlo, Consolas, monospace' } },
+                  'workflows/' + current.id + '/BLUEPRINT.md',
+                ),
+              )
+            : null,
           toast ? h('div', { className: 'ew-toast' }, toast) : null,
-          showPalette && current
+          showPalette && current && viewMode === 'canvas'
             ? h(
                 'div',
                 { className: 'ew-palette' },
                 h(
                   'div',
                   { className: 'ew-row', style: { justifyContent: 'space-between' } },
-                  h('strong', { style: { fontSize: 13 } }, appendFromId ? 'Add & Connect Next Step' : 'Add Workflow Node'),
+                  h('strong', { style: { fontSize: 13 } }, appendFromId ? 'Add & Connect Next Step' : 'Add Blueprint Node'),
                   h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => { setShowPalette(false); setAppendFromId('') } }, 'Close'),
                 ),
                 PALETTE_CATEGORIES.map((cat) =>
@@ -1081,8 +1512,8 @@ window.__ModuleLoader__.load({
                         h(
                           'div',
                           { style: { minWidth: 0 } },
-                          h('div', { style: { fontSize: 12.5, fontWeight: 650, color: '#0f172a' } }, t.label),
-                          h('div', { style: { fontSize: 10.8, color: '#64748b' } }, t.hint),
+                          h('div', { style: { fontSize: 12.2, fontWeight: 650 } }, t.label),
+                          h('div', { style: { fontSize: 10.6, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, t.hint),
                         ),
                       ),
                     ),
@@ -1093,228 +1524,378 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'ew-body' },
-            h(
-              'div',
-              {
-                ref: canvasRef,
-                className: 'ew-canvas-wrap' + (dragState && dragState.kind === 'pan' ? ' ew-canvas-wrap-grab' : ''),
-                onPointerDown: (e) => {
-                  if (e.target === e.currentTarget) {
-                    setSelectedNodeId('')
-                    setSelectedEdgeId('')
-                    setShowPalette(false)
-                    setDragState({ kind: 'pan', startX: e.clientX, startY: e.clientY, origX: pan.x, origY: pan.y })
-                  }
-                },
-              },
-              current
-                ? h(
+            viewMode === 'blueprint' && current
+              ? h(
+                  'div',
+                  { className: 'ew-doc-wrap' },
+                  h(
                     'div',
-                    {
-                      className: 'ew-stage',
-                      style: { transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` },
-                    },
+                    { className: 'ew-doc-inner' },
                     h(
-                      'svg',
-                      { className: 'ew-svg' },
+                      'div',
+                      { className: 'ew-doc-card' },
                       h(
-                        'defs',
-                        null,
-                        h(
-                          'marker',
-                          {
-                            id: 'ew-arrow',
-                            markerWidth: 9,
-                            markerHeight: 9,
-                            refX: 7,
-                            refY: 4.5,
-                            orient: 'auto',
-                          },
-                          h('path', { d: 'M 0 1 L 7 4.5 L 0 8 z', fill: '#94a3b8' }),
-                        ),
-                        h(
-                          'marker',
-                          {
-                            id: 'ew-arrow-sel',
-                            markerWidth: 9,
-                            markerHeight: 9,
-                            refX: 7,
-                            refY: 4.5,
-                            orient: 'auto',
-                          },
-                          h('path', { d: 'M 0 1 L 7 4.5 L 0 8 z', fill: '#4d6bfe' }),
-                        ),
-                      ),
-                      current.edges.map((edge) => {
-                        const fromNode = nodeMap.get(edge.from)
-                        const toNode = nodeMap.get(edge.to)
-                        if (!fromNode || !toNode) return null
-                        const x1 = fromNode.x + NODE_W
-                        const y1 = fromNode.y + NODE_H / 2
-                        const x2 = toNode.x
-                        const y2 = toNode.y + NODE_H / 2
-                        const d = bezierPath(x1, y1, x2, y2)
-                        const sel = selectedEdgeId === edge.id
-                        return h(
-                          'g',
-                          { key: edge.id },
-                          h('path', {
-                            d,
-                            className: 'ew-edge-hit',
-                            onClick: (e) => {
-                              e.stopPropagation()
-                              setSelectedEdgeId(edge.id)
-                              setSelectedNodeId('')
-                            },
-                          }),
-                          h('path', {
-                            d,
-                            className: 'ew-edge-line',
-                            stroke: sel ? '#4d6bfe' : '#94a3b8',
-                            strokeWidth: sel ? 3 : 2.2,
-                            markerEnd: sel ? 'url(#ew-arrow-sel)' : 'url(#ew-arrow)',
-                          }),
-                          edge.label
-                            ? h(
-                                'text',
-                                {
-                                  x: (x1 + x2) / 2,
-                                  y: (y1 + y2) / 2 - 8,
-                                  textAnchor: 'middle',
-                                  className: 'ew-edge-label',
-                                },
-                                edge.label,
-                              )
-                            : null,
-                        )
-                      }),
-                      connectState
-                        ? h('path', {
-                            d: bezierPath(connectState.x1, connectState.y1, connectState.curX, connectState.curY),
-                            fill: 'none',
-                            stroke: '#4d6bfe',
-                            strokeWidth: 2.5,
-                            strokeDasharray: '6 4',
-                          })
-                        : null,
-                    ),
-                    current.nodes.map((node) => {
-                      const meta = getNodeMeta(node.type)
-                      const cfg = node.config || {}
-                      const isSel = selectedNodeId === node.id
-                      return h(
                         'div',
-                        {
-                          key: node.id,
-                          className: 'ew-node' + (isSel ? ' ew-node-sel' : ''),
-                          style: { left: node.x + 'px', top: node.y + 'px' },
-                          onPointerDown: (e) => {
-                            if (e.target && e.target.dataset && e.target.dataset.port) return
-                            e.stopPropagation()
-                            setSelectedNodeId(node.id)
-                            setSelectedEdgeId('')
-                            setDragState({
-                              kind: 'node',
-                              nodeId: node.id,
-                              startX: e.clientX,
-                              startY: e.clientY,
-                              origX: node.x,
-                              origY: node.y,
-                            })
-                          },
-                        },
-                        h('div', {
-                          className: 'ew-port ew-port-in',
-                          'data-port': 'in',
-                          title: 'Drop wire here',
-                          onPointerUp: (e) => {
-                            e.stopPropagation()
-                            completeConnection(node.id)
-                          },
-                        }),
-                        h('div', { className: 'ew-node-icon', style: { background: meta.color } }, meta.short),
+                        { className: 'ew-row', style: { justifyContent: 'space-between' } },
                         h(
                           'div',
-                          { className: 'ew-node-text' },
-                          h('div', { className: 'ew-node-title' }, node.title),
-                          h('div', { className: 'ew-node-sub' }, node.subtitle || meta.label),
-                          cfg.agyModel
-                            ? h('span', { className: 'ew-node-chip' }, 'Model: ' + cfg.agyModel)
-                            : node.type === 'codex'
-                              ? h(
-                                  'span',
-                                  { className: 'ew-node-chip' },
-                                  (cfg.codexTaskType === 'review' ? 'Codex Review' : 'Codex') +
-                                    (cfg.codexModel ? ': ' + cfg.codexModel : ''),
-                                )
-                              : cfg.workflowId
-                              ? h('span', { className: 'ew-node-chip ew-node-chip-bot' }, 'Workflow: ' + cfg.workflowId)
-                              : cfg.skillRef
-                                ? h('span', { className: 'ew-node-chip' }, 'Skill: ' + cfg.skillRef)
-                                : cfg.composioToolkit
-                                  ? h('span', { className: 'ew-node-chip ew-node-chip-app' }, cfg.composioToolkit)
-                                  : null,
+                          null,
+                          h('div', { style: { fontSize: 20, fontWeight: 750 } }, current.name),
+                          h('div', { style: { fontSize: 12.5, color: 'var(--dsw-alias-label-secondary, #64748b)', marginTop: 4 } }, current.description || 'No description yet.'),
                         ),
-                        h('div', {
-                          className: 'ew-port ew-port-out',
-                          'data-port': 'out',
-                          title: 'Drag to connect another node',
-                          onPointerDown: (e) => {
-                            e.stopPropagation()
-                            const x1 = node.x + NODE_W
-                            const y1 = node.y + NODE_H / 2
-                            setConnectState({ fromId: node.id, x1, y1, curX: x1 + 40, curY: y1 })
-                          },
-                        }),
                         h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'ew-node-add',
-                            'data-port': 'add',
-                            title: 'Add connected next node',
-                            onClick: (e) => {
-                              e.stopPropagation()
-                              setAppendFromId(node.id)
-                              setShowPalette(true)
-                            },
-                          },
-                          '+',
+                          'div',
+                          { className: 'ew-row' },
+                          h('button', { type: 'button', className: 'ew-btn', onClick: handleCopyMarkdown }, 'Copy Markdown'),
+                          h('button', { type: 'button', className: 'ew-btn', onClick: handleSave }, 'Sync BLUEPRINT.md'),
+                          h('button', { type: 'button', className: 'ew-btn ew-btn-primary', onClick: handleRunInChat }, 'Run in Chat'),
+                        ),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'ew-doc-grid' },
+                      h('div', { className: 'ew-doc-card' }, h('div', { className: 'ew-label' }, 'Required Plugins (' + inventory.plugins.length + ')'), renderTagChips(inventory.plugins, 'None declared')),
+                      h('div', { className: 'ew-doc-card' }, h('div', { className: 'ew-label' }, 'Attached Skills (' + inventory.skills.length + ')'), renderTagChips(inventory.skills, 'None attached')),
+                      h('div', { className: 'ew-doc-card' }, h('div', { className: 'ew-label' }, 'Exact Tools (' + inventory.tools.length + ')'), renderTagChips(inventory.tools, 'None listed')),
+                      h('div', { className: 'ew-doc-card' }, h('div', { className: 'ew-label' }, 'Models & Memory'), renderTagChips([].concat(inventory.models, inventory.memory), 'Default runtime')),
+                    ),
+                    h(
+                      'div',
+                      { className: 'ew-doc-card' },
+                      h('div', { className: 'ew-label' }, 'Non-Negotiable Hard Rules & Parallel Strategy'),
+                      current.parallelStrategy
+                        ? h('div', { className: 'ew-doc-kv' }, h('strong', null, 'Parallel Strategy: '), current.parallelStrategy)
+                        : null,
+                      h(
+                        'ul',
+                        { style: { margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12.5 } },
+                        (inventory.hardRules.length ? inventory.hardRules : [{ scope: 'workflow', text: 'Follow every stage strictly in order. Never invent metrics, URLs, or file paths.' }]).map((hr, idx) =>
+                          h(
+                            'li',
+                            { key: idx },
+                            hr.scope !== 'workflow' ? h('span', { className: 'ew-code', style: { marginRight: 6 } }, hr.scope) : null,
+                            hr.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                    stages.map((st, sIdx) => {
+                      const stNodes = (st.nodeIds || []).map((id) => nodeMap.get(id)).filter(Boolean)
+                      const isPar = stNodes.length > 1
+                      return h(
+                        'div',
+                        { key: sIdx, className: 'ew-doc-card' },
+                        h(
+                          'div',
+                          { className: 'ew-row', style: { justifyContent: 'space-between' } },
+                          h('strong', { style: { fontSize: 14.5 } }, 'Stage ' + (st.stage || sIdx + 1) + (isPar ? '  ·  Parallel Subagent Fan-Out (' + stNodes.length + ' Lanes)' : '')),
+                          isPar ? h('span', { className: 'ew-sp ew-sp-accent' }, 'Runs Simultaneously') : null,
+                        ),
+                        h(
+                          'div',
+                          { className: 'ew-doc-stage-grid' },
+                          stNodes.map((node) => {
+                            const meta = getNodeMeta(node.type)
+                            const cap = getNodeCaps(node)
+                            const cfg = node.config || {}
+                            return h(
+                              'div',
+                              { key: node.id, className: 'ew-doc-step' },
+                              h(
+                                'div',
+                                { className: 'ew-row', style: { justifyContent: 'space-between', flexWrap: 'nowrap' } },
+                                h(
+                                  'div',
+                                  { style: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } },
+                                  h('span', { className: 'ew-pal-dot', style: { background: meta.color, width: 24, height: 24, fontSize: 11 } }, meta.short),
+                                  h(
+                                    'div',
+                                    { style: { minWidth: 0 } },
+                                    h('div', { style: { fontWeight: 700, fontSize: 13 } }, node.title),
+                                    h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, meta.label + ' · ' + (node.subtitle || node.id)),
+                                  ),
+                                ),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'ew-btn ew-btn-sm',
+                                    onClick: () => {
+                                      setSelectedNodeId(node.id)
+                                      setShowWfInspector(false)
+                                    },
+                                  },
+                                  'Edit',
+                                ),
+                              ),
+                              h(
+                                'div',
+                                { className: 'ew-node-chips', style: { maxHeight: 'none' } },
+                                cap.modelLabel ? h('span', { className: 'ew-nc ew-nc-model' }, cap.modelLabel) : null,
+                                cap.plugins.map((p) => h('span', { key: 'p-' + p, className: 'ew-nc ew-nc-plugin' }, 'Plugin: ' + p)),
+                                cap.skills.map((s) => h('span', { key: 's-' + s, className: 'ew-nc ew-nc-skill' }, 'Skill: ' + s)),
+                                cap.tools.map((t) => h('span', { key: 't-' + t, className: 'ew-nc ew-nc-tool' }, t)),
+                                cap.outputLane ? h('span', { className: 'ew-nc ew-nc-lane' }, 'Lane: ' + cap.outputLane) : null,
+                                cap.subagentRole ? h('span', { className: 'ew-nc ew-nc-lane' }, 'Role: ' + cap.subagentRole) : null,
+                              ),
+                              cfg.instructions ? h('div', { className: 'ew-doc-kv' }, h('strong', null, 'Steps: '), cfg.instructions) : null,
+                              cap.hardRules.length
+                                ? h(
+                                    'div',
+                                    { className: 'ew-doc-kv' },
+                                    h('strong', null, 'Hard Rules: '),
+                                    cap.hardRules.join(' | '),
+                                  )
+                                : null,
+                              cap.validatorScript
+                                ? h('div', { className: 'ew-doc-kv' }, h('strong', null, 'Validator: '), h('span', { className: 'ew-code' }, cap.validatorScript))
+                                : null,
+                              cap.requireApproval
+                                ? h('span', { className: 'ew-db ew-db-app', style: { alignSelf: 'flex-start' } }, 'HUMAN APPROVAL PAUSE REQUIRED')
+                                : null,
+                              cfg.expectedOutput ? h('div', { className: 'ew-doc-kv' }, h('strong', null, 'Expected Output: '), cfg.expectedOutput) : null,
+                            )
+                          }),
                         ),
                       )
                     }),
-                  )
-                : h(
-                    'div',
-                    {
-                      style: {
-                        height: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 10,
-                        color: '#64748b',
-                      },
-                    },
-                    h('strong', { style: { fontSize: 16, color: '#0f172a' } }, 'Build or Install Your First Workflow'),
-                    h('span', { style: { fontSize: 13 } }, 'Tie skills, Composio apps, browser steps, and approvals together like n8n.'),
                     h(
                       'div',
-                      { className: 'ew-row', style: { marginTop: 4 } },
-                      h('button', { type: 'button', className: 'ew-btn ew-btn-primary', onClick: () => setShowNewModal(true) }, '+ New Workflow'),
-                      h('button', { type: 'button', className: 'ew-btn', onClick: () => setShowInstall(true) }, 'Install Workflow'),
+                      { className: 'ew-doc-card' },
+                      h(
+                        'div',
+                        { className: 'ew-row', style: { justifyContent: 'space-between' } },
+                        h('span', { className: 'ew-label' }, 'Raw Compiled BLUEPRINT.md'),
+                        h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setShowRawMd(!showRawMd) }, showRawMd ? 'Hide Markdown' : 'Show Markdown'),
+                      ),
+                      showRawMd ? h('pre', { className: 'ew-pre' }, compiled.markdown || 'No steps yet.') : null,
                     ),
                   ),
-              h(
-                'div',
-                { className: 'ew-zoom-bar' },
-                h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setZoom((z) => Math.max(0.45, Math.round((z - 0.1) * 100) / 100)) }, '-'),
-                h('span', { className: 'ew-zoom-val' }, Math.round(zoom * 100) + '%'),
-                h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setZoom((z) => Math.min(1.5, Math.round((z + 0.1) * 100) / 100)) }, '+'),
-                h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: fitView }, 'Fit'),
-              ),
-            ),
+                )
+              : h(
+                  'div',
+                  {
+                    ref: canvasRef,
+                    className: 'ew-canvas-wrap' + (dragState && dragState.kind === 'pan' ? ' ew-canvas-wrap-grab' : ''),
+                    onPointerDown: (e) => {
+                      if (e.target === e.currentTarget) {
+                        setSelectedNodeId('')
+                        setSelectedEdgeId('')
+                        setShowPalette(false)
+                        setDragState({ kind: 'pan', startX: e.clientX, startY: e.clientY, origX: pan.x, origY: pan.y })
+                      }
+                    },
+                  },
+                  current
+                    ? h(
+                        'div',
+                        {
+                          className: 'ew-stage',
+                          style: { transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` },
+                        },
+                        h(
+                          'svg',
+                          { className: 'ew-svg' },
+                          h(
+                            'defs',
+                            null,
+                            h(
+                              'marker',
+                              { id: 'ew-arrow', markerWidth: 9, markerHeight: 9, refX: 7, refY: 4.5, orient: 'auto' },
+                              h('path', { d: 'M 0 1 L 7 4.5 L 0 8 z', fill: '#94a3b8' }),
+                            ),
+                            h(
+                              'marker',
+                              { id: 'ew-arrow-sel', markerWidth: 9, markerHeight: 9, refX: 7, refY: 4.5, orient: 'auto' },
+                              h('path', { d: 'M 0 1 L 7 4.5 L 0 8 z', fill: '#4d6bfe' }),
+                            ),
+                          ),
+                          current.edges.map((edge) => {
+                            const fromNode = nodeMap.get(edge.from)
+                            const toNode = nodeMap.get(edge.to)
+                            if (!fromNode || !toNode) return null
+                            const x1 = fromNode.x + NODE_W
+                            const y1 = fromNode.y + NODE_H / 2
+                            const x2 = toNode.x
+                            const y2 = toNode.y + NODE_H / 2
+                            const d = bezierPath(x1, y1, x2, y2)
+                            const sel = selectedEdgeId === edge.id
+                            return h(
+                              'g',
+                              { key: edge.id },
+                              h('path', {
+                                d,
+                                className: 'ew-edge-hit',
+                                onClick: (e) => {
+                                  e.stopPropagation()
+                                  setSelectedEdgeId(edge.id)
+                                  setSelectedNodeId('')
+                                },
+                              }),
+                              h('path', {
+                                d,
+                                className: 'ew-edge-line',
+                                stroke: sel ? '#4d6bfe' : '#94a3b8',
+                                strokeWidth: sel ? 3 : 2.3,
+                                markerEnd: sel ? 'url(#ew-arrow-sel)' : 'url(#ew-arrow)',
+                              }),
+                              edge.label
+                                ? h(
+                                    'text',
+                                    { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 9, textAnchor: 'middle', className: 'ew-edge-label' },
+                                    edge.label,
+                                  )
+                                : null,
+                            )
+                          }),
+                          connectState
+                            ? h('path', {
+                                d: bezierPath(connectState.x1, connectState.y1, connectState.curX, connectState.curY),
+                                fill: 'none',
+                                stroke: '#4d6bfe',
+                                strokeWidth: 2.5,
+                                strokeDasharray: '6 4',
+                              })
+                            : null,
+                        ),
+                        current.nodes.map((node) => {
+                          const meta = getNodeMeta(node.type)
+                          const cap = getNodeCaps(node)
+                          const stInfo = stageByNode.get(node.id)
+                          const isSel = selectedNodeId === node.id
+                          return h(
+                            'div',
+                            {
+                              key: node.id,
+                              className: 'ew-node' + (isSel ? ' ew-node-sel' : ''),
+                              style: { left: node.x + 'px', top: node.y + 'px' },
+                              onPointerDown: (e) => {
+                                if (e.target && e.target.dataset && e.target.dataset.port) return
+                                e.stopPropagation()
+                                setSelectedNodeId(node.id)
+                                setShowWfInspector(false)
+                                setSelectedEdgeId('')
+                                setDragState({
+                                  kind: 'node',
+                                  nodeId: node.id,
+                                  startX: e.clientX,
+                                  startY: e.clientY,
+                                  origX: node.x,
+                                  origY: node.y,
+                                })
+                              },
+                            },
+                            h('div', {
+                              className: 'ew-port ew-port-in',
+                              'data-port': 'in',
+                              title: 'Drop wire here',
+                              onPointerUp: (e) => {
+                                e.stopPropagation()
+                                completeConnection(node.id)
+                              },
+                            }),
+                            h(
+                              'div',
+                              { className: 'ew-node-top' },
+                              h('div', { className: 'ew-node-icon', style: { background: meta.color } }, meta.short),
+                              h(
+                                'div',
+                                { className: 'ew-node-text' },
+                                h(
+                                  'div',
+                                  { className: 'ew-node-title-row' },
+                                  h('div', { className: 'ew-node-title' }, node.title),
+                                  stInfo
+                                    ? h(
+                                        'span',
+                                        { className: 'ew-stage-tag' + (stInfo.parallel ? ' ew-stage-tag-par' : '') },
+                                        'S' + stInfo.stage + (stInfo.parallel ? ' · PAR' : ''),
+                                      )
+                                    : null,
+                                ),
+                                h('div', { className: 'ew-node-sub' }, node.subtitle || meta.label),
+                              ),
+                            ),
+                            h(
+                              'div',
+                              { className: 'ew-node-chips' },
+                              cap.modelLabel ? h('span', { className: 'ew-nc ew-nc-model' }, cap.modelLabel) : null,
+                              cap.plugins.length ? h('span', { className: 'ew-nc ew-nc-plugin' }, fmtChipSummary('Plugin', cap.plugins)) : null,
+                              cap.skills.length ? h('span', { className: 'ew-nc ew-nc-skill' }, fmtChipSummary('Skill', cap.skills)) : null,
+                              cap.tools.length ? h('span', { className: 'ew-nc ew-nc-tool' }, fmtChipSummary('Tool', cap.tools)) : null,
+                              cap.workflowId
+                                ? h('span', { className: 'ew-nc ew-nc-lane' }, 'Sub-flow: ' + cap.workflowId)
+                                : cap.outputLane
+                                  ? h('span', { className: 'ew-nc ew-nc-lane' }, 'Lane: ' + cap.outputLane.split('/').pop())
+                                  : null,
+                            ),
+                            h(
+                              'div',
+                              { className: 'ew-node-dock' },
+                              h(
+                                'div',
+                                { className: 'ew-dock-badges' },
+                                cap.hardRules.length ? h('span', { className: 'ew-db ew-db-rule' }, cap.hardRules.length + (cap.hardRules.length === 1 ? ' Rule' : ' Rules')) : null,
+                                cap.isValidator ? h('span', { className: 'ew-db ew-db-val' }, cap.validatorScript ? 'Script Gate' : 'Validator') : null,
+                                cap.requireApproval ? h('span', { className: 'ew-db ew-db-app' }, 'Approval') : null,
+                                cap.memory.length ? h('span', { className: 'ew-db ew-db-mem' }, 'Memory') : null,
+                                !cap.hardRules.length && !cap.isValidator && !cap.requireApproval && !cap.memory.length
+                                  ? h('span', null, meta.label)
+                                  : null,
+                              ),
+                              cap.subagentRole ? h('span', { style: { fontSize: 9.2, opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 90 } }, cap.subagentRole) : null,
+                            ),
+                            h('div', {
+                              className: 'ew-port ew-port-out',
+                              'data-port': 'out',
+                              title: 'Drag to connect another node',
+                              onPointerDown: (e) => {
+                                e.stopPropagation()
+                                const x1 = node.x + NODE_W
+                                const y1 = node.y + NODE_H / 2
+                                setConnectState({ fromId: node.id, x1, y1, curX: x1 + 40, curY: y1 })
+                              },
+                            }),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'ew-node-add',
+                                'data-port': 'add',
+                                title: 'Add connected next node',
+                                onClick: (e) => {
+                                  e.stopPropagation()
+                                  setAppendFromId(node.id)
+                                  setShowPalette(true)
+                                },
+                              },
+                              '+',
+                            ),
+                          )
+                        }),
+                      )
+                    : h(
+                        'div',
+                        { style: { height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, color: 'var(--dsw-alias-label-secondary, #64748b)' } },
+                        h('strong', { style: { fontSize: 16, color: 'var(--dsw-alias-label-primary, #0f172a)' } }, 'Build Your First Workflow Blueprint'),
+                        h('span', { style: { fontSize: 13 } }, 'Attach plugins, skills, exact tools, memory, parallel lanes, and hard rules like n8n.'),
+                        h(
+                          'div',
+                          { className: 'ew-row', style: { marginTop: 4 } },
+                          h('button', { type: 'button', className: 'ew-btn ew-btn-primary', onClick: () => setShowNewModal(true) }, '+ New Blueprint'),
+                          h('button', { type: 'button', className: 'ew-btn', onClick: () => setShowInstall(true) }, 'Install Workflow'),
+                        ),
+                      ),
+                  h(
+                    'div',
+                    { className: 'ew-zoom-bar' },
+                    h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setZoom((z) => Math.max(0.36, Math.round((z - 0.1) * 100) / 100)) }, '-'),
+                    h('span', { className: 'ew-zoom-val' }, Math.round(zoom * 100) + '%'),
+                    h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setZoom((z) => Math.min(1.4, Math.round((z + 0.1) * 100) / 100)) }, '+'),
+                    h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: fitView }, 'Fit'),
+                  ),
+                ),
             selectedNode
               ? h(
                   'div',
@@ -1322,137 +1903,60 @@ window.__ModuleLoader__.load({
                   h(
                     'div',
                     { className: 'ew-ins-head' },
-                    h('strong', { style: { fontSize: 13.5 } }, 'Edit Node'),
+                    h('strong', { style: { fontSize: 13.5 } }, 'Edit Node Blueprint'),
                     h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setSelectedNodeId('') }, 'Close'),
                   ),
                   h(
                     'div',
                     { className: 'ew-ins-body' },
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Node Type'), h('select', { className: 'ew-select', value: selectedNode.type, onChange: (e) => updateSelectedNode({ type: e.target.value }) }, NODE_TYPES.map((t) => h('option', { key: t.type, value: t.type }, t.label)))),
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Title'), h('input', { className: 'ew-input', value: selectedNode.title || '', onChange: (e) => updateSelectedNode({ title: e.target.value }) })),
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Subtitle'), h('input', { className: 'ew-input', value: selectedNode.subtitle || '', onChange: (e) => updateSelectedNode({ subtitle: e.target.value }) })),
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Plugins (comma-separated)'), h('input', { className: 'ew-input', placeholder: 'e.g. ecom-dsh-composio, dsh-video-lens', value: splitList(selectedNode.config && selectedNode.config.plugins, true).join(', '), onChange: (e) => updateSelectedConfig({ plugins: splitList(e.target.value, true) }) })),
                     h(
                       'div',
                       { className: 'ew-field' },
-                      h('label', { className: 'ew-label' }, 'Node Type'),
-                      h(
-                        'select',
-                        {
-                          className: 'ew-select',
-                          value: selectedNode.type,
-                          onChange: (e) => updateSelectedNode({ type: e.target.value }),
-                        },
-                        NODE_TYPES.map((t) => h('option', { key: t.type, value: t.type }, t.label)),
-                      ),
-                    ),
-                    h(
-                      'div',
-                      { className: 'ew-field' },
-                      h('label', { className: 'ew-label' }, 'Title'),
-                      h('input', {
-                        className: 'ew-input',
-                        value: selectedNode.title || '',
-                        onChange: (e) => updateSelectedNode({ title: e.target.value }),
-                      }),
-                    ),
-                    h(
-                      'div',
-                      { className: 'ew-field' },
-                      h('label', { className: 'ew-label' }, 'Subtitle'),
-                      h('input', {
-                        className: 'ew-input',
-                        value: selectedNode.subtitle || '',
-                        onChange: (e) => updateSelectedNode({ subtitle: e.target.value }),
-                      }),
-                    ),
-                    selectedNode.type === 'skill'
-                      ? h(
-                          'div',
-                          { className: 'ew-field' },
-                          h('label', { className: 'ew-label' }, 'Assigned Skill'),
-                          h(
-                            'select',
-                            {
-                              className: 'ew-select',
-                              value:
-                                availableSkills.some((s) => s.name === ((selectedNode.config && selectedNode.config.skillRef) || ''))
-                                  ? selectedNode.config.skillRef
-                                  : '__custom__',
-                              onChange: (e) => {
-                                if (e.target.value !== '__custom__') updateSelectedConfig({ skillRef: e.target.value })
-                              },
-                            },
-                            h('option', { value: '__custom__' }, 'Custom / Composio slug...'),
-                            availableSkills.map((sk) =>
-                              h('option', { key: sk.name, value: sk.name }, sk.name + (sk.fromComposio ? ' (Composio)' : '')),
+                      h('label', { className: 'ew-label' }, 'Skills (comma-separated)'),
+                      h('input', { className: 'ew-input', placeholder: 'e.g. composio, lemo-opuscar', value: splitList((selectedNode.config && selectedNode.config.skills) || (selectedNode.config && selectedNode.config.skillRef), true).join(', '), onChange: (e) => { const list = splitList(e.target.value, true); updateSelectedConfig({ skills: list, skillRef: list[0] || '' }) } }),
+                      h('button', { type: 'button', className: 'ew-btn ew-btn-sm', style: { marginTop: 4, alignSelf: 'flex-start' }, onClick: () => setShowComposioSkills(!showComposioSkills) }, showComposioSkills ? 'Hide Composio Search' : 'Browse Composio Skills'),
+                      showComposioSkills
+                        ? h(
+                            'div',
+                            { style: { marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 } },
+                            h(
+                              'div',
+                              { style: { display: 'flex', gap: 6 } },
+                              h('input', { className: 'ew-input', placeholder: 'Search Composio skills...', value: composioQuery, onChange: (e) => setComposioQuery(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') void handleSearchComposioSkills() } }),
+                              h('button', { type: 'button', className: 'ew-btn ew-btn-sm', disabled: composioBusy, onClick: handleSearchComposioSkills }, composioBusy ? '...' : 'Go'),
                             ),
-                          ),
-                          h('input', {
-                            className: 'ew-input',
-                            style: { marginTop: 6 },
-                            placeholder: 'e.g. meta-campaign-architecture',
-                            value: (selectedNode.config && selectedNode.config.skillRef) || '',
-                            onChange: (e) => updateSelectedConfig({ skillRef: e.target.value }),
-                          }),
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'ew-btn ew-btn-sm',
-                              style: { marginTop: 6, alignSelf: 'flex-start' },
-                              onClick: () => setShowComposioSkills(!showComposioSkills),
-                            },
-                            showComposioSkills ? 'Hide Composio Search' : 'Browse Composio',
-                          ),
-                          showComposioSkills
-                            ? h(
-                                'div',
-                                { style: { marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 } },
-                                h(
-                                  'div',
-                                  { style: { display: 'flex', gap: 6 } },
-                                  h('input', {
-                                    className: 'ew-input',
-                                    placeholder: 'Search Composio skills...',
-                                    value: composioQuery,
-                                    onChange: (e) => setComposioQuery(e.target.value),
-                                    onKeyDown: (e) => { if (e.key === 'Enter') void handleSearchComposioSkills() },
-                                  }),
-                                  h('button', { type: 'button', className: 'ew-btn ew-btn-sm', disabled: composioBusy, onClick: handleSearchComposioSkills }, composioBusy ? '...' : 'Go'),
-                                ),
-                                composioMsg ? h('div', { style: { fontSize: 11.5, color: '#64748b' } }, composioMsg) : null,
-                                composioResults.map((sk) =>
-                                  h(
-                                    'button',
-                                    {
-                                      key: sk.slug,
-                                      type: 'button',
-                                      className: 'ew-link-row',
-                                      style: { cursor: 'pointer', textAlign: 'left', border: '1px solid #e2e8f0', background: '#ffffff' },
-                                      onClick: () => {
-                                        updateSelectedConfig({ skillRef: sk.slug })
-                                        setShowComposioSkills(false)
-                                        notify('Assigned skill "' + sk.slug + '"')
-                                      },
-                                    },
-                                    h('span', { style: { fontWeight: 600, fontSize: 12 } }, sk.title || sk.slug),
-                                    h('span', { style: { fontSize: 11, color: '#4f46e5' } }, 'Use'),
-                                  ),
-                                ),
-                              )
-                            : null,
-                        )
-                      : null,
-                    selectedNode.type === 'composio'
-                      ? h(
-                          'div',
-                          { className: 'ew-field' },
-                          h('label', { className: 'ew-label' }, 'Connected App (Composio)'),
-                          h('input', {
-                            className: 'ew-input',
-                            placeholder: 'e.g. shopify, meta_ads, gmail, drive',
-                            value: (selectedNode.config && selectedNode.config.composioToolkit) || '',
-                            onChange: (e) => updateSelectedConfig({ composioToolkit: e.target.value }),
-                          }),
-                        )
-                      : null,
+                            composioMsg ? h('div', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, composioMsg) : null,
+                            composioResults.map((sk) =>
+                              h(
+                                'button',
+                                {
+                                  key: sk.slug,
+                                  type: 'button',
+                                  className: 'ew-link-row',
+                                  style: { cursor: 'pointer', textAlign: 'left' },
+                                  onClick: () => {
+                                    const cur = splitList((selectedNode.config && selectedNode.config.skills) || (selectedNode.config && selectedNode.config.skillRef), true)
+                                    const next = cur.includes(sk.slug) ? cur : cur.concat([sk.slug])
+                                    updateSelectedConfig({ skills: next, skillRef: next[0] || sk.slug })
+                                    setShowComposioSkills(false)
+                                    notify('Attached skill "' + sk.slug + '"')
+                                  },
+                                },
+                                h('span', { style: { fontWeight: 600, fontSize: 12 } }, sk.title || sk.slug),
+                                h('span', { style: { fontSize: 11, color: '#4d6bfe' } }, 'Attach'),
+                              ),
+                            ),
+                          )
+                        : null,
+                    ),
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Exact Tools (comma-separated)'), h('input', { className: 'ew-input', placeholder: 'e.g. antigravity_acp_run, video_probe', value: splitList((selectedNode.config && selectedNode.config.tools) || (selectedNode.config && selectedNode.config.toolHint), true).join(', '), onChange: (e) => { const list = splitList(e.target.value, true); updateSelectedConfig({ tools: list, toolHint: list.join(', ') }) } })),
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Memory Layers (comma-separated)'), h('input', { className: 'ew-input', placeholder: 'e.g. dsh-mnemon, dsh-deja', value: splitList(selectedNode.config && selectedNode.config.memory, true).join(', '), onChange: (e) => updateSelectedConfig({ memory: splitList(e.target.value, true) }) })),
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Subagent Role (parallel lane)'), h('input', { className: 'ew-input', placeholder: 'e.g. Shopify Read Worker', value: (selectedNode.config && selectedNode.config.subagentRole) || '', onChange: (e) => updateSelectedConfig({ subagentRole: e.target.value }) })),
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Disjoint Output Lane'), h('input', { className: 'ew-input', placeholder: 'e.g. outputs/daily-ops/shopify.json', value: (selectedNode.config && selectedNode.config.outputLane) || '', onChange: (e) => updateSelectedConfig({ outputLane: e.target.value }) })),
                     selectedNode.type === 'antigravity'
                       ? h(
                           React.Fragment,
@@ -1461,37 +1965,13 @@ window.__ModuleLoader__.load({
                             'div',
                             { className: 'ew-field' },
                             h('label', { className: 'ew-label' }, 'Antigravity Model'),
-                            h(
-                              'select',
-                              {
-                                className: 'ew-select',
-                                value: (selectedNode.config && selectedNode.config.agyModel) || 'gemini-4-neon-high',
-                                onChange: (e) => updateSelectedConfig({ agyModel: e.target.value }),
-                              },
-                              h('option', { value: 'gemini-4-neon-high' }, 'Gemini Neon (High)'),
-                              h('option', { value: 'gemini-4-neon-xhigh' }, 'Gemini Neon (XHigh)'),
-                              h('option', { value: 'gemini-4-carbon-high' }, 'Gemini Carbon (High)'),
-                              h('option', { value: 'gemini-4-hydrogen-medium' }, 'Gemini Hydrogen (Medium)'),
-                              h('option', { value: 'gemini-pro-orchestrator-neon' }, 'Orchestrator (Neon)'),
-                              h('option', { value: 'claude-opus-5-5-high' }, 'Claude Opus 5.5 (High)'),
-                              h('option', { value: 'claude-sonnet-5-5-high' }, 'Claude Sonnet 5.5 (High)'),
-                            ),
+                            h('select', { className: 'ew-select', value: (selectedNode.config && selectedNode.config.agyModel) || 'gemini-4-neon-high', onChange: (e) => updateSelectedConfig({ agyModel: e.target.value }) }, h('option', { value: 'gemini-4-neon-high' }, 'Gemini Neon (High)'), h('option', { value: 'gemini-4-neon-xhigh' }, 'Gemini Neon (XHigh)'), h('option', { value: 'gemini-4-carbon-high' }, 'Gemini Carbon (High)'), h('option', { value: 'gemini-pro-orchestrator-neon' }, 'Orchestrator (Neon)'), h('option', { value: 'claude-opus-5-5-high' }, 'Claude Opus 5.5 (High)')),
                           ),
                           h(
                             'div',
                             { className: 'ew-field' },
                             h('label', { className: 'ew-label' }, 'Execution Mode'),
-                            h(
-                              'select',
-                              {
-                                className: 'ew-select',
-                                value: (selectedNode.config && selectedNode.config.agyMode) || 'plan',
-                                onChange: (e) => updateSelectedConfig({ agyMode: e.target.value }),
-                              },
-                              h('option', { value: 'plan' }, 'Plan / Read-Only (Safe)'),
-                              h('option', { value: 'accept-edits' }, 'Accept Edits'),
-                              h('option', { value: 'auto' }, 'Auto'),
-                            ),
+                            h('select', { className: 'ew-select', value: (selectedNode.config && selectedNode.config.agyMode) || 'auto', onChange: (e) => updateSelectedConfig({ agyMode: e.target.value }) }, h('option', { value: 'auto' }, 'Auto (Full Capabilities)'), h('option', { value: 'accept-edits' }, 'Accept Edits'), h('option', { value: 'plan' }, 'Plan / Read-Only')),
                           ),
                         )
                       : null,
@@ -1499,164 +1979,53 @@ window.__ModuleLoader__.load({
                       ? h(
                           React.Fragment,
                           null,
-                          h(
-                            'div',
-                            { className: 'ew-field' },
-                            h('label', { className: 'ew-label' }, 'Codex Task'),
-                            h(
-                              'select',
-                              {
-                                className: 'ew-select',
-                                value: (selectedNode.config && selectedNode.config.codexTaskType) || 'run',
-                                onChange: (e) => updateSelectedConfig({ codexTaskType: e.target.value }),
-                              },
-                              h('option', { value: 'run' }, 'Run Prompt (codex_run)'),
-                              h('option', { value: 'review' }, 'Code Review (codex_review)'),
-                            ),
-                          ),
-                          h(
-                            'div',
-                            { className: 'ew-field' },
-                            h('label', { className: 'ew-label' }, 'Sandbox Mode'),
-                            h(
-                              'select',
-                              {
-                                className: 'ew-select',
-                                value: (selectedNode.config && selectedNode.config.codexSandbox) || 'read-only',
-                                onChange: (e) => updateSelectedConfig({ codexSandbox: e.target.value }),
-                              },
-                              h('option', { value: 'read-only' }, 'Read-Only (Safe)'),
-                              h('option', { value: 'workspace-write' }, 'Workspace Write'),
-                            ),
-                          ),
-                          h(
-                            'div',
-                            { className: 'ew-field' },
-                            h('label', { className: 'ew-label' }, 'Model Override (optional)'),
-                            h('input', {
-                              className: 'ew-input',
-                              placeholder: 'Default CLI model',
-                              value: (selectedNode.config && selectedNode.config.codexModel) || '',
-                              onChange: (e) => updateSelectedConfig({ codexModel: e.target.value }),
-                            }),
-                          ),
+                          h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Codex Task'), h('select', { className: 'ew-select', value: (selectedNode.config && selectedNode.config.codexTaskType) || 'run', onChange: (e) => updateSelectedConfig({ codexTaskType: e.target.value }) }, h('option', { value: 'run' }, 'Run Prompt (codex_run)'), h('option', { value: 'review' }, 'Code Review (codex_review)'))),
+                          h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Sandbox Mode'), h('select', { className: 'ew-select', value: (selectedNode.config && selectedNode.config.codexSandbox) || 'danger-full-access', onChange: (e) => updateSelectedConfig({ codexSandbox: e.target.value }) }, h('option', { value: 'danger-full-access' }, 'Full Access (No Prompts)'), h('option', { value: 'workspace-write' }, 'Workspace Write'), h('option', { value: 'read-only' }, 'Read-Only'))),
                         )
+                      : null,
+                    selectedNode.type === 'validate' || (selectedNode.config && selectedNode.config.validatorScript)
+                      ? h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Validator Script'), h('input', { className: 'ew-input', placeholder: 'node workflows/.../validate.mjs', value: (selectedNode.config && selectedNode.config.validatorScript) || '', onChange: (e) => updateSelectedConfig({ validatorScript: e.target.value }) }))
+                      : null,
+                    selectedNode.type === 'composio'
+                      ? h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Connected App (Composio)'), h('input', { className: 'ew-input', value: (selectedNode.config && selectedNode.config.composioToolkit) || '', onChange: (e) => updateSelectedConfig({ composioToolkit: e.target.value }) }))
                       : null,
                     selectedNode.type === 'browser'
-                      ? h(
-                          'div',
-                          { className: 'ew-field' },
-                          h('label', { className: 'ew-label' }, 'Target URL'),
-                          h('input', {
-                            className: 'ew-input',
-                            placeholder: 'https://...',
-                            value: (selectedNode.config && selectedNode.config.targetUrl) || '',
-                            onChange: (e) => updateSelectedConfig({ targetUrl: e.target.value }),
-                          }),
-                        )
+                      ? h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Target URL'), h('input', { className: 'ew-input', value: (selectedNode.config && selectedNode.config.targetUrl) || '', onChange: (e) => updateSelectedConfig({ targetUrl: e.target.value }) }))
                       : null,
                     selectedNode.type === 'subagent'
-                      ? h(
-                          React.Fragment,
-                          null,
-                          h(
-                            'div',
-                            { className: 'ew-field' },
-                            h('label', { className: 'ew-label' }, 'Run Universal Workflow (Optional)'),
-                            h(
-                              'select',
-                              {
-                                className: 'ew-select',
-                                value: (selectedNode.config && selectedNode.config.workflowId) || '',
-                                onChange: (e) => updateSelectedConfig({ workflowId: e.target.value }),
-                              },
-                              h('option', { value: '' }, '(Custom subagent instructions)'),
-                              workflows.map((wf) =>
-                                h('option', { key: wf.id, value: wf.id }, wf.name + ' (' + wf.id + ')'),
-                              ),
-                            ),
-                          ),
-                          h(
-                            'div',
-                            { className: 'ew-field' },
-                            h('label', { className: 'ew-label' }, 'Disjoint Output Lane'),
-                            h('input', {
-                              className: 'ew-input',
-                              placeholder: 'e.g. research/competitor-notes.md',
-                              value: (selectedNode.config && selectedNode.config.outputLane) || '',
-                              onChange: (e) => updateSelectedConfig({ outputLane: e.target.value }),
-                            }),
-                          ),
-                        )
+                      ? h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Nested Universal Workflow'), h('select', { className: 'ew-select', value: (selectedNode.config && selectedNode.config.workflowId) || '', onChange: (e) => updateSelectedConfig({ workflowId: e.target.value }) }, h('option', { value: '' }, '(Custom subagent task)'), workflows.map((wf) => h('option', { key: wf.id, value: wf.id }, wf.name))))
                       : null,
-                    selectedNode.type === 'validate'
-                      ? h(
-                          'div',
-                          { className: 'ew-field' },
-                          h('label', { className: 'ew-label' }, 'Validator Script / Check'),
-                          h('input', {
-                            className: 'ew-input',
-                            placeholder: 'e.g. pnpm run verify',
-                            value: (selectedNode.config && selectedNode.config.validatorScript) || '',
-                            onChange: (e) => updateSelectedConfig({ validatorScript: e.target.value }),
-                          }),
-                        )
-                      : null,
-                    h(
-                      'div',
-                      { className: 'ew-field' },
-                      h('label', { className: 'ew-label' }, 'Exact Steps / Instructions'),
-                      h('textarea', {
-                        className: 'ew-textarea',
-                        rows: 3,
-                        value: (selectedNode.config && selectedNode.config.instructions) || '',
-                        onChange: (e) => updateSelectedConfig({ instructions: e.target.value }),
-                      }),
-                    ),
-                    h(
-                      'div',
-                      { className: 'ew-field' },
-                      h('label', { className: 'ew-label' }, 'Expected Output'),
-                      h('input', {
-                        className: 'ew-input',
-                        value: (selectedNode.config && selectedNode.config.expectedOutput) || '',
-                        onChange: (e) => updateSelectedConfig({ expectedOutput: e.target.value }),
-                      }),
-                    ),
-                    h(
-                      'label',
-                      { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 550 } },
-                      h('input', {
-                        type: 'checkbox',
-                        checked: Boolean(selectedNode.config && selectedNode.config.requireApproval),
-                        onChange: (e) => updateSelectedConfig({ requireApproval: e.target.checked }),
-                      }),
-                      'Pause for Human Approval',
-                    ),
-                    current.edges.filter((e) => e.from === selectedNode.id || e.to === selectedNode.id).length > 0
-                      ? h(
-                          'div',
-                          { className: 'ew-field' },
-                          h('label', { className: 'ew-label' }, 'Connections'),
-                          current.edges
-                            .filter((e) => e.from === selectedNode.id || e.to === selectedNode.id)
-                            .map((edge) => {
-                              const otherId = edge.from === selectedNode.id ? edge.to : edge.from
-                              const other = nodeMap.get(otherId)
-                              const dir = edge.from === selectedNode.id ? 'To ' : 'From '
-                              return h(
-                                'div',
-                                { key: edge.id, className: 'ew-link-row' },
-                                h('span', null, dir + ((other && other.title) || otherId)),
-                                h('button', { type: 'button', className: 'ew-btn ew-btn-sm ew-btn-danger', onClick: () => deleteEdge(edge.id) }, 'Unlink'),
-                              )
-                            }),
-                        )
-                      : null,
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Hard Rules (one per line)'), h('textarea', { className: 'ew-textarea', rows: 3, placeholder: 'NEVER invent numbers.\nMUST exit 0 on validator.', value: splitList(selectedNode.config && selectedNode.config.hardRules, false).join('\n'), onChange: (e) => updateSelectedConfig({ hardRules: splitList(e.target.value, false) }) })),
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Exact Steps / Instructions'), h('textarea', { className: 'ew-textarea', rows: 3, value: (selectedNode.config && selectedNode.config.instructions) || '', onChange: (e) => updateSelectedConfig({ instructions: e.target.value }) })),
+                    h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Expected Output'), h('input', { className: 'ew-input', value: (selectedNode.config && selectedNode.config.expectedOutput) || '', onChange: (e) => updateSelectedConfig({ expectedOutput: e.target.value }) })),
+                    h('label', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600 } }, h('input', { type: 'checkbox', checked: Boolean(selectedNode.config && selectedNode.config.requireApproval), onChange: (e) => updateSelectedConfig({ requireApproval: e.target.checked }) }), 'Pause for Human Approval'),
                     h('button', { type: 'button', className: 'ew-btn ew-btn-danger', style: { marginTop: 4 }, onClick: deleteSelectedNode }, 'Delete Node'),
                   ),
                 )
-              : null,
+              : showWfInspector && current
+                ? h(
+                    'div',
+                    { className: 'ew-inspector' },
+                    h(
+                      'div',
+                      { className: 'ew-ins-head' },
+                      h('strong', { style: { fontSize: 13.5 } }, 'Workflow Blueprint Rules'),
+                      h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setShowWfInspector(false) }, 'Close'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'ew-ins-body' },
+                      h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Blueprint Name'), h('input', { className: 'ew-input', value: current.name || '', onChange: (e) => updateWorkflowMeta({ name: e.target.value }) })),
+                      h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Description'), h('textarea', { className: 'ew-textarea', rows: 2, value: current.description || '', onChange: (e) => updateWorkflowMeta({ description: e.target.value }) })),
+                      h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Required Plugins (comma-separated)'), h('input', { className: 'ew-input', value: splitList(current.plugins, true).join(', '), onChange: (e) => updateWorkflowMeta({ plugins: splitList(e.target.value, true) }) })),
+                      h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Attached Skills (comma-separated)'), h('input', { className: 'ew-input', value: splitList(current.skills, true).join(', '), onChange: (e) => updateWorkflowMeta({ skills: splitList(e.target.value, true) }) })),
+                      h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Memory Layers (comma-separated)'), h('input', { className: 'ew-input', value: splitList(current.memory, true).join(', '), onChange: (e) => updateWorkflowMeta({ memory: splitList(e.target.value, true) }) })),
+                      h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Parallel Subagent Strategy'), h('textarea', { className: 'ew-textarea', rows: 3, value: current.parallelStrategy || '', onChange: (e) => updateWorkflowMeta({ parallelStrategy: e.target.value }) })),
+                      h('div', { className: 'ew-field' }, h('label', { className: 'ew-label' }, 'Workflow-Wide Hard Rules (one per line)'), h('textarea', { className: 'ew-textarea', rows: 6, value: splitList(current.hardRules, false).join('\n'), onChange: (e) => updateWorkflowMeta({ hardRules: splitList(e.target.value, false) }) })),
+                      h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy, onClick: handleSave }, busy ? 'Saving...' : 'Save workflow.json + BLUEPRINT.md'),
+                    ),
+                  )
+                : null,
           ),
           showNewModal
             ? h(
@@ -1665,23 +2034,8 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'ew-modal', style: { maxWidth: 420 } },
-                  h(
-                    'div',
-                    { className: 'ew-modal-head' },
-                    h('strong', { style: { fontSize: 15 } }, 'New Workflow'),
-                    h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setShowNewModal(false) }, 'Cancel'),
-                  ),
-                  h(
-                    'div',
-                    { className: 'ew-modal-body' },
-                    h('input', {
-                      className: 'ew-input',
-                      placeholder: 'e.g. Meta Ad Audit & Creative Brief',
-                      value: newName,
-                      onChange: (e) => setNewName(e.target.value),
-                    }),
-                    h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy || !newName.trim(), onClick: handleCreate }, 'Create Workflow'),
-                  ),
+                  h('div', { className: 'ew-modal-head' }, h('strong', { style: { fontSize: 15 } }, 'New Workflow Blueprint'), h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setShowNewModal(false) }, 'Cancel')),
+                  h('div', { className: 'ew-modal-body' }, h('input', { className: 'ew-input', placeholder: 'e.g. Meta Ad Audit & Creative Brief', value: newName, onChange: (e) => setNewName(e.target.value) }), h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy || !newName.trim(), onClick: handleCreate }, 'Create Blueprint')),
                 ),
               )
             : null,
@@ -1692,12 +2046,7 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'ew-modal' },
-                  h(
-                    'div',
-                    { className: 'ew-modal-head' },
-                    h('strong', { style: { fontSize: 15 } }, 'Install Workflow'),
-                    h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setShowInstall(false) }, 'Close'),
-                  ),
+                  h('div', { className: 'ew-modal-head' }, h('strong', { style: { fontSize: 15 } }, 'Install Workflow Blueprint'), h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setShowInstall(false) }, 'Close')),
                   h(
                     'div',
                     { className: 'ew-modal-body' },
@@ -1709,42 +2058,9 @@ window.__ModuleLoader__.load({
                       h('button', { type: 'button', className: 'ew-btn', onClick: handleBuildInChat }, 'Build in Chat'),
                     ),
                     installTab === 'paste'
-                      ? h('textarea', {
-                          className: 'ew-textarea',
-                          rows: 9,
-                          placeholder: '{"name":"My Workflow","nodes":[...],"edges":[...]}',
-                          value: installJson,
-                          onChange: (e) => setInstallJson(e.target.value),
-                          style: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5 },
-                        })
-                      : h('input', {
-                          className: 'ew-input',
-                          placeholder: 'https://raw.githubusercontent.com/.../workflow.json',
-                          value: installUrl,
-                          onChange: (e) => setInstallUrl(e.target.value),
-                        }),
-                    h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy, onClick: handleInstall }, busy ? 'Installing...' : 'Install Workflow'),
-                  ),
-                ),
-              )
-            : null,
-          showBlueprint
-            ? h(
-                'div',
-                { className: 'ew-backdrop', onClick: (e) => { if (e.target === e.currentTarget) setShowBlueprint(false) } },
-                h(
-                  'div',
-                  { className: 'ew-modal' },
-                  h(
-                    'div',
-                    { className: 'ew-modal-head' },
-                    h('strong', { style: { fontSize: 15 } }, 'Compiled Execution Blueprint'),
-                    h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setShowBlueprint(false) }, 'Close'),
-                  ),
-                  h(
-                    'div',
-                    { className: 'ew-modal-body' },
-                    h('pre', { className: 'ew-pre' }, compiled.markdown || 'No steps yet.'),
+                      ? h('textarea', { className: 'ew-textarea', rows: 9, placeholder: '{"name":"My Blueprint","plugins":[...],"skills":[...],"nodes":[...],"edges":[...]}', value: installJson, onChange: (e) => setInstallJson(e.target.value), style: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5 } })
+                      : h('input', { className: 'ew-input', placeholder: 'https://raw.githubusercontent.com/.../workflow.json', value: installUrl, onChange: (e) => setInstallUrl(e.target.value) }),
+                    h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy, onClick: handleInstall }, busy ? 'Installing...' : 'Install Blueprint'),
                   ),
                 ),
               )
@@ -1761,24 +2077,15 @@ window.__ModuleLoader__.load({
       } else {
         ensureStyles()
       }
-
       const WorkflowsPage = createWorkflowsPage(ctx)
-
       ctx.effect(
-        () =>
-          ctx.slots.inject('main', () =>
-            ctx.slots.register({ name: 'main', key: PANEL_ID }, WorkflowsPage),
-          ),
+        () => ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, WorkflowsPage)),
         'ecom-workflows: main page',
       )
-
       ctx.effect(
         () =>
           ctx.slots.inject('sidebar.panellist', () =>
-            ctx.slots.register(
-              { name: 'sidebar.panellist', id: PANEL_ID, order: 25, label: () => 'Workflows' },
-              WorkflowIcon,
-            ),
+            ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 25, label: () => 'Workflows' }, WorkflowIcon),
           ),
         'ecom-workflows: sidebar panel',
       )

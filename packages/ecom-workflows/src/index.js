@@ -305,17 +305,22 @@ function registerWorkflowTools(tCtx, rootCtx) {
     defineTool({
       name: 'workflow_save',
       description:
-        'Create or update an n8n-style workflow under workflows/<id>/workflow.json connecting triggers, skills, Composio apps, persistent browser, parallel subagents, computer use, validator gates, approvals, and outputs.',
+        'Create or update an n8n-style workflow blueprint under workflows/<id>/ (writes both workflow.json and auto-generated BLUEPRINT.md) connecting plugins, skills, exact tools, memory, parallel subagent lanes, hard rules, validator gates, approvals, and outputs.',
       parameters: {
         id: { type: 'string', description: 'Optional workflow slug id (derived from name when omitted).' },
         name: { type: 'string', required: true, description: 'Human-readable workflow title.' },
         description: { type: 'string', description: 'Short summary of what this workflow accomplishes.' },
         accent: { type: 'string', description: 'Optional hex color.' },
+        plugins: { type: 'array', items: { type: 'string' }, description: 'Required DSH plugin names for this blueprint.' },
+        skills: { type: 'array', items: { type: 'string' }, description: 'Attached skill slugs or SKILL.md references.' },
+        memory: { type: 'array', items: { type: 'string' }, description: 'Memory layers read/written (e.g. dsh-mnemon, dsh-deja).' },
+        hardRules: { type: 'array', items: { type: 'string' }, description: 'Non-negotiable workflow-wide MUST / NEVER rules.' },
+        parallelStrategy: { type: 'string', description: 'How parallel subagent lanes fan out and merge.' },
         nodes: {
           type: 'array',
           required: true,
           items: { type: 'object', additionalProperties: true },
-          description: 'Array of nodes ({ id, type, title, subtitle?, x?, y?, config? }).',
+          description: 'Array of nodes ({ id, type, title, subtitle?, x?, y?, config?: { plugins?, skills?, tools?, memory?, hardRules?, subagentRole?, outputLane?, ... } }).',
         },
         edges: {
           type: 'array',
@@ -336,7 +341,7 @@ function registerWorkflowTools(tCtx, rootCtx) {
         render: (_args, value) => [
           {
             type: 'text',
-            text: `Saved workflow ${value.name} (\`${value.id}\`): ${value.nodes.length} nodes, ${value.edges.length} links. Valid: ${value.compiled?.ok ? 'yes' : 'no'}.`,
+            text: `Saved blueprint ${value.name} (\`${value.id}\`): ${value.nodes.length} nodes, ${value.edges.length} links, BLUEPRINT.md updated. Valid: ${value.compiled?.ok ? 'yes' : 'no'}.`,
           },
         ],
       },
@@ -506,11 +511,12 @@ export function apply(ctx) {
               const workflows = listWorkflows(findWorkflowsRoot())
               if (!workflows.length) return undefined
               const lines = workflows.map(
-                (w) => `- **${w.name}** (\`${w.id}\`): ${w.nodeCount} nodes, ${w.edgeCount} links${w.description ? `, ${w.description}` : ''}`,
+                (w) =>
+                  `- **${w.name}** (\`${w.id}\`): ${w.nodeCount} steps, ${w.stageCount || 0} stages, ${w.pluginCount || 0} plugins, ${w.skillCount || 0} skills, ${w.hardRuleCount || 0} hard rules (doc: \`workflows/${w.id}/BLUEPRINT.md\`)${w.description ? `, ${w.description}` : ''}`,
               )
               return [
-                '## Universal Workflows (`workflow_list`, `workflow_inspect`, `workflow_compile`, `workflow_run`, `workflow_save`, `workflow_install`)',
-                'Workflows are universal like n8n: any chat, any bot, or any isolated subagent can run them. Compile with `workflow_compile` to run directly, or call `workflow_run` to run a workflow in a background subagent (with or without a botId):',
+                '## Universal Workflow Blueprints (`workflow_list`, `workflow_inspect`, `workflow_compile`, `workflow_run`, `workflow_save`, `workflow_install`)',
+                'Workflows are detailed n8n-style blueprints with attached plugins, skills, exact tools, memory, parallel subagent lanes, validators, and hard rules. Every save writes `workflows/<id>/workflow.json` and `workflows/<id>/BLUEPRINT.md`. Compile with `workflow_compile` to run directly, or call `workflow_run` in a background subagent:',
                 ...lines,
               ].join('\n')
             },

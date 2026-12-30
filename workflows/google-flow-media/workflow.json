@@ -1,9 +1,28 @@
 {
   "id": "google-flow-media",
   "name": "Google Flow Image & Video",
-  "description": "Generate images and draft videos in Google Flow through the single attached Main Browser with human-paced clicks, short randomized timers, cooldown spacing, safe temp uploads, and verified Downloads ingest.",
+  "description": "Generate images and 360p draft videos in Google Flow through the single attached Main Browser (Google chrome-devtools-mcp) with cooldown spacing, safe temp uploads, dsh-video-lens QA, and verified Downloads ingest.",
   "accent": "#0284c7",
-  "updatedAt": "2026-12-28T22:25:00.000Z",
+  "updatedAt": "2026-12-30T14:45:13.100Z",
+  "plugins": [
+    "ecom-dsh-browser",
+    "dsh-video-lens",
+    "dsh-mnemon"
+  ],
+  "skills": [
+    "persistent-browser"
+  ],
+  "memory": [
+    "dsh-mnemon"
+  ],
+  "hardRules": [
+    "NEVER attach to or modify reserved Chrome CDP port 9344.",
+    "Keep ONLY 1 Google Flow tab open and respect pacing cooldowns between submits.",
+    "Draft videos at 360p first; pause for explicit owner approval before 720p upscales.",
+    "Stop immediately if login, 2FA, passkey, CAPTCHA, or unusual-activity prompts appear.",
+    "Always clean temporary staged reference images immediately after upload."
+  ],
+  "parallelStrategy": "Open Google Flow tab (Stage 2A) and run cooldown/temp-upload prep (Stage 2B) in parallel, then keep strictly 1 active Google Flow tab during generation.",
   "nodes": [
     {
       "id": "media-brief",
@@ -11,8 +30,17 @@
       "title": "Media Brief",
       "subtitle": "Image or video, ratio, prompt",
       "x": 60,
-      "y": 155,
+      "y": 185,
       "config": {
+        "plugins": [
+          "dsh-mnemon"
+        ],
+        "memory": [
+          "dsh-mnemon"
+        ],
+        "hardRules": [
+          "Lock exact mode (image or video_draft), aspect ratio, and output folder first."
+        ],
         "instructions": "Collect media type (image or video), aspect ratio (9:16, 4:5, 1:1, or 16:9), visual prompt, optional reference image path, and output folder (default outputs/google-flow).",
         "expectedOutput": "Short locked brief with mode, ratio, prompt, and output folder."
       }
@@ -21,13 +49,30 @@
       "id": "browser-flow-ready",
       "type": "browser",
       "title": "Open Google Flow",
-      "subtitle": "Attached Main Browser",
-      "x": 340,
+      "subtitle": "Chrome DevTools Main Browser",
+      "x": 400,
       "y": 80,
       "config": {
+        "skillRef": "persistent-browser",
+        "skills": [
+          "persistent-browser"
+        ],
+        "plugins": [
+          "ecom-dsh-browser"
+        ],
+        "tools": [
+          "browser_ensure",
+          "navigate_page",
+          "take_snapshot"
+        ],
+        "hardRules": [
+          "Use attached Main Browser (default CDP 9355); never use --autoConnect or port 9344."
+        ],
+        "subagentRole": "Flow Tab Prep",
         "targetUrl": "https://labs.google/fx/tools/flow",
-        "toolHint": "browser_ensure, browser_paced_action",
-        "instructions": "Call browser_ensure with https://labs.google/fx/tools/flow, then inspect the page with browser_paced_action (action: snapshot). If Google sign-in, 2FA, passkey, or any verification challenge appears, stop immediately and ask the user to complete it in the visible browser window.",
+        "outputLane": "outputs/google-flow/tab-state.json",
+        "toolHint": "browser_ensure, navigate_page, take_snapshot",
+        "instructions": "Call browser_ensure with https://labs.google/fx/tools/flow, then inspect via Google chrome-devtools-mcp (take_snapshot). If sign-in, 2FA, passkey, or CAPTCHA appears, stop immediately and ask the user.",
         "expectedOutput": "Signed-in Google Flow tab active in the attached Main Browser."
       }
     },
@@ -36,12 +81,27 @@
       "type": "skill",
       "title": "Pacing & Upload Prep",
       "subtitle": "Cooldown check + temp ref",
-      "x": 340,
-      "y": 230,
+      "x": 400,
+      "y": 290,
       "config": {
         "skillRef": "persistent-browser",
+        "skills": [
+          "persistent-browser"
+        ],
+        "plugins": [
+          "ecom-dsh-browser"
+        ],
+        "tools": [
+          "browser_pacing_cooldown",
+          "browser_transfer_media"
+        ],
+        "hardRules": [
+          "Never bypass an active cooldown window."
+        ],
+        "subagentRole": "Cooldown & Upload Prep",
+        "outputLane": "outputs/google-flow/prep.json",
         "toolHint": "browser_pacing_cooldown, browser_transfer_media",
-        "instructions": "Call browser_pacing_cooldown (action: check, targetAction: image or video_draft) and wait if any cooldown applies. Save the current ISO timestamp before downloading. If the brief includes a local reference image, call browser_transfer_media (mode: stage_upload) so it can be uploaded reliably.",
+        "instructions": "Call browser_pacing_cooldown (action: check, targetAction: image or video_draft) and wait if cooldown applies. Save current ISO timestamp before downloading. Stage any local reference image via browser_transfer_media (mode: stage_upload).",
         "expectedOutput": "Cooldown green light and optional staged tempPath."
       }
     },
@@ -49,13 +109,28 @@
       "id": "flow-generate",
       "type": "browser",
       "title": "Generate in Google Flow",
-      "subtitle": "Human-paced clicks & timers",
-      "x": 620,
-      "y": 155,
+      "subtitle": "Human-paced DevTools clicks",
+      "x": 740,
+      "y": 185,
       "config": {
+        "plugins": [
+          "ecom-dsh-browser"
+        ],
+        "tools": [
+          "click",
+          "fill",
+          "wait_for",
+          "take_snapshot",
+          "browser_pacing_cooldown",
+          "browser_transfer_media"
+        ],
+        "hardRules": [
+          "Keep only 1 Google Flow tab open.",
+          "Draft videos at 360p first before any 720p upscale."
+        ],
         "targetUrl": "https://labs.google/fx/tools/flow",
-        "toolHint": "browser_paced_action, browser_pacing_cooldown, browser_transfer_media",
-        "instructions": "Keep only one Google Flow tab open. Use browser_paced_action with hoverFirst clicks, short randomized 1-3s pauses between every UI step, and human-paced typing for prompts. Upload any staged reference image then clean temp immediately. Draft videos at 360p first, record each submit via browser_pacing_cooldown (action: record), wait patiently for generation, click Download, and ingest finished files via browser_transfer_media (mode: ingest_downloads). Stop immediately if any login, verification, or unusual-activity prompt appears.",
+        "toolHint": "click, fill, wait_for, take_snapshot, browser_pacing_cooldown, browser_transfer_media",
+        "instructions": "Drive Google Flow via official chrome-devtools-mcp actions with short randomized pauses between UI steps. Upload any staged reference image then clean temp immediately. Record each submit via browser_pacing_cooldown (action: record), wait for render, download, and ingest via browser_transfer_media (mode: ingest_downloads).",
         "expectedOutput": "Downloaded image or video saved into workspace output folder."
       }
     },
@@ -63,13 +138,25 @@
       "id": "media-verify",
       "type": "validate",
       "title": "Verify Media File",
-      "subtitle": "Real bytes + temp cleanup",
-      "x": 900,
-      "y": 155,
+      "subtitle": "Real bytes + Video Lens QA",
+      "x": 1080,
+      "y": 185,
       "config": {
-        "toolHint": "browser_transfer_media",
-        "instructions": "Verify the ingested media file exists on disk inside the workspace output folder with real image/video magic bytes and non-zero size, and confirm no staged reference files remain in temp.",
-        "expectedOutput": "Verified file path, media kind, and byte size."
+        "plugins": [
+          "ecom-dsh-browser",
+          "dsh-video-lens"
+        ],
+        "tools": [
+          "browser_transfer_media",
+          "video_probe",
+          "video_analyze"
+        ],
+        "hardRules": [
+          "Confirm real non-zero magic bytes and zero leftover temp uploads."
+        ],
+        "toolHint": "browser_transfer_media, video_probe, video_analyze",
+        "instructions": "Verify the ingested media file exists on disk with real image/video magic bytes and non-zero size, inspect videos with video_probe and video_analyze, and confirm no staged reference files remain in temp.",
+        "expectedOutput": "Verified file path, media kind, byte size, and QA notes."
       }
     },
     {
@@ -77,12 +164,15 @@
       "type": "approval",
       "title": "Review & Upscale Gate",
       "subtitle": "Approve before 720p or batch",
-      "x": 1180,
-      "y": 155,
+      "x": 1420,
+      "y": 185,
       "config": {
-        "requireApproval": true,
+        "hardRules": [
+          "Do NOT trigger 720p upscales or batch variations without owner yes."
+        ],
         "instructions": "Show the generated media path and summary to the user. Pause for explicit yes before running 720p upscales or additional batch variations.",
-        "expectedOutput": "Explicit user decision."
+        "expectedOutput": "Explicit user decision.",
+        "requireApproval": true
       }
     },
     {
@@ -90,20 +180,57 @@
       "type": "output",
       "title": "Deliver Assets",
       "subtitle": "Verified paths + pacing status",
-      "x": 1460,
-      "y": 155,
+      "x": 1760,
+      "y": 185,
       "config": {
+        "plugins": [
+          "dsh-mnemon"
+        ],
+        "memory": [
+          "dsh-mnemon"
+        ],
+        "instructions": "Deliver clickable local file paths, remaining cooldown status, and winning prompt notes saved to dsh-mnemon.",
         "expectedOutput": "Plain-English summary with clickable local file paths and remaining cooldown status."
       }
     }
   ],
   "edges": [
-    { "id": "e-1", "from": "media-brief", "to": "browser-flow-ready" },
-    { "id": "e-2", "from": "media-brief", "to": "cooldown-prep" },
-    { "id": "e-3", "from": "browser-flow-ready", "to": "flow-generate" },
-    { "id": "e-4", "from": "cooldown-prep", "to": "flow-generate" },
-    { "id": "e-5", "from": "flow-generate", "to": "media-verify" },
-    { "id": "e-6", "from": "media-verify", "to": "upscale-approval", "label": "Pass" },
-    { "id": "e-7", "from": "upscale-approval", "to": "deliver-media", "label": "Approved" }
+    {
+      "id": "e-1",
+      "from": "media-brief",
+      "to": "browser-flow-ready"
+    },
+    {
+      "id": "e-2",
+      "from": "media-brief",
+      "to": "cooldown-prep"
+    },
+    {
+      "id": "e-3",
+      "from": "browser-flow-ready",
+      "to": "flow-generate"
+    },
+    {
+      "id": "e-4",
+      "from": "cooldown-prep",
+      "to": "flow-generate"
+    },
+    {
+      "id": "e-5",
+      "from": "flow-generate",
+      "to": "media-verify"
+    },
+    {
+      "id": "e-6",
+      "from": "media-verify",
+      "to": "upscale-approval",
+      "label": "Pass"
+    },
+    {
+      "id": "e-7",
+      "from": "upscale-approval",
+      "to": "deliver-media",
+      "label": "Approved"
+    }
   ]
 }

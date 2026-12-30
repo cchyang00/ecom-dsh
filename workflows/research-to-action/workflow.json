@@ -1,19 +1,48 @@
 {
   "id": "research-to-action",
   "name": "Research to Action",
-  "description": "Clean starter workflow: gather live sources, pull connected Composio context, synthesize with Google Antigravity (Gemini 4 Neon), verify mechanically, pause for human approval, and deliver.",
+  "description": "Gather verified web sources and connected Composio context in parallel, synthesize with Google Antigravity (Gemini 4 Neon), verify mechanically, pause for human approval, and deliver.",
   "accent": "#4d6bfe",
-  "updatedAt": "2026-12-30T04:00:00.000Z",
+  "updatedAt": "2026-12-30T14:45:13.103Z",
+  "plugins": [
+    "ecom-dsh-browser",
+    "@liustack/modsearch",
+    "ecom-dsh-composio",
+    "ecom-dsh-antigravity",
+    "dsh-mnemon"
+  ],
+  "skills": [
+    "composio",
+    "persistent-browser"
+  ],
+  "memory": [
+    "dsh-mnemon",
+    "dsh-deja"
+  ],
+  "hardRules": [
+    "Never invent URLs, stats, prices, or citations; mark unknown items Unverified.",
+    "Check saved Composio skills first before inventing custom app steps.",
+    "Verify every referenced local path exists on disk with zero leaked secrets.",
+    "Pause for explicit owner approval before sending, posting, or publishing."
+  ],
+  "parallelStrategy": "Fan out live web/browser research (Stage 2A) and Composio app context pull (Stage 2B) in parallel onto separate note lanes before Neon synthesis.",
   "nodes": [
     {
       "id": "goal-inputs",
       "type": "trigger",
       "title": "Goal & Inputs",
       "subtitle": "Scope, constraints, target format",
-      "x": 50,
-      "y": 170,
+      "x": 60,
+      "y": 185,
       "config": {
-        "instructions": "Collect the user's goal, audience, constraints, and target output format before starting.",
+        "plugins": [
+          "dsh-mnemon"
+        ],
+        "memory": [
+          "dsh-mnemon",
+          "dsh-deja"
+        ],
+        "instructions": "Collect the user goal, audience, constraints, and target output format before starting. Recall any prior matching research from dsh-mnemon or dsh-deja.",
         "expectedOutput": "Crisp 3-bullet brief."
       }
     },
@@ -21,12 +50,30 @@
       "id": "browser-research",
       "type": "browser",
       "title": "Live Web Research",
-      "subtitle": "Attached Main Browser",
-      "x": 330,
+      "subtitle": "ModSearch + Main Browser",
+      "x": 400,
       "y": 80,
       "config": {
-        "toolHint": "browser_ensure, web_search",
-        "instructions": "Gather verified primary sources and capture exact URLs and facts inside the single attached Main Browser.",
+        "skillRef": "persistent-browser",
+        "skills": [
+          "persistent-browser"
+        ],
+        "plugins": [
+          "@liustack/modsearch",
+          "ecom-dsh-browser"
+        ],
+        "tools": [
+          "browser_ensure",
+          "navigate_page",
+          "take_snapshot"
+        ],
+        "hardRules": [
+          "Record exact primary source URLs; zero unverified claims."
+        ],
+        "subagentRole": "Web Research Worker",
+        "outputLane": "outputs/research/web-sources.md",
+        "toolHint": "browser_ensure, navigate_page, take_snapshot",
+        "instructions": "Gather verified primary sources using ModSearch (keyless web + X search) and the attached Main Browser for JS-rendered pages. Save exact URLs and quoted facts to outputs/research/web-sources.md.",
         "expectedOutput": "Sourced research notes with zero guesses."
       }
     },
@@ -35,11 +82,28 @@
       "type": "composio",
       "title": "Pull App Context",
       "subtitle": "Connected Composio apps",
-      "x": 330,
-      "y": 260,
+      "x": 400,
+      "y": 290,
       "config": {
-        "toolHint": "COMPOSIO_SEARCH_SKILLS, COMPOSIO_SEARCH_TOOLS",
-        "instructions": "Check relevant saved Composio skills and active app context once.",
+        "skillRef": "composio",
+        "skills": [
+          "composio"
+        ],
+        "plugins": [
+          "ecom-dsh-composio"
+        ],
+        "tools": [
+          "COMPOSIO_SEARCH_SKILLS",
+          "COMPOSIO_SEARCH_TOOLS",
+          "COMPOSIO_MULTI_EXECUTE_TOOL"
+        ],
+        "hardRules": [
+          "Read-only lookup; check ACTIVE connection first."
+        ],
+        "subagentRole": "App Context Worker",
+        "outputLane": "outputs/research/app-context.md",
+        "toolHint": "COMPOSIO_SEARCH_SKILLS, COMPOSIO_SEARCH_TOOLS, COMPOSIO_MULTI_EXECUTE_TOOL",
+        "instructions": "Check relevant saved Composio skills and pull active workspace context once. Save findings to outputs/research/app-context.md.",
         "expectedOutput": "Relevant workspace context."
       }
     },
@@ -48,14 +112,24 @@
       "type": "antigravity",
       "title": "Antigravity Synthesis",
       "subtitle": "Draft deliverable with Gemini 4 Neon",
-      "x": 610,
-      "y": 170,
+      "x": 740,
+      "y": 185,
       "config": {
-        "agyModel": "gemini-4-neon-high",
-        "agyMode": "plan",
-        "toolHint": "antigravity_run",
+        "plugins": [
+          "ecom-dsh-antigravity"
+        ],
+        "tools": [
+          "antigravity_acp_run",
+          "antigravity_run"
+        ],
+        "hardRules": [
+          "Zero placeholders or TODOs; cite only verified sources from Stage 2."
+        ],
+        "toolHint": "antigravity_acp_run, antigravity_run",
         "instructions": "Combine verified research and app context using Gemini 4 Neon into the requested deliverable with zero placeholders.",
-        "expectedOutput": "Complete draft ready for validation."
+        "expectedOutput": "Complete draft ready for validation.",
+        "agyModel": "gemini-4-neon-high",
+        "agyMode": "auto"
       }
     },
     {
@@ -63,9 +137,16 @@
       "type": "validate",
       "title": "Hard Validator Gate",
       "subtitle": "Mechanical proof check",
-      "x": 890,
-      "y": 170,
+      "x": 1080,
+      "y": 185,
       "config": {
+        "tools": [
+          "read_file"
+        ],
+        "hardRules": [
+          "Fail loudly on missing files, broken links, placeholders, or leaked secrets."
+        ],
+        "toolHint": "read_file",
         "instructions": "Confirm every cited path exists on disk, zero secrets leaked, and no placeholder text remains.",
         "expectedOutput": "PASS validation summary."
       }
@@ -75,12 +156,15 @@
       "type": "approval",
       "title": "Human Approval",
       "subtitle": "Quick yes before live action",
-      "x": 1170,
-      "y": 170,
+      "x": 1420,
+      "y": 185,
       "config": {
-        "requireApproval": true,
+        "hardRules": [
+          "Stop until user explicitly approves any external send or live publish."
+        ],
         "instructions": "Show the validated draft and ask the user for explicit approval before sending or publishing.",
-        "expectedOutput": "User approval."
+        "expectedOutput": "User approval.",
+        "requireApproval": true
       }
     },
     {
@@ -88,20 +172,57 @@
       "type": "output",
       "title": "Deliver Output",
       "subtitle": "Verified summary and links",
-      "x": 1450,
-      "y": 170,
+      "x": 1760,
+      "y": 185,
       "config": {
+        "plugins": [
+          "dsh-mnemon"
+        ],
+        "memory": [
+          "dsh-mnemon"
+        ],
+        "instructions": "Deliver a short plain-English summary with verified links and clickable file paths. Record durable insights in dsh-mnemon.",
         "expectedOutput": "Short plain-English summary with verified links and file paths."
       }
     }
   ],
   "edges": [
-    { "id": "e-1", "from": "goal-inputs", "to": "browser-research" },
-    { "id": "e-2", "from": "goal-inputs", "to": "composio-context" },
-    { "id": "e-3", "from": "browser-research", "to": "antigravity-synthesis" },
-    { "id": "e-4", "from": "composio-context", "to": "antigravity-synthesis" },
-    { "id": "e-5", "from": "antigravity-synthesis", "to": "validator-gate" },
-    { "id": "e-6", "from": "validator-gate", "to": "human-approval", "label": "Pass" },
-    { "id": "e-7", "from": "human-approval", "to": "final-output", "label": "Approved" }
+    {
+      "id": "e-1",
+      "from": "goal-inputs",
+      "to": "browser-research"
+    },
+    {
+      "id": "e-2",
+      "from": "goal-inputs",
+      "to": "composio-context"
+    },
+    {
+      "id": "e-3",
+      "from": "browser-research",
+      "to": "antigravity-synthesis"
+    },
+    {
+      "id": "e-4",
+      "from": "composio-context",
+      "to": "antigravity-synthesis"
+    },
+    {
+      "id": "e-5",
+      "from": "antigravity-synthesis",
+      "to": "validator-gate"
+    },
+    {
+      "id": "e-6",
+      "from": "validator-gate",
+      "to": "human-approval",
+      "label": "Pass"
+    },
+    {
+      "id": "e-7",
+      "from": "human-approval",
+      "to": "final-output",
+      "label": "Approved"
+    }
   ]
 }

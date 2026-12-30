@@ -13,10 +13,76 @@ export const NODE_TYPE_META = {
   output: { label: 'Output', color: '#334155', category: 'Output', hint: 'Final verified deliverable and /learn capture' },
 }
 
+function uniqueList(values, { splitCommas = true } = {}) {
+  const seen = new Set()
+  const out = []
+  for (const raw of values) {
+    const parts = Array.isArray(raw)
+      ? raw
+      : typeof raw === 'string'
+        ? raw.split(splitCommas ? /[\r\n,]+/ : /[\r\n]+/)
+        : []
+    for (const part of parts) {
+      const cleaned = String(part ?? '').trim()
+      if (!cleaned || seen.has(cleaned)) continue
+      seen.add(cleaned)
+      out.push(cleaned)
+    }
+  }
+  return out
+}
+
+export function extractNodeCapabilities(node) {
+  const cfg = node && node.config && typeof node.config === 'object' ? node.config : {}
+  const plugins = uniqueList([cfg.plugins])
+  const skills = uniqueList([cfg.skills, cfg.skillRef])
+  const tools = uniqueList([
+    Array.isArray(cfg.tools) && cfg.tools.length > 0
+      ? cfg.tools
+      : typeof cfg.tools === 'string' && cfg.tools.trim()
+        ? cfg.tools
+        : cfg.toolHint || '',
+  ])
+  const memory = uniqueList([cfg.memory])
+  const hardRules = uniqueList([cfg.hardRules], { splitCommas: false })
+  let model = ''
+  if (node?.type === 'antigravity' || cfg.agyModel) {
+    model = `${cfg.agyModel || 'gemini-4-neon-high'} (${cfg.agyMode || 'auto'})`
+  } else if (node?.type === 'codex' || cfg.codexTaskType) {
+    const task = cfg.codexTaskType === 'review' ? 'review' : 'run'
+    const sandbox = cfg.codexSandbox || 'danger-full-access'
+    model = `codex:${task}${cfg.codexModel ? ` ${cfg.codexModel}` : ''} (${sandbox})`
+  }
+  return {
+    plugins,
+    skills,
+    tools,
+    memory,
+    hardRules,
+    model,
+    validatorScript: cfg.validatorScript ? String(cfg.validatorScript).trim() : '',
+    outputLane: cfg.outputLane ? String(cfg.outputLane).trim() : '',
+    workflowId: cfg.workflowId ? String(cfg.workflowId).trim() : '',
+    subagentRole: cfg.subagentRole ? String(cfg.subagentRole).trim() : '',
+    requireApproval: Boolean(node?.type === 'approval' || cfg.requireApproval),
+    isValidator: Boolean(node?.type === 'validate' || cfg.validatorScript),
+  }
+}
+
+function fmtCodeList(items) {
+  return items.length ? items.map((x) => `\`${x}\``).join(', ') : 'None declared'
+}
+
 export function compileWorkflowBlueprint(workflow, { botsMap = null, currentBotId = null } = {}) {
   const wf = workflow && typeof workflow === 'object' ? workflow : {}
   const nodes = Array.isArray(wf.nodes) ? wf.nodes : []
   const edges = Array.isArray(wf.edges) ? wf.edges : []
+  const wfPlugins = uniqueList([wf.plugins])
+  const wfSkills = uniqueList([wf.skills])
+  const wfMemory = uniqueList([wf.memory])
+  const wfHardRules = uniqueList([wf.hardRules], { splitCommas: false })
+  const parallelStrategy = String(wf.parallelStrategy ?? '').trim()
+
   const errors = []
   const warnings = []
 
@@ -115,33 +181,125 @@ export function compileWorkflowBlueprint(workflow, { botsMap = null, currentBotI
     }
   }
 
+  // Build deduplicated Blueprint Inventory across workflow + all steps.
+  const allPlugins = [...wfPlugins]
+  const allSkills = [...wfSkills]
+  const allTools = []
+  const allMemory = [...wfMemory]
+  const allModels = []
+  const allValidators = []
+  const allSubWorkflows = []
+  const allHardRules = wfHardRules.map((rule) => ({ scope: 'workflow', text: rule }))
+  const parallelStages = []
+
+  const pushUnique = (arr, item) => {
+    if (item && !arr.includes(item)) arr.push(item)
+  }
+
+  stages.forEach((stageNodes, sIdx) => {
+    if (stageNodes.length > 1) {
+      parallelStages.push({
+        stage: sIdx + 1,
+        nodeIds: stageNodes.map((n) => n.id),
+        titles: stageNodes.map((n) => n.title || n.id),
+        lanes: stageNodes.map((n) => n.config?.outputLane || n.id),
+      })
+    }
+    for (const node of stageNodes) {
+      const cap = extractNodeCapabilities(node)
+      for (const p of cap.plugins) pushUnique(allPlugins, p)
+      for (const s of cap.skills) pushUnique(allSkills, s)
+      for (const t of cap.tools) pushUnique(allTools, t)
+      for (const m of cap.memory) pushUnique(allMemory, m)
+      if (cap.model) pushUnique(allModels, cap.model)
+      if (cap.validatorScript) pushUnique(allValidators, cap.validatorScript)
+      if (cap.workflowId) pushUnique(allSubWorkflows, cap.workflowId)
+      for (const r of cap.hardRules) {
+        allHardRules.push({ scope: node.title || node.id, nodeId: node.id, text: r })
+      }
+    }
+  })
+
+  const inventory = {
+    plugins: allPlugins,
+    skills: allSkills,
+    tools: allTools,
+    memory: allMemory,
+    models: allModels,
+    validators: allValidators,
+    subWorkflows: allSubWorkflows,
+    parallelStages,
+    hardRules: allHardRules,
+  }
+
   const ok = errors.length === 0
   const lines = [
     `# Workflow Blueprint: ${wf.name || wf.id || 'Untitled Workflow'}`,
-    wf.description ? wf.description : '',
     '',
   ]
+  if (wf.id) lines.push(`- **Workflow ID:** \`${wf.id}\``)
+  if (wf.description) lines.push(`- **Purpose:** ${wf.description}`)
+  lines.push(`- **Graph:** ${nodeMap.size} steps, ${edges.length} connections, ${stages.length} stages (${parallelStages.length} parallel fan-out)`)
+  lines.push('')
+
+  lines.push('## Blueprint Stack & Capabilities')
+  lines.push('')
+  lines.push('| Layer | Attached Stack |')
+  lines.push('| :--- | :--- |')
+  lines.push(`| **Plugins** | ${fmtCodeList(allPlugins)} |`)
+  lines.push(`| **Skills** | ${fmtCodeList(allSkills)} |`)
+  lines.push(`| **Exact Tools** | ${fmtCodeList(allTools)} |`)
+  lines.push(`| **Models / Brains** | ${fmtCodeList(allModels)} |`)
+  lines.push(`| **Memory** | ${fmtCodeList(allMemory)} |`)
+  lines.push(`| **Hard Validators** | ${fmtCodeList(allValidators)} |`)
+  lines.push(
+    `| **Parallel Subagent Stages** | ${
+      parallelStages.length
+        ? parallelStages.map((ps) => `Stage ${ps.stage} (${ps.titles.join(' + ')})`).join('; ')
+        : 'Sequential only'
+    } |`,
+  )
+  lines.push(`| **Nested Sub-Workflows** | ${fmtCodeList(allSubWorkflows)} |`)
+  lines.push('')
+
+  lines.push('## Non-Negotiable Hard Rules')
+  lines.push('')
+  if (parallelStrategy) {
+    lines.push(`- **Parallel Strategy:** ${parallelStrategy}`)
+  }
+  if (wfHardRules.length > 0) {
+    for (const r of wfHardRules) lines.push(`- ${r}`)
+  } else {
+    lines.push('- Follow every stage strictly in order. Do not skip validator gates or approval pauses. Never invent results, URLs, or file paths.')
+  }
+  lines.push('')
 
   if (errors.length > 0) {
     lines.push('## Validation Errors (Fix Before Running)')
+    lines.push('')
     for (const e of errors) lines.push(`- ${e}`)
     lines.push('')
   }
   if (warnings.length > 0) {
     lines.push('## Warnings')
+    lines.push('')
     for (const w of warnings) lines.push(`- ${w}`)
     lines.push('')
   }
 
-  lines.push('## Execution Contract')
-  lines.push('Follow every stage strictly in order. Do not skip validator gates or approval pauses. Never invent results or file paths.')
+  lines.push('## Execution Graph (Stage by Stage)')
   lines.push('')
 
   stages.forEach((stageNodes, sIdx) => {
-    lines.push(`### Stage ${sIdx + 1}${stageNodes.length > 1 ? ' (Parallel Eligible)' : ''}`)
+    const isParallel = stageNodes.length > 1
+    lines.push(
+      `### Stage ${sIdx + 1}${isParallel ? ` (Parallel Fan-Out: ${stageNodes.length} Subagent Lanes)` : ''}`,
+    )
+    lines.push('')
     for (const node of stageNodes) {
       const meta = NODE_TYPE_META[node.type] || { label: node.type || 'Step' }
       const cfg = node.config && typeof node.config === 'object' ? node.config : {}
+      const cap = extractNodeCapabilities(node)
       const inEdges = incoming.get(node.id) || []
       const outEdges = outgoing.get(node.id) || []
       const inDesc = inEdges
@@ -157,69 +315,78 @@ export function compileWorkflowBlueprint(workflow, { botsMap = null, currentBotI
         })
         .join(', ')
 
-      lines.push(`- **[${meta.label}] ${node.title || node.id}** (\`${node.id}\`)`)
-      if (node.subtitle) lines.push(`  - Summary: ${node.subtitle}`)
-      if (cfg.skillRef) {
-        lines.push(`  - Skill: \`${cfg.skillRef}\` (load via COMPOSIO_USE_SKILL or local SKILL.md before executing).`)
+      lines.push(`#### [${meta.label}] ${node.title || node.id} (\`${node.id}\`)`)
+      if (node.subtitle) lines.push(`- **Summary:** ${node.subtitle}`)
+      if (cap.plugins.length) lines.push(`- **Plugins:** ${fmtCodeList(cap.plugins)}`)
+      if (cap.skills.length) {
+        lines.push(`- **Skills:** ${fmtCodeList(cap.skills)} (load before executing this step)`)
+      }
+      if (cap.tools.length) lines.push(`- **Exact Tools:** ${fmtCodeList(cap.tools)}`)
+      if (cap.memory.length) lines.push(`- **Memory:** ${fmtCodeList(cap.memory)}`)
+      if (cap.subagentRole || cap.outputLane) {
+        const parts = []
+        if (cap.subagentRole) parts.push(`Role: ${cap.subagentRole}`)
+        if (cap.outputLane) parts.push(`Lane: \`${cap.outputLane}\``)
+        lines.push(`- **Subagent / Disjoint Lane:** ${parts.join(' | ')}`)
       }
       if (node.type === 'antigravity' || cfg.agyModel) {
         const agyModel = cfg.agyModel || 'gemini-4-neon-high'
-        const agyMode = cfg.agyMode || 'plan'
+        const agyMode = cfg.agyMode || 'auto'
         lines.push(
-          `  - Google Antigravity Step: Call \`antigravity_run\` (model: \`${agyModel}\`, mode: \`${agyMode}\`) with the step goal and upstream context, then verify its output before passing downstream.`,
+          `- **Google Antigravity Step:** Call \`antigravity_acp_run\` or \`antigravity_run\` (model: \`${agyModel}\`, mode: \`${agyMode}\`) with upstream context and verify output before handing off.`,
         )
       }
       if (node.type === 'codex' || cfg.codexTaskType) {
         const codexTask = cfg.codexTaskType === 'review' ? 'review' : 'run'
-        const codexSandbox = cfg.codexSandbox || 'read-only'
+        const codexSandbox = cfg.codexSandbox || 'danger-full-access'
         const codexModel = cfg.codexModel ? `, model: \`${cfg.codexModel}\`` : ''
         if (codexTask === 'review') {
           lines.push(
-            `  - OpenAI Codex Review Step: Call \`codex_review\` (uncommitted: true${codexModel}) with the step focus, then address or report findings downstream.`,
+            `- **OpenAI Codex Review Step:** Call \`codex_review\` (uncommitted: true${codexModel}) with the step focus and report findings downstream.`,
           )
         } else {
           lines.push(
-            `  - OpenAI Codex Step: Call \`codex_run\` (sandbox: \`${codexSandbox}\`${codexModel}) with the step goal and upstream context, then verify its output before passing downstream.`,
+            `- **OpenAI Codex Step:** Call \`codex_run\` (sandbox: \`${codexSandbox}\`${codexModel}) with upstream context and verify output before handing off.`,
           )
         }
       }
       if (cfg.composioToolkit) {
-        lines.push(`  - Connected App: \`${cfg.composioToolkit}\` (via Composio OAuth; check ACTIVE connection first).`)
+        lines.push(`- **Connected App:** \`${cfg.composioToolkit}\` (via Composio OAuth; verify ACTIVE connection first).`)
       }
       if (cfg.targetUrl) {
-        lines.push(`  - Target URL: ${cfg.targetUrl} (via attached Main Browser).`)
-      }
-      if (cfg.outputLane) {
-        lines.push(`  - Disjoint Output Lane: \`${cfg.outputLane}\`.`)
+        lines.push(`- **Target URL:** ${cfg.targetUrl} (via attached Main Browser).`)
       }
       if (cfg.workflowId) {
         lines.push(
-          `  - Subagent Universal Workflow: \`${cfg.workflowId}\`. Spawn an isolated subagent via \`workflow_run\` (workflowId: \`${cfg.workflowId}\`${cfg.outputLane ? `, outputLane: \`${cfg.outputLane}\`` : ''}) so it runs this universal workflow cleanly.`,
+          `- **Nested Universal Workflow:** \`${cfg.workflowId}\`. Spawn an isolated subagent via \`workflow_run\` (workflowId: \`${cfg.workflowId}\`${cfg.outputLane ? `, outputLane: \`${cfg.outputLane}\`` : ''}).`,
         )
       }
       if (cfg.botId) {
         if (currentBotId && cfg.botId === currentBotId) {
-          lines.push(`  - Assigned Bot: \`${cfg.botId}\` (this is you). Execute this step directly yourself without spawning a recursive \`bot_run\`.`)
+          lines.push(`- **Assigned Bot:** \`${cfg.botId}\` (this is you). Execute directly without recursive \`bot_run\`.`)
         } else {
           const botName = botsMap?.get?.(cfg.botId)?.name || cfg.botId
-          lines.push(`  - Assigned Bot: \`${cfg.botId}\` (${botName}). Run via \`bot_run\` (or parallel \`bot_team_run\` for parallel stages) or its preset \`bot-${cfg.botId}\`.`)
+          lines.push(`- **Assigned Bot:** \`${cfg.botId}\` (${botName}). Run via \`bot_run\` or preset \`bot-${cfg.botId}\`.`)
         }
       }
-      if (cfg.toolHint) lines.push(`  - Tool / App: ${cfg.toolHint}`)
-      if (cfg.instructions) lines.push(`  - Exact Steps: ${cfg.instructions.replace(/\r?\n/g, ' ')}`)
-      if (cfg.expectedOutput) lines.push(`  - Expected Output: ${cfg.expectedOutput}`)
-      if (node.type === 'validate' || cfg.validatorScript) {
+      if (cfg.instructions) lines.push(`- **Exact Steps:** ${cfg.instructions.replace(/\r?\n/g, ' ')}`)
+      if (cap.hardRules.length) {
+        lines.push(`- **Step Hard Rules:**`)
+        for (const hr of cap.hardRules) lines.push(`  - ${hr}`)
+      }
+      if (cap.isValidator) {
         lines.push(
-          `  - HARD VALIDATION GATE: Verify every deliverable on disk${cfg.validatorScript ? ` (run \`${cfg.validatorScript}\`)` : ' (inspect real files, run checks, and confirm zero placeholders)'}. Fix any failure before moving forward.`,
+          `- **HARD VALIDATION GATE:** Verify every deliverable on disk${cap.validatorScript ? ` by running \`${cap.validatorScript}\`` : ' (inspect real files, run checks, and confirm zero placeholders)'}. Fix any failure before moving forward.`,
         )
       }
-      if (node.type === 'approval' || cfg.requireApproval) {
-        lines.push('  - HUMAN APPROVAL PAUSE: Stop and ask the user for explicit confirmation before running downstream steps.')
+      if (cap.requireApproval) {
+        lines.push('- **HUMAN APPROVAL PAUSE:** Stop and ask the user for explicit confirmation before running downstream steps.')
       }
-      if (inDesc) lines.push(`  - Inputs from: ${inDesc}`)
-      if (outDesc) lines.push(`  - Hands off to: ${outDesc}`)
+      if (cfg.expectedOutput) lines.push(`- **Expected Output:** ${cfg.expectedOutput}`)
+      if (inDesc) lines.push(`- **Inputs from:** ${inDesc}`)
+      if (outDesc) lines.push(`- **Hands off to:** ${outDesc}`)
+      lines.push('')
     }
-    lines.push('')
   })
 
   return {
@@ -231,9 +398,11 @@ export function compileWorkflowBlueprint(workflow, { botsMap = null, currentBotI
     stageCount: stages.length,
     stages: stages.map((st, idx) => ({
       stage: idx + 1,
+      parallel: st.length > 1,
       nodeIds: st.map((n) => n.id),
     })),
     orderedNodeIds: orderedNodes.map((n) => n.id),
+    inventory,
     markdown: lines.filter((l) => l !== undefined).join('\n').trim(),
   }
 }
@@ -244,7 +413,7 @@ export function buildWorkflowSubagentPrompt(
 ) {
   const compiled = compileWorkflowBlueprint(workflow, { botsMap, currentBotId })
   const parts = [
-    'Run this universal workflow stage by stage strictly in order. Never skip validator gates or approval pauses, and never invent file paths or results.',
+    'Run this universal workflow blueprint stage by stage strictly in order. Respect every attached plugin, skill, exact tool, validator gate, hard rule, and approval pause. Never invent file paths, URLs, or metrics.',
     '',
     compiled.markdown,
   ]
@@ -259,7 +428,7 @@ export function buildWorkflowSubagentPrompt(
   return parts.join('\n')
 }
 
-export function autoLayoutWorkflow(workflow, { xGap = 280, yGap = 150, startX = 60, startY = 80 } = {}) {
+export function autoLayoutWorkflow(workflow, { xGap = 340, yGap = 210, startX = 60, startY = 80 } = {}) {
   const wf = workflow && typeof workflow === 'object' ? workflow : {}
   const nodes = Array.isArray(wf.nodes) ? wf.nodes.map((n) => ({ ...n })) : []
   const compiled = compileWorkflowBlueprint({ ...wf, nodes })

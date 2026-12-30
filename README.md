@@ -22,7 +22,7 @@ No custom fork to maintain: install stock DSH once, add one Plugin Market index 
 | :--- | :--- | :--- |
 | **Composio** (`ecom-dsh-composio`) | `0.2.1` | Official Composio MCP with 1-click OAuth for 500+ apps (Shopify, Meta Ads, Gmail, Drive) and saved skills. |
 | **Persistent Agent Browser** (`ecom-dsh-browser`) | `0.3.0` | Single Attached Main Browser (default CDP `9355`, port `9344` reserved) powered by Google's official `chrome-devtools-mcp` attached via `--browserUrl` (zero `--autoConnect` popups), plus human-paced actions and Google Flow cooldowns. |
-| **Visual Workflows** (`ecom-dsh-workflows`) | `0.2.2` | Native n8n-style workflow canvas with Trigger, Skill, Antigravity, Codex, Composio App, Browser, Validator Gate, and Human Approval nodes. |
+| **Visual Workflows** (`ecom-dsh-workflows`) | `0.3.0` | n8n-style Agentic Blueprint Studio with attached plugins, skills, exact tools, memory, parallel subagent lanes, hard rules, validator gates, approvals, and auto-generated `BLUEPRINT.md` docs. |
 | **Antigravity Connector** (`ecom-dsh-antigravity`) | `0.3.2` | Official signed-in `agy` CLI + persistent native ACP (`agy acp --stdio`) sessions + `antigravity-acp` subagent provider. Defaults to `auto` mode (zero permission prompts). |
 | **Codex Connector** (`ecom-dsh-codex`) | `0.1.2` | Official signed-in OpenAI Codex CLI (`codex_status`, `codex_run`, `codex_review`, thread resume) + native `codex` subagent provider. Defaults to full-access mode (zero prompts). |
 | **Designer Themes** (`ecom-dsh-themes`) | `0.1.0` | 8 high-contrast Light and Dark themes (Warm Paper, Cool Slate, Nord Frost, Midnight Obsidian, Tokyo Night, Catppuccin Mocha, Espresso Dark, Forest Sage) plus 6 accent swatches using native `--dsw-alias-*` tokens. |
@@ -87,10 +87,12 @@ Every community plugin below is live-verified on stock `@deepseek-ai/dsh@0.4.0-r
 
 ## Built-In Visual Workflows (`workflows/`)
 
-- **Daily Meta Ads & Shopify Ops** (`daily-meta-shopify-ops`): Pull matching Shopify sales and ALL paginated active Meta Ads metrics via Composio, diagnose blended MER and winners/bleeders with Gemini 4 Neon, run hard math validation (`validate-ops-report.mjs`), pause for explicit owner approval before any live ad edits, then verify after applying.
-- **Pure-Code Animated Video (Lemo-Opuscar)** (`pure-code-video-opuscar`): Produce animated ads and explainer films entirely in code at $0 video credits using the 99 styles from `lemomo-ai/lemo-opuscar`, Gemini 4 Neon direction, `dsh-video-lens` frame/audio QA, and mechanical MP4 validation (`validate-render.mjs`).
-- **Google Flow Image & Video** (`google-flow-media`): Human-paced image and 360p draft video generation inside the single attached Main Browser with cooldown checks and temp upload safety.
-- **Research to Action** (`research-to-action`): Live browser research, Composio context pull, Gemini 4 Neon synthesis, hard validation, and human approval gate.
+Every workflow saves both `workflow.json` and an auto-generated, human-readable `BLUEPRINT.md` documenting its plugins, skills, exact tools, models, memory, parallel subagent lanes, validators, and hard rules:
+
+- **Daily Meta Ads & Shopify Ops** (`daily-meta-shopify-ops`, [BLUEPRINT.md](workflows/daily-meta-shopify-ops/BLUEPRINT.md)): Pull matching Shopify sales and ALL paginated active Meta Ads metrics in parallel via Composio, diagnose blended MER and winners/bleeders with Gemini 4 Neon, run hard math validation (`validate-ops-report.mjs`), pause for explicit owner approval before any live ad edits, then verify after applying.
+- **Pure-Code Animated Video (Lemo-Opuscar)** (`pure-code-video-opuscar`, [BLUEPRINT.md](workflows/pure-code-video-opuscar/BLUEPRINT.md)): Produce animated ads and explainer films entirely in code at $0 video credits using the 99 styles from `lemomo-ai/lemo-opuscar`, Gemini 4 Neon direction, `dsh-video-lens` frame/audio QA, and mechanical MP4 validation (`validate-render.mjs`).
+- **Google Flow Image & Video** (`google-flow-media`, [BLUEPRINT.md](workflows/google-flow-media/BLUEPRINT.md)): Human-paced image and 360p draft video generation inside the single attached Main Browser (`chrome-devtools-mcp`) with cooldown checks, temp upload safety, and `dsh-video-lens` QA.
+- **Research to Action** (`research-to-action`, [BLUEPRINT.md](workflows/research-to-action/BLUEPRINT.md)): Parallel ModSearch/browser research and Composio context pull, Gemini 4 Neon synthesis, hard validation, and human approval gate.
 
 ## Full Capabilities (No Permission Prompts)
 

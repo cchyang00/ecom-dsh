@@ -228,6 +228,61 @@ for (const wfId of ['google-flow-media', 'research-to-action', 'daily-meta-shopi
   const res = wfCompiler.compileWorkflowBlueprint(raw)
   assert.equal(res.ok, true, `Starter workflow ${wfId} failed compile`)
   assert.equal(res.warnings.length, 0, `Workflow ${wfId} has warnings: ${res.warnings.join('; ')}`)
+  assert.ok(res.inventory.plugins.length > 0, `${wfId} must declare plugins`)
+  assert.ok(res.inventory.skills.length > 0, `${wfId} must declare skills`)
+  assert.ok(res.inventory.tools.length > 0, `${wfId} must declare tools`)
+  assert.ok(res.inventory.hardRules.length > 0, `${wfId} must declare hardRules`)
+  const bpPath = path.join(ROOT_DIR, 'workflows', wfId, 'BLUEPRINT.md')
+  assert.ok(fs.existsSync(bpPath), `Missing auto-generated ${bpPath}`)
+  const bpText = fs.readFileSync(bpPath, 'utf8')
+  assert.ok(bpText.includes('## Blueprint Stack & Capabilities'), `${wfId} BLUEPRINT.md missing stack table`)
+  assert.ok(bpText.includes('## Non-Negotiable Hard Rules'), `${wfId} BLUEPRINT.md missing hard rules`)
+}
+const opsRaw = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'workflows', 'daily-meta-shopify-ops', 'workflow.json'), 'utf8'))
+const opsCompiled = wfCompiler.compileWorkflowBlueprint(opsRaw)
+assert.ok(opsCompiled.inventory.validators.length > 0, 'daily-meta-shopify-ops must declare validator scripts')
+assert.ok(opsCompiled.inventory.parallelStages.length >= 1, 'daily-meta-shopify-ops must expose parallel stage')
+
+const wfStore = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'store.js')).href
+)
+const wfTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-verify-'))
+try {
+  const savedTmp = wfStore.saveWorkflow(wfTmp, {
+    id: 'blueprint-roundtrip',
+    name: 'Blueprint Roundtrip Test',
+    plugins: ['ecom-dsh-codex'],
+    skills: ['composio'],
+    memory: ['dsh-mnemon'],
+    hardRules: ['Never skip tests.'],
+    parallelStrategy: 'Single lane test.',
+    nodes: [
+      {
+        id: 'codex-step',
+        type: 'codex',
+        title: 'Codex Step',
+        config: {
+          plugins: ['ecom-dsh-codex'],
+          skills: ['composio'],
+          tools: ['codex_review'],
+          memory: ['dsh-mnemon'],
+          hardRules: ['Check diff thoroughly.'],
+          subagentRole: 'Reviewer',
+          codexTaskType: 'review',
+          codexSandbox: 'read-only',
+        },
+      },
+    ],
+    edges: [],
+  })
+  assert.deepEqual(savedTmp.plugins, ['ecom-dsh-codex'])
+  assert.deepEqual(savedTmp.nodes[0].config.tools, ['codex_review'])
+  assert.equal(savedTmp.nodes[0].config.subagentRole, 'Reviewer')
+  assert.equal(savedTmp.nodes[0].config.codexTaskType, 'review')
+  assert.equal(savedTmp.nodes[0].config.codexSandbox, 'read-only')
+  assert.ok(fs.existsSync(path.join(wfTmp, 'workflows', 'blueprint-roundtrip', 'BLUEPRINT.md')), 'saveWorkflow must write BLUEPRINT.md')
+} finally {
+  await fsp.rm(wfTmp, { recursive: true, force: true })
 }
 const { validateOpsReport } = await import(
   pathToFileURL(path.join(ROOT_DIR, 'workflows', 'daily-meta-shopify-ops', 'validate-ops-report.mjs')).href

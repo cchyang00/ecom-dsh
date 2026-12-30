@@ -1,10 +1,10 @@
 {
   "name": "ecom-dsh-workflows",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "type": "module",
   "author": "cchyang00",
   "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-workflows",
-  "description": "Visual n8n-style workflow builder for DeepSeek Harness: connect Composio apps, Persistent Browser, Computer Use, Antigravity (Neon / ACP), Codex, validator gates, and human approvals.",
+  "description": "n8n-style agentic Blueprint Studio for DeepSeek Harness: visual workflows with attached plugins, skills, exact tools, memory, parallel subagent lanes, hard rules, validator gates, approvals, and auto-generated BLUEPRINT.md docs.",
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",

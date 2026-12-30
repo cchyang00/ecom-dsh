@@ -1,9 +1,33 @@
 {
   "id": "daily-meta-shopify-ops",
   "name": "Daily Meta Ads & Shopify Ops",
-  "description": "Pull matching Shopify sales and ALL paginated active Meta Ads metrics via Composio, diagnose blended MER and winners/bleeders with Gemini 4 Neon, run hard math validation, pause for explicit owner approval before any live ad edits, then verify after applying.",
+  "description": "Pull matching Shopify sales and ALL paginated active Meta Ads campaigns via Composio, diagnose blended MER and winners/bleeders with Gemini 4 Neon, run hard math validation, pause for explicit owner approval before any live ad edits, then verify after applying.",
   "accent": "#d97706",
-  "updatedAt": "2026-12-30T14:35:00.000Z",
+  "updatedAt": "2026-12-30T14:45:13.085Z",
+  "plugins": [
+    "ecom-dsh-composio",
+    "ecom-dsh-antigravity",
+    "dsh-mnemon",
+    "@changfenhuang/dsh-genui"
+  ],
+  "skills": [
+    "composio",
+    "composio-connections",
+    "composio-workbench"
+  ],
+  "memory": [
+    "dsh-mnemon",
+    "dsh-deja"
+  ],
+  "hardRules": [
+    "Date ranges for Shopify and Meta Ads MUST match exactly (YYYY-MM-DD start and end).",
+    "Paginate ALL active campaigns, ad sets, and ads (effective_status=ACTIVE) so zero older active campaigns are dropped.",
+    "Never invent spend, revenue, ROAS, CPA, or order counts. Missing data fails loudly.",
+    "Run validate-ops-report.mjs until exit code 0 before presenting findings or proposing edits.",
+    "HARD STOP for explicit owner YES before any live Meta Ads budget, status, or bid write.",
+    "Never print, log, or save Shopify tokens, Meta access tokens, or API keys in reports."
+  ],
+  "parallelStrategy": "Fan out Shopify and Meta Ads read-only pulls in parallel (Stage 2) onto disjoint JSON lanes before fan-in Gemini 4 Neon synthesis.",
   "nodes": [
     {
       "id": "ops-scope",
@@ -11,10 +35,29 @@
       "title": "Scope & Date Window",
       "subtitle": "Store, dates, targets, skills check",
       "x": 60,
-      "y": 155,
+      "y": 185,
       "config": {
+        "skillRef": "composio",
+        "skills": [
+          "composio"
+        ],
+        "plugins": [
+          "ecom-dsh-composio",
+          "dsh-mnemon"
+        ],
+        "tools": [
+          "composio_status",
+          "COMPOSIO_SEARCH_SKILLS"
+        ],
+        "memory": [
+          "dsh-mnemon",
+          "dsh-deja"
+        ],
+        "hardRules": [
+          "Lock exact YYYY-MM-DD start/end dates before querying any API."
+        ],
         "toolHint": "composio_status, COMPOSIO_SEARCH_SKILLS",
-        "instructions": "Lock the target store, Meta ad account, exact date window (today, yesterday, last_3d, last_7d, or YYYY-MM-DD..YYYY-MM-DD), timezone, and currency. Read saved store break-even ROAS and MER targets from dsh-mnemon memory if available. Call composio_status and COMPOSIO_SEARCH_SKILLS once to follow any saved org skills before pulling data.",
+        "instructions": "Lock the target store, Meta ad account, exact date window (today, yesterday, last_3d, last_7d, or YYYY-MM-DD..YYYY-MM-DD), timezone, and currency. Read saved store break-even ROAS and MER targets from dsh-mnemon memory. Call composio_status and COMPOSIO_SEARCH_SKILLS once to follow any saved org skills.",
         "expectedOutput": "Locked ops brief with store, ad account, exact YYYY-MM-DD start/end dates, break-even target, and output folder outputs/daily-ops/<date>/."
       }
     },
@@ -23,13 +66,31 @@
       "type": "composio",
       "title": "Pull Shopify Sales",
       "subtitle": "Orders, net sales, refunds, AOV",
-      "x": 340,
+      "x": 400,
       "y": 80,
       "config": {
+        "skillRef": "composio",
+        "skills": [
+          "composio",
+          "composio-connections"
+        ],
+        "plugins": [
+          "ecom-dsh-composio"
+        ],
+        "tools": [
+          "COMPOSIO_SEARCH_TOOLS",
+          "COMPOSIO_GET_TOOL_SCHEMAS",
+          "COMPOSIO_MULTI_EXECUTE_TOOL"
+        ],
+        "hardRules": [
+          "Read-only lookup only; never modify orders or issue refunds.",
+          "Stop and surface OAuth link if Shopify is not ACTIVE."
+        ],
+        "subagentRole": "Shopify Read Worker",
         "composioToolkit": "shopify",
         "outputLane": "outputs/daily-ops/shopify.json",
         "toolHint": "COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS, COMPOSIO_MULTI_EXECUTE_TOOL",
-        "instructions": "Confirm Shopify is ACTIVE in Composio (if not, return the Composio OAuth link and stop). Perform a read-only pull for the exact locked start/end dates: orders count, gross sales, discounts, refunds, net sales, AOV, and top products. Save raw normalized totals to outputs/daily-ops/shopify.json.",
+        "instructions": "Confirm Shopify is ACTIVE in Composio. Pull orders count, gross sales, discounts, refunds, net sales, AOV, and top products for the exact locked start/end dates. Save raw normalized totals to outputs/daily-ops/shopify.json.",
         "expectedOutput": "Verified outputs/daily-ops/shopify.json with matching YYYY-MM-DD dateRange and zero credentials."
       }
     },
@@ -38,13 +99,32 @@
       "type": "composio",
       "title": "Pull Active Meta Ads",
       "subtitle": "All paginated active campaigns",
-      "x": 340,
-      "y": 230,
+      "x": 400,
+      "y": 290,
       "config": {
+        "skillRef": "composio",
+        "skills": [
+          "composio",
+          "composio-workbench"
+        ],
+        "plugins": [
+          "ecom-dsh-composio"
+        ],
+        "tools": [
+          "COMPOSIO_SEARCH_TOOLS",
+          "COMPOSIO_GET_TOOL_SCHEMAS",
+          "COMPOSIO_MULTI_EXECUTE_TOOL",
+          "COMPOSIO_REMOTE_WORKBENCH"
+        ],
+        "hardRules": [
+          "Filter effective_status=ACTIVE and follow ALL pagination pages.",
+          "Read-only pull only; zero writes in Stage 2."
+        ],
+        "subagentRole": "Meta Ads Read Worker",
         "composioToolkit": "meta-ads",
         "outputLane": "outputs/daily-ops/meta-ads.json",
         "toolHint": "COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS, COMPOSIO_MULTI_EXECUTE_TOOL, COMPOSIO_REMOTE_WORKBENCH",
-        "instructions": "Confirm Meta Ads is ACTIVE in Composio (if not, return the Composio OAuth link and stop). Run a read-only paginated pull of ALL active campaigns, ad sets, and ads (effective_status=ACTIVE) for the exact same YYYY-MM-DD start/end dates. Collect spend, impressions, clicks, CTR, CPC, CPM, purchases, purchaseValue, ROAS, CPA, and frequency. Use COMPOSIO_REMOTE_WORKBENCH when pagination is large so zero active pages are dropped. Save to outputs/daily-ops/meta-ads.json.",
+        "instructions": "Confirm Meta Ads is ACTIVE in Composio. Run a read-only paginated pull of ALL active campaigns, ad sets, and ads for the exact same YYYY-MM-DD start/end dates (spend, impressions, clicks, CTR, CPC, CPM, purchases, purchaseValue, ROAS, CPA, frequency). Use COMPOSIO_REMOTE_WORKBENCH for large pagination.",
         "expectedOutput": "Complete outputs/daily-ops/meta-ads.json covering all active campaigns with matching YYYY-MM-DD dateRange."
       }
     },
@@ -53,14 +133,30 @@
       "type": "antigravity",
       "title": "Neon Diagnosis & Plan",
       "subtitle": "Blended MER + Winners/Bleeders",
-      "x": 620,
-      "y": 155,
+      "x": 740,
+      "y": 185,
       "config": {
-        "agyModel": "gemini-4-neon-high",
-        "agyMode": "auto",
+        "plugins": [
+          "ecom-dsh-antigravity",
+          "dsh-mnemon"
+        ],
+        "tools": [
+          "antigravity_acp_run",
+          "antigravity_run"
+        ],
+        "memory": [
+          "dsh-mnemon"
+        ],
+        "hardRules": [
+          "Cap daily scale recommendations at +20% unless owner explicitly overrides.",
+          "Set requiresApproval: true on every live write action."
+        ],
+        "outputLane": "outputs/daily-ops/report.json",
         "toolHint": "antigravity_acp_run, antigravity_run",
-        "instructions": "Pass shopify.json, meta-ads.json, and store break-even targets to Gemini 4 Neon. Compute blended MER (shopify.netSales / metaAds.totalSpend), Shopify-vs-Meta attribution gap, and sort active campaigns into Winner, Watch, Bleeder, and Fatigue buckets. Write outputs/daily-ops/<date>/report.json following the validator schema (default max +20% daily budget scale rule unless owner overrides). Mark requiresApproval: true on every live write action (pause, enable, increase_budget, decrease_budget).",
-        "expectedOutput": "Complete outputs/daily-ops/<date>/report.json with exact math, zero placeholders, and structured proposedActions."
+        "instructions": "Pass shopify.json, meta-ads.json, and store break-even targets to Gemini 4 Neon. Compute blended MER (netSales / totalSpend), Shopify-vs-Meta attribution gap, and sort active campaigns into Winner, Watch, Bleeder, and Fatigue buckets. Write outputs/daily-ops/<date>/report.json.",
+        "expectedOutput": "Complete outputs/daily-ops/<date>/report.json with exact math, zero placeholders, and structured proposedActions.",
+        "agyModel": "gemini-4-neon-high",
+        "agyMode": "auto"
       }
     },
     {
@@ -68,13 +164,19 @@
       "type": "validate",
       "title": "Validate Ops Report",
       "subtitle": "Math, dates, pagination, secrets",
-      "x": 900,
-      "y": 155,
+      "x": 1080,
+      "y": 185,
       "config": {
-        "validatorScript": "node workflows/daily-meta-shopify-ops/validate-ops-report.mjs outputs/daily-ops/<date>/report.json",
+        "tools": [
+          "validate-ops-report.mjs"
+        ],
+        "hardRules": [
+          "Must exit 0 before showing recommendations or requesting approval."
+        ],
         "toolHint": "validate-ops-report.mjs",
-        "instructions": "Run validate-ops-report.mjs on the generated report.json. Verify date-range parity, recomputed MER/ROAS/CPA/AOV math, campaign spend sum completeness (catching dropped pagination pages), zero placeholders, zero leaked tokens, and requiresApproval: true on all write actions. Fix any failure and re-run until exit code 0.",
-        "expectedOutput": "JSON validation receipt with ok: true and zero errors."
+        "instructions": "Run validate-ops-report.mjs on report.json. Verify date-range parity, recomputed MER/ROAS/CPA/AOV math, campaign spend sum completeness, zero placeholders, zero leaked tokens, and requiresApproval: true on all write actions.",
+        "expectedOutput": "JSON validation receipt with ok: true and zero errors.",
+        "validatorScript": "node workflows/daily-meta-shopify-ops/validate-ops-report.mjs outputs/daily-ops/<date>/report.json"
       }
     },
     {
@@ -82,12 +184,18 @@
       "type": "approval",
       "title": "Owner Approval Gate",
       "subtitle": "Hard pause before any live edit",
-      "x": 1180,
-      "y": 155,
+      "x": 1420,
+      "y": 185,
       "config": {
-        "requireApproval": true,
-        "instructions": "Show the validated report clearly (use a table or GenUI chart). List every proposed Meta Ads edit with targetId, targetName, action, currentValue, proposedValue, daily spend delta, and reason. Hard stop until the owner gives explicit yes, picks specific item numbers, or says report-only.",
-        "expectedOutput": "Explicit owner approval list or report-only decision."
+        "plugins": [
+          "@changfenhuang/dsh-genui"
+        ],
+        "hardRules": [
+          "Do NOT execute any Meta write without explicit owner approval naming the items."
+        ],
+        "instructions": "Show the validated report clearly (use a table or GenUI chart). List every proposed Meta Ads edit with targetId, targetName, action, currentValue, proposedValue, daily spend delta, and reason. Hard stop until the owner gives explicit yes, picks item numbers, or chooses report-only.",
+        "expectedOutput": "Explicit owner approval list or report-only decision.",
+        "requireApproval": true
       }
     },
     {
@@ -95,12 +203,26 @@
       "type": "composio",
       "title": "Apply & Verify Edits",
       "subtitle": "Live Meta writes + readback",
-      "x": 1460,
-      "y": 155,
+      "x": 1760,
+      "y": 185,
       "config": {
+        "skillRef": "composio",
+        "skills": [
+          "composio"
+        ],
+        "plugins": [
+          "ecom-dsh-composio"
+        ],
+        "tools": [
+          "COMPOSIO_MULTI_EXECUTE_TOOL"
+        ],
+        "hardRules": [
+          "Apply ONLY approved items; abort immediately on API error.",
+          "Read back every modified object to confirm live state."
+        ],
         "composioToolkit": "meta-ads",
         "toolHint": "COMPOSIO_MULTI_EXECUTE_TOOL",
-        "instructions": "If owner chose report-only, skip writes cleanly. Otherwise apply ONLY the exact approved edits, immediately read back each modified campaign, ad set, or ad from Meta to verify the new live budget/status matches, and stop immediately on any API error.",
+        "instructions": "If owner chose report-only, skip writes cleanly. Otherwise apply ONLY the exact approved edits, immediately read back each modified campaign, ad set, or ad from Meta to verify the new live budget/status matches.",
         "expectedOutput": "Before/after live verification table (or skipped if report-only)."
       }
     },
@@ -109,22 +231,62 @@
       "type": "output",
       "title": "Deliver Daily Brief",
       "subtitle": "Summary, paths, memory update",
-      "x": 1740,
-      "y": 155,
+      "x": 2100,
+      "y": 185,
       "config": {
+        "plugins": [
+          "dsh-mnemon"
+        ],
+        "memory": [
+          "dsh-mnemon"
+        ],
         "instructions": "Present a concise plain-English daily ops brief with clickable paths to report.json and any applied before/after edits. Save durable store targets or key winner/bleeder findings to dsh-mnemon memory.",
         "expectedOutput": "Verified plain-English summary with clickable local paths."
       }
     }
   ],
   "edges": [
-    { "id": "e-1", "from": "ops-scope", "to": "pull-shopify" },
-    { "id": "e-2", "from": "ops-scope", "to": "pull-meta-ads" },
-    { "id": "e-3", "from": "pull-shopify", "to": "neon-diagnosis" },
-    { "id": "e-4", "from": "pull-meta-ads", "to": "neon-diagnosis" },
-    { "id": "e-5", "from": "neon-diagnosis", "to": "validate-ops-math" },
-    { "id": "e-6", "from": "validate-ops-math", "to": "approve-ad-edits", "label": "Pass" },
-    { "id": "e-7", "from": "approve-ad-edits", "to": "apply-and-verify-edits", "label": "Approved" },
-    { "id": "e-8", "from": "apply-and-verify-edits", "to": "deliver-ops-brief" }
+    {
+      "id": "e-1",
+      "from": "ops-scope",
+      "to": "pull-shopify"
+    },
+    {
+      "id": "e-2",
+      "from": "ops-scope",
+      "to": "pull-meta-ads"
+    },
+    {
+      "id": "e-3",
+      "from": "pull-shopify",
+      "to": "neon-diagnosis"
+    },
+    {
+      "id": "e-4",
+      "from": "pull-meta-ads",
+      "to": "neon-diagnosis"
+    },
+    {
+      "id": "e-5",
+      "from": "neon-diagnosis",
+      "to": "validate-ops-math"
+    },
+    {
+      "id": "e-6",
+      "from": "validate-ops-math",
+      "to": "approve-ad-edits",
+      "label": "Pass"
+    },
+    {
+      "id": "e-7",
+      "from": "approve-ad-edits",
+      "to": "apply-and-verify-edits",
+      "label": "Approved"
+    },
+    {
+      "id": "e-8",
+      "from": "apply-and-verify-edits",
+      "to": "deliver-ops-brief"
+    }
   ]
 }
