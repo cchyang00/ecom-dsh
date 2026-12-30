@@ -1,0 +1,228 @@
+{
+  "id": "meta-ads-evaluate",
+  "name": "Meta Ads Query & Evaluate",
+  "description": "Pull BOTH Today and Last 3 Days paginated active Meta Ads data in parallel, run the deterministic 14-metric CPA-First evaluator (evaluate-meta.mjs), validate math/parity/secrets (validate-meta-eval.mjs), and deliver crisp YES/NO scale, kill, and bottleneck calls with zero live writes.",
+  "accent": "#0f766e",
+  "updatedAt": "2026-12-30T15:28:14.895Z",
+  "plugins": [
+    "ecom-dsh-composio",
+    "dsh-mnemon"
+  ],
+  "skills": [
+    "composio",
+    "meta-ads-evaluate"
+  ],
+  "memory": [
+    "dsh-mnemon"
+  ],
+  "hardRules": [
+    "ALWAYS query BOTH Today AND Last 3 Days; never judge or recommend pauses from Today alone.",
+    "Paginate ALL active campaigns, ad sets, and ads (effective_status=ACTIVE) so older active sets are never dropped.",
+    "Run evaluate-meta.mjs for all 14 metrics, buckets, and bottleneck tags; zero LLM arithmetic guesses.",
+    "Run validate-meta-eval.mjs until exit code 0 before presenting any scorecard or recommendation.",
+    "Read-only end-to-end: zero live pauses, budget edits, or renames without explicit owner YES.",
+    "Zero em dashes, en dashes, placeholders, or leaked tokens in saved reports."
+  ],
+  "parallelStrategy": "Fan out Today (Stage 2A) and Last 3 Days (Stage 2B) read-only paginated Meta Ads pulls in parallel onto disjoint JSON files before running the deterministic Node evaluator.",
+  "nodes": [
+    {
+      "id": "meta-scope",
+      "type": "trigger",
+      "title": "Account & Targets",
+      "subtitle": "Profile, ROAS/CPA targets, scope.json",
+      "x": 60,
+      "y": 185,
+      "config": {
+        "skillRef": "meta-ads-evaluate",
+        "skills": [
+          "meta-ads-evaluate"
+        ],
+        "plugins": [
+          "dsh-mnemon",
+          "ecom-dsh-composio"
+        ],
+        "tools": [
+          "composio_status",
+          "write_file"
+        ],
+        "memory": [
+          "dsh-mnemon"
+        ],
+        "hardRules": [
+          "Lock target account/profile, date, holdRoas, scaleRoas, and optional targetCpa before pulling ads."
+        ],
+        "outputLane": "outputs/meta-eval/<date>-<slug>/scope.json",
+        "toolHint": "composio_status, write_file",
+        "instructions": "Recall saved store/account targets from dsh-mnemon. Lock accountName, profile, date (YYYY-MM-DD), holdRoas (default 2.0), scaleRoas (default 2.5), optional targetCpa/aov, and confirm Meta Ads access via Composio (or local meta-ads CLI when installed). Save outputs/meta-eval/<date>-<slug>/scope.json.",
+        "expectedOutput": "Saved scope.json with locked account, date, and ROAS/CPA targets."
+      }
+    },
+    {
+      "id": "pull-meta-today",
+      "type": "composio",
+      "title": "Pull Meta: Today",
+      "subtitle": "All active campaigns, ad sets, ads",
+      "x": 400,
+      "y": 80,
+      "config": {
+        "skillRef": "meta-ads-evaluate",
+        "skills": [
+          "composio",
+          "meta-ads-evaluate"
+        ],
+        "plugins": [
+          "ecom-dsh-composio"
+        ],
+        "tools": [
+          "COMPOSIO_SEARCH_TOOLS",
+          "COMPOSIO_GET_TOOL_SCHEMAS",
+          "COMPOSIO_MULTI_EXECUTE_TOOL",
+          "COMPOSIO_REMOTE_WORKBENCH"
+        ],
+        "hardRules": [
+          "Filter effective_status=ACTIVE and follow ALL pagination pages.",
+          "Read-only pull only; zero live edits."
+        ],
+        "subagentRole": "Meta Today Pull Worker",
+        "composioToolkit": "meta-ads",
+        "outputLane": "outputs/meta-eval/<date>-<slug>/today.json",
+        "toolHint": "COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS, COMPOSIO_MULTI_EXECUTE_TOOL, COMPOSIO_REMOTE_WORKBENCH",
+        "instructions": "Pull ALL paginated active campaigns, ad sets, and ads for date_preset=today (spend, impressions, reach, frequency, clicks, outbound_clicks, cpm, actions, action_values, video_thruplay_watched_actions, video_avg_time_watched_actions). Save normalized JSON ({ campaigns, adsets, ads, totals?, truncated? }) to outputs/meta-eval/<date>-<slug>/today.json.",
+        "expectedOutput": "Complete today.json with zero credentials."
+      }
+    },
+    {
+      "id": "pull-meta-3d",
+      "type": "composio",
+      "title": "Pull Meta: Last 3 Days",
+      "subtitle": "All active objects (+ optional Shopify)",
+      "x": 400,
+      "y": 290,
+      "config": {
+        "skillRef": "meta-ads-evaluate",
+        "skills": [
+          "composio",
+          "meta-ads-evaluate"
+        ],
+        "plugins": [
+          "ecom-dsh-composio"
+        ],
+        "tools": [
+          "COMPOSIO_SEARCH_TOOLS",
+          "COMPOSIO_GET_TOOL_SCHEMAS",
+          "COMPOSIO_MULTI_EXECUTE_TOOL",
+          "COMPOSIO_REMOTE_WORKBENCH"
+        ],
+        "hardRules": [
+          "Filter effective_status=ACTIVE and follow ALL pagination pages.",
+          "Read-only pull only; zero live edits."
+        ],
+        "subagentRole": "Meta 3-Day Pull Worker",
+        "composioToolkit": "meta-ads",
+        "outputLane": "outputs/meta-eval/<date>-<slug>/last-3d.json",
+        "toolHint": "COMPOSIO_SEARCH_TOOLS, COMPOSIO_GET_TOOL_SCHEMAS, COMPOSIO_MULTI_EXECUTE_TOOL, COMPOSIO_REMOTE_WORKBENCH",
+        "instructions": "Pull ALL paginated active campaigns, ad sets, and ads for date_preset=last_3d (and optional last-7d.json trend plus matching Shopify netSales/orders in shopify.json). Save normalized JSON ({ campaigns, adsets, ads, totals?, truncated? }) to outputs/meta-eval/<date>-<slug>/last-3d.json.",
+        "expectedOutput": "Complete last-3d.json (plus optional last-7d.json and shopify.json) with zero credentials."
+      }
+    },
+    {
+      "id": "run-meta-evaluator",
+      "type": "skill",
+      "title": "Run 14-Metric Evaluator",
+      "subtitle": "evaluate-meta.mjs -> scorecard.md",
+      "x": 740,
+      "y": 185,
+      "config": {
+        "skillRef": "meta-ads-evaluate",
+        "skills": [
+          "meta-ads-evaluate"
+        ],
+        "tools": [
+          "evaluate-meta.mjs"
+        ],
+        "hardRules": [
+          "Do NOT hand-compute ROAS, CPA, or bottleneck tags in prose; run evaluate-meta.mjs directly."
+        ],
+        "outputLane": "outputs/meta-eval/<date>-<slug>/scorecard.md",
+        "toolHint": "evaluate-meta.mjs",
+        "instructions": "Execute: node workflows/meta-ads-evaluate/evaluate-meta.mjs --dir outputs/meta-eval/<date>-<slug>. This computes all 14 CPA-First metrics, classifies winners/kills/fatigue/dead-slots, tags Traffic Cost vs Buyer Intent vs AOV/Offer bottlenecks, and writes evaluation.json and scorecard.md.",
+        "expectedOutput": "Deterministic evaluation.json and scorecard.md written to disk."
+      }
+    },
+    {
+      "id": "validate-meta-eval",
+      "type": "validate",
+      "title": "Validate Meta Scorecard",
+      "subtitle": "Math, 2 windows, 14 cols, secrets",
+      "x": 1080,
+      "y": 185,
+      "config": {
+        "tools": [
+          "validate-meta-eval.mjs"
+        ],
+        "hardRules": [
+          "Must exit 0 before presenting results or recommendations."
+        ],
+        "toolHint": "validate-meta-eval.mjs",
+        "instructions": "Run validate-meta-eval.mjs on outputs/meta-eval/<date>-<slug>. Confirms BOTH Today and Last 3 Days exist, recomputes ROAS/CPA/AOV/oCPC/CVR/MER math, checks campaign spend sum parity, verifies all 14 scorecard columns, checks requiresApproval: true on every live write action, and blocks leaked tokens or em/en dashes.",
+        "expectedOutput": "JSON validation receipt with ok: true and exit code 0.",
+        "validatorScript": "node workflows/meta-ads-evaluate/validate-meta-eval.mjs outputs/meta-eval/<date>-<slug>"
+      }
+    },
+    {
+      "id": "deliver-meta-calls",
+      "type": "output",
+      "title": "Deliver Scorecard & Calls",
+      "subtitle": "14-metric tables + YES/NO calls",
+      "x": 1420,
+      "y": 185,
+      "config": {
+        "plugins": [
+          "dsh-mnemon"
+        ],
+        "tools": [
+          "read_file"
+        ],
+        "memory": [
+          "dsh-mnemon"
+        ],
+        "toolHint": "read_file",
+        "instructions": "Read scorecard.md and present crisp Today vs Last 3 Days 14-metric tables, CPA bottleneck tags, and short YES/NO calls (Winners to Scale, Kills & Red Flags, Tight Watch, Dead-Space Purge). Make zero live edits until the owner explicitly replies YES for specific items. Save durable angle and bottleneck findings to dsh-mnemon.",
+        "expectedOutput": "Plain-English executive summary with clickable evaluation.json and scorecard.md links."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-1",
+      "from": "meta-scope",
+      "to": "pull-meta-today"
+    },
+    {
+      "id": "e-2",
+      "from": "meta-scope",
+      "to": "pull-meta-3d"
+    },
+    {
+      "id": "e-3",
+      "from": "pull-meta-today",
+      "to": "run-meta-evaluator"
+    },
+    {
+      "id": "e-4",
+      "from": "pull-meta-3d",
+      "to": "run-meta-evaluator"
+    },
+    {
+      "id": "e-5",
+      "from": "run-meta-evaluator",
+      "to": "validate-meta-eval"
+    },
+    {
+      "id": "e-6",
+      "from": "validate-meta-eval",
+      "to": "deliver-meta-calls",
+      "label": "Pass"
+    }
+  ]
+}

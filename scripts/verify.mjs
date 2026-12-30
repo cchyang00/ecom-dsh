@@ -235,7 +235,11 @@ const geminiSkillPath = path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', '
 assert.ok(fs.existsSync(geminiSkillPath), 'Missing gemini-web-deep-research SKILL.md')
 const geminiSkillText = fs.readFileSync(geminiSkillPath, 'utf8')
 assert.ok(!geminiSkillText.includes('\u2014') && !geminiSkillText.includes('\u2013'), 'gemini-web-deep-research SKILL.md must not contain em/en dashes')
-for (const wfId of ['google-flow-media', 'research-to-action', 'daily-meta-shopify-ops', 'pure-code-video-opuscar', 'gemini-web-deep-research']) {
+const metaSkillPath = path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'skills', 'meta-ads-evaluate', 'SKILL.md')
+assert.ok(fs.existsSync(metaSkillPath), 'Missing meta-ads-evaluate SKILL.md')
+const metaSkillText = fs.readFileSync(metaSkillPath, 'utf8')
+assert.ok(!metaSkillText.includes('\u2014') && !metaSkillText.includes('\u2013'), 'meta-ads-evaluate SKILL.md must not contain em/en dashes')
+for (const wfId of ['google-flow-media', 'research-to-action', 'daily-meta-shopify-ops', 'pure-code-video-opuscar', 'gemini-web-deep-research', 'meta-ads-evaluate']) {
   const raw = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'workflows', wfId, 'workflow.json'), 'utf8'))
   const res = wfCompiler.compileWorkflowBlueprint(raw)
   assert.equal(res.ok, true, `Starter workflow ${wfId} failed compile`)
@@ -636,7 +640,119 @@ try {
 } finally {
   await fsp.rm(grTmp, { recursive: true, force: true })
 }
-console.log('  OK: Workflows compile Antigravity, Codex, 5 starter workflows, and all 3 hard validator scripts cleanly')
+console.log('  OK: Workflows compile Antigravity, Codex, 6 starter workflows, and all 4 hard validator scripts cleanly')
+
+console.log('\n=== 4a. Meta Ads 14-metric evaluator & validator tests ===')
+const { parseMetaInsightRow, evaluateMetaDataset } = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'workflows', 'meta-ads-evaluate', 'evaluate-meta.mjs')).href
+)
+const { validateMetaEval } = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'workflows', 'meta-ads-evaluate', 'validate-meta-eval.mjs')).href
+)
+const rawGraphRow = {
+  spend: '100.00',
+  impressions: '2000',
+  reach: '1000',
+  clicks: '160',
+  outbound_clicks: [{ action_type: 'outbound_click', value: '100' }],
+  actions: [
+    { action_type: 'omni_purchase', value: '5' },
+    { action_type: 'purchase', value: '99' },
+    { action_type: 'omni_add_to_cart', value: '16' },
+    { action_type: 'omni_initiated_checkout', value: '8' },
+    { action_type: 'landing_page_view', value: '85' },
+    { action_type: 'video_view', value: '1000' },
+  ],
+  action_values: [
+    { action_type: 'omni_purchase', value: '350.00' },
+    { action_type: 'purchase', value: '9999.00' },
+  ],
+  video_thruplay_watched_actions: [{ action_type: 'video_view', value: '400' }],
+  video_avg_time_watched_actions: [{ action_type: 'video_view', value: '12.5' }],
+}
+const parsedGraph = parseMetaInsightRow(rawGraphRow)
+assert.equal(parsedGraph.purchases, 5, 'Must prefer omni_purchase without double-counting')
+assert.equal(parsedGraph.purchaseValue, 350, 'Must prefer omni_purchase value without double-counting')
+assert.equal(parsedGraph.roas, 3.5)
+assert.equal(parsedGraph.cpa, 20)
+assert.equal(parsedGraph.cpm, 50)
+assert.equal(parsedGraph.outboundCtr, 5)
+assert.equal(parsedGraph.outboundCpc, 1)
+assert.equal(parsedGraph.hookRate, 50)
+assert.equal(parsedGraph.holdRate, 20)
+assert.equal(parsedGraph.avgWatchSec, 12.5)
+assert.equal(parsedGraph.atcRate, 16)
+assert.equal(parsedGraph.cvr, 5)
+assert.equal(parsedGraph.aov, 70)
+assert.equal(parsedGraph.frequency, 2)
+
+const sampleTodayPayload = {
+  campaigns: [{ id: 'camp-1', name: 'CBO Main', status: 'ACTIVE', dailyBudget: 200, metrics: { spend: 100, impressions: 1000, reach: 800, clicks: 80, outboundClicks: 50, atc: 8, purchases: 3, purchaseValue: 240, video3s: 500, thruplays: 200, avgWatchSec: 11 } }],
+  adsets: [{ id: 'as-1', name: 'DEM-1', status: 'ACTIVE', metrics: { spend: 100, impressions: 1000, reach: 800, outboundClicks: 50, atc: 8, purchases: 3, purchaseValue: 240 } }],
+  ads: [
+    { id: 'ad-win', name: 'Winner Ad', status: 'ACTIVE', metrics: { spend: 60, impressions: 600, reach: 500, outboundClicks: 40, atc: 7, purchases: 3, purchaseValue: 240, video3s: 320, thruplays: 140, avgWatchSec: 12 } },
+    { id: 'ad-kill', name: 'Bleeder Ad', status: 'ACTIVE', metrics: { spend: 30, impressions: 100, reach: 90, outboundClicks: 5, atc: 0, purchases: 0, purchaseValue: 0, video3s: 20, thruplays: 5, avgWatchSec: 2 } },
+    { id: 'ad-red', name: 'Red Flag Ad', status: 'ACTIVE', metrics: { spend: 10, impressions: 30, reach: 30, outboundClicks: 2, atc: 0, purchases: 0, purchaseValue: 0, video3s: 6, thruplays: 1, avgWatchSec: 1 } },
+    { id: 'ad-dead', name: 'Dead Slot Ad', status: 'ACTIVE', metrics: { spend: 0, impressions: 0, reach: 0, outboundClicks: 0, atc: 0, purchases: 0, purchaseValue: 0 } },
+  ],
+}
+const sampleLast3dPayload = {
+  campaigns: [{ id: 'camp-1', name: 'CBO Main', status: 'ACTIVE', dailyBudget: 200, metrics: { spend: 400, impressions: 4000, reach: 2000, clicks: 320, outboundClicks: 200, atc: 28, purchases: 9, purchaseValue: 720, video3s: 1800, thruplays: 720, avgWatchSec: 10 } }],
+  adsets: [{ id: 'as-1', name: 'DEM-1', status: 'ACTIVE', metrics: { spend: 400, impressions: 4000, reach: 2000, outboundClicks: 200, atc: 28, purchases: 9, purchaseValue: 720 } }],
+  ads: [
+    { id: 'ad-win', name: 'Winner Ad', status: 'ACTIVE', metrics: { spend: 200, impressions: 2000, reach: 1200, outboundClicks: 120, atc: 20, purchases: 8, purchaseValue: 640, video3s: 1000, thruplays: 440, avgWatchSec: 13 } },
+    { id: 'ad-kill', name: 'Bleeder Ad', status: 'ACTIVE', metrics: { spend: 120, impressions: 600, reach: 400, outboundClicks: 30, atc: 1, purchases: 1, purchaseValue: 80, video3s: 200, thruplays: 40, avgWatchSec: 3 } },
+    { id: 'ad-red', name: 'Red Flag Ad', status: 'ACTIVE', metrics: { spend: 35, impressions: 80, reach: 70, outboundClicks: 6, atc: 0, purchases: 0, purchaseValue: 0, video3s: 16, thruplays: 2, avgWatchSec: 2 } },
+    { id: 'ad-dead', name: 'Dead Slot Ad', status: 'ACTIVE', metrics: { spend: 5, impressions: 50, reach: 40, outboundClicks: 2, atc: 0, purchases: 0, purchaseValue: 0 } },
+  ],
+}
+const evalBuilt = evaluateMetaDataset({
+  todayPayload: sampleTodayPayload,
+  last3dPayload: sampleLast3dPayload,
+  shopifyPayload: { netSales: 800, orders: 10 },
+  targets: { holdRoas: 2.0, scaleRoas: 2.5, targetCpa: 40 },
+  accountName: 'Demo Account',
+  date: '2026-12-30',
+})
+const adById = Object.fromEntries(evalBuilt.evaluation.ads.map((a) => [a.id, a]))
+assert.equal(adById['ad-win'].bucket, 'WINNER_SCALE')
+assert.equal(adById['ad-kill'].bucket, 'HARD_KILL_BLEEDER')
+assert.equal(adById['ad-red'].bucket, 'FAST_KILL_RED_FLAG')
+assert.equal(adById['ad-dead'].bucket, 'DEAD_SPACE_PURGE')
+assert.equal(evalBuilt.evaluation.blended.mer, 2.0)
+
+const validMetaRes = validateMetaEval({
+  dirPath: 'outputs/meta-eval/demo',
+  evaluationJsonText: JSON.stringify(evalBuilt.evaluation),
+  scorecardMarkdown: evalBuilt.scorecardMarkdown,
+})
+assert.equal(validMetaRes.ok, true, `Valid Meta eval failed: ${validMetaRes.errors.join('; ')}`)
+
+const badEvalObj = JSON.parse(JSON.stringify(evalBuilt.evaluation))
+badEvalObj.accountName = 'Demo EAAB1234567890ABCDEFGHIJ'
+badEvalObj.integrity.hasLast3dWindow = false
+badEvalObj.windows.today.totals.roas = 99.9
+badEvalObj.proposedActions = [{ action: 'pause', targetId: 'ad-1', requiresApproval: false }]
+const badMetaRes = validateMetaEval({
+  dirPath: 'outputs/meta-eval/bad',
+  evaluationJsonText: JSON.stringify(badEvalObj),
+  scorecardMarkdown: '# Bad \u2014 Scorecard\n\nMissing columns.\n',
+})
+assert.equal(badMetaRes.ok, false)
+assert.ok(badMetaRes.errors.some((e) => e.includes('Last 3 Days')))
+assert.ok(badMetaRes.errors.some((e) => e.includes('roas mismatch')))
+assert.ok(badMetaRes.errors.some((e) => e.includes('requiresApproval')))
+assert.ok(badMetaRes.errors.some((e) => e.includes('Meta token')))
+assert.ok(badMetaRes.errors.some((e) => e.includes('em dash or en dash')))
+
+const metaDry = runNodeScriptOrExit(
+  path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'run-pipeline.mjs'),
+  ['meta-ads-evaluate', '--dry-run'],
+  { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' },
+)
+assert.ok(metaDry.stdout.includes('PARALLEL Promise.all x2'))
+assert.ok(metaDry.stdout.includes('validate-meta-eval.mjs'))
+console.log('  OK: Meta 14-metric evaluator, Graph priority parsing, classification buckets, validator, and dry-run passed')
 
 console.log('\n=== 4b. ecom-dsh-workflows MCP server & uninterrupted subagent session tests ===')
 // Multi-root discovery check from an unrelated temp folder
@@ -657,6 +773,7 @@ try {
   await fsp.mkdir(path.join(mcpRootTmp, 'workflows'), { recursive: true })
   await fsp.cp(path.join(ROOT_DIR, 'workflows', 'gemini-web-deep-research'), path.join(mcpRootTmp, 'workflows', 'gemini-web-deep-research'), { recursive: true })
   await fsp.cp(path.join(ROOT_DIR, 'workflows', 'daily-meta-shopify-ops'), path.join(mcpRootTmp, 'workflows', 'daily-meta-shopify-ops'), { recursive: true })
+  await fsp.cp(path.join(ROOT_DIR, 'workflows', 'meta-ads-evaluate'), path.join(mcpRootTmp, 'workflows', 'meta-ads-evaluate'), { recursive: true })
 
   mcpChild = spawn(process.execPath, [path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'mcp-server.mjs')], {
     cwd: mcpOutTmp,
@@ -816,6 +933,30 @@ try {
   assert.equal(mcpInfoRpc.ok, true)
   assert.equal(mcpInfoRpc.value.serverName, 'ecom-workflows')
   assert.equal(mcpInfoRpc.value.tools.length, 7)
+
+  // Uninterrupted MCP session on meta-ads-evaluate running real evaluate-meta.mjs + validate-meta-eval.mjs
+  const meDate = '2026-12-30'
+  const meSlug = 'mcp-meta'
+  const meDir = path.join(mcpOutTmp, 'outputs', 'meta-eval', `${meDate}-${meSlug}`)
+  await fsp.mkdir(meDir, { recursive: true })
+  await fsp.writeFile(path.join(meDir, 'scope.json'), JSON.stringify({ accountName: 'Demo', date: meDate, holdRoas: 2.0, scaleRoas: 2.5, targetCpa: 40 }), 'utf8')
+  await fsp.writeFile(path.join(meDir, 'today.json'), JSON.stringify(sampleTodayPayload), 'utf8')
+  await fsp.writeFile(path.join(meDir, 'last-3d.json'), JSON.stringify(sampleLast3dPayload), 'utf8')
+  const meStart = await callMcpTool('workflow_run_start', {
+    workflowId: 'meta-ads-evaluate',
+    task: 'Query and evaluate Demo Meta account',
+    vars: { date: meDate, slug: meSlug },
+    cwd: mcpOutTmp,
+  })
+  await callMcpTool('workflow_step_complete', { workflowId: 'meta-ads-evaluate', runId: meStart.runId, nodeId: 'meta-scope', summary: 'Locked scope', cwd: mcpOutTmp })
+  await callMcpTool('workflow_step_complete', { workflowId: 'meta-ads-evaluate', runId: meStart.runId, nodeId: 'pull-meta-today', summary: 'Pulled today', cwd: mcpOutTmp })
+  await callMcpTool('workflow_step_complete', { workflowId: 'meta-ads-evaluate', runId: meStart.runId, nodeId: 'pull-meta-3d', summary: 'Pulled last_3d', cwd: mcpOutTmp })
+  runNodeScriptOrExit(path.join(mcpRootTmp, 'workflows', 'meta-ads-evaluate', 'evaluate-meta.mjs'), ['--dir', meDir], { stdio: 'ignore' })
+  const meAfterEval = await callMcpTool('workflow_step_complete', { workflowId: 'meta-ads-evaluate', runId: meStart.runId, nodeId: 'run-meta-evaluator', summary: 'Evaluated 14 metrics', cwd: mcpOutTmp })
+  assert.equal(meAfterEval.status, 'running')
+  assert.equal(meAfterEval.activeSteps[0].nodeId, 'deliver-meta-calls')
+  const meDone = await callMcpTool('workflow_step_complete', { workflowId: 'meta-ads-evaluate', runId: meStart.runId, nodeId: 'deliver-meta-calls', summary: 'Delivered scorecard', cwd: mcpOutTmp })
+  assert.equal(meDone.status, 'completed')
 
   console.log('  OK: Stdio MCP server (7 tools, blueprint resources, cross-workspace discovery, validator retry, report_only & approval pause) passed')
 } finally {

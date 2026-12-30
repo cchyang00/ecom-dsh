@@ -252,7 +252,7 @@ export async function handleWorkflowsRpc(endpoint, payload, rootOverride, { onCh
         ok: true,
         value: {
           serverName: 'ecom-workflows',
-          version: '0.5.0',
+          version: '0.5.1',
           toolLoading: 'eager',
           mcpScriptPath: MCP_SERVER_SCRIPT,
           workflowRoots,

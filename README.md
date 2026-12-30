@@ -22,7 +22,7 @@ No custom fork to maintain: install stock DSH once, add one Plugin Market index 
 | :--- | :--- | :--- |
 | **Composio** (`ecom-dsh-composio`) | `0.2.1` | Official Composio MCP with 1-click OAuth for 500+ apps (Shopify, Meta Ads, Gmail, Drive) and saved skills. |
 | **Persistent Agent Browser** (`ecom-dsh-browser`) | `0.3.1` | Single Attached Main Browser (default CDP `9355`, port `9344` reserved) powered by Google's official `chrome-devtools-mcp` attached via `--browserUrl` (zero `--autoConnect` popups), plus human-paced actions, Google Flow cooldowns, and the `gemini-web-deep-research` skill. |
-| **Visual Workflows** (`ecom-dsh-workflows`) | `0.5.0` | Universal Workflows MCP server (`ecom-workflows`), uninterrupted autonomous subagent execution, multi-root discovery, script-driven `Promise.all` pipeline engine, Node-executed validator scripts with auto-retry, code-locked approval pauses, CLI runner, live canvas status, and auto-generated `BLUEPRINT.md` docs. |
+| **Visual Workflows** (`ecom-dsh-workflows`) | `0.5.1` | Universal Workflows MCP server (`ecom-workflows`), uninterrupted autonomous subagent execution, multi-root discovery, script-driven `Promise.all` pipeline engine, Node-executed validator scripts with auto-retry, code-locked approval pauses, CLI runner, live canvas status, and auto-generated `BLUEPRINT.md` docs. |
 | **Antigravity Connector** (`ecom-dsh-antigravity`) | `0.3.2` | Official signed-in `agy` CLI + persistent native ACP (`agy acp --stdio`) sessions + `antigravity-acp` subagent provider. Defaults to `auto` mode (zero permission prompts). |
 | **Codex Connector** (`ecom-dsh-codex`) | `0.1.2` | Official signed-in OpenAI Codex CLI (`codex_status`, `codex_run`, `codex_review`, thread resume) + native `codex` subagent provider. Defaults to full-access mode (zero prompts). |
 | **Designer Themes** (`ecom-dsh-themes`) | `0.1.0` | 8 high-contrast Light and Dark themes (Warm Paper, Cool Slate, Nord Frost, Midnight Obsidian, Tokyo Night, Catppuccin Mocha, Espresso Dark, Forest Sage) plus 6 accent swatches using native `--dsw-alias-*` tokens. |
@@ -87,7 +87,7 @@ Every community plugin below is live-verified on stock `@deepseek-ai/dsh@0.4.0-r
 
 ## Built-In Visual Workflows & Script-Driven Pipeline Engine (`workflows/`)
 
-Workflows are NOT just prompt timelines. `ecom-dsh-workflows@0.5.0` exposes every workflow to **all agents and subagents from any workspace** via an eager zero-dependency stdio MCP server ([mcp-server.mjs](packages/ecom-workflows/src/mcp-server.mjs)) plus a real Node state machine ([engine.js](packages/ecom-workflows/src/engine.js)) and autonomous run-session runner ([session.js](packages/ecom-workflows/src/session.js)):
+Workflows are NOT just prompt timelines. `ecom-dsh-workflows@0.5.1` exposes every workflow to **all agents and subagents from any workspace** via an eager zero-dependency stdio MCP server ([mcp-server.mjs](packages/ecom-workflows/src/mcp-server.mjs)) plus a real Node state machine ([engine.js](packages/ecom-workflows/src/engine.js)) and autonomous run-session runner ([session.js](packages/ecom-workflows/src/session.js)):
 - **Universal MCP visibility:** Eager tools (`workflows_list`, `workflows_get`, `workflow_run_start`, `workflow_step_complete`, `workflow_run_resume_session`, `workflow_run_inspect`, `workflow_validate_step`) and resources (`workflow://<id>/blueprint`, `workflow://<id>/spec`). Click **MCP** in the Workflows toolbar to copy the JSON snippet for Antigravity, Codex, Claude Code, or Cursor.
 - **Uninterrupted subagent runs:** Calling `workflow_run` starts a tracked `runId`, hands the subagent every stage's rules and tools, runs Node validator scripts automatically on each gate, retries only failed upstream steps, and keeps going straight to `completed` (pausing only on `waiting_approval` or real login/CAPTCHA gates).
 - **Real parallel fan-out** (`Promise.all` across independent Stage lanes).
@@ -95,6 +95,7 @@ Workflows are NOT just prompt timelines. `ecom-dsh-workflows@0.5.0` exposes ever
 - **Code-locked approval pauses** (stops at `waiting_approval` until you approve, pick report-only, or reject).
 - **Standalone CLI execution** (or **Run Pipeline** inside DSH):
   ```powershell
+  node packages/ecom-workflows/src/run-pipeline.mjs meta-ads-evaluate --dry-run
   node packages/ecom-workflows/src/run-pipeline.mjs gemini-web-deep-research --dry-run
   node packages/ecom-workflows/src/run-pipeline.mjs daily-meta-shopify-ops --dry-run
   node packages/ecom-workflows/src/run-pipeline.mjs daily-meta-shopify-ops --var date=2026-12-29
@@ -102,6 +103,7 @@ Workflows are NOT just prompt timelines. `ecom-dsh-workflows@0.5.0` exposes ever
 
 Every workflow saves both `workflow.json` and an auto-generated, human-readable `BLUEPRINT.md` documenting its plugins, skills, exact tools, models, memory, parallel subagent lanes, validators, and hard rules:
 
+- **Meta Ads Query & Evaluate** (`meta-ads-evaluate`, [BLUEPRINT.md](workflows/meta-ads-evaluate/BLUEPRINT.md)): Parallel paginated read-only pulls for BOTH Today and Last 3 Days, deterministic 14-metric CPA-First evaluation (`evaluate-meta.mjs`), math/parity/secret validation (`validate-meta-eval.mjs`), bottleneck tags, and crisp YES/NO scale and kill calls with zero live writes.
 - **Gemini Web Deep Research** (`gemini-web-deep-research`, [BLUEPRINT.md](workflows/gemini-web-deep-research/BLUEPRINT.md)): Run full Gemini Deep Research on `gemini.google.com/app` through the attached Main Browser (`chrome-devtools-mcp`), confirm the research plan, extract the full verbatim report and cited external URLs, verify mechanically (`validate-research.mjs`), and save durable notes to memory.
 
 - **Daily Meta Ads & Shopify Ops** (`daily-meta-shopify-ops`, [BLUEPRINT.md](workflows/daily-meta-shopify-ops/BLUEPRINT.md)): Pull matching Shopify sales and ALL paginated active Meta Ads metrics in parallel via Composio, diagnose blended MER and winners/bleeders with Gemini 4 Neon, run hard math validation (`validate-ops-report.mjs`), pause for explicit owner approval before any live ad edits, then verify after applying.
