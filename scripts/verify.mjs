@@ -49,8 +49,8 @@ const requiredNeedles = [
   'credentialKey: mcp-client/composio',
   'ecom-composio',
   'ecom-composio-skills',
-  'mcp-server-playwright',
-  'playwright-bridge.mjs',
+  'mcp-server-chrome-devtools',
+  'chrome-devtools-bridge.mjs',
   'ecom-browser',
   'ecom-browser-skills',
   'ecom-workflows',
@@ -68,8 +68,10 @@ for (const needle of requiredNeedles) {
   console.log(`  OK: ${needle}`)
 }
 
-assert.ok(!dumpOut.includes('--headless'), 'mcp-server-playwright must NOT use --headless')
-console.log('  OK: playwright-bridge attaches via CDP (no --headless)')
+assert.ok(!dumpOut.includes('--headless'), 'mcp-server-chrome-devtools must NOT use --headless')
+assert.ok(!dumpOut.includes('--autoConnect'), 'mcp-server-chrome-devtools must NOT use --autoConnect')
+assert.ok(!dumpOut.includes('playwright-bridge'), 'Legacy playwright-bridge must be removed')
+console.log('  OK: chrome-devtools-bridge attaches via --browserUrl (no --headless, no --autoConnect)')
 
 const forbiddenLegacy = [
   'ecom-bots',
@@ -156,6 +158,15 @@ const pacingMod = await import(
   pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'pacing.js')).href
 )
 assert.equal(browserMod.name, 'ecom-browser')
+const cdtBridgePath = path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'chrome-devtools-bridge.mjs')
+const oldPwBridgePath = path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'playwright-bridge.mjs')
+assert.ok(fs.existsSync(cdtBridgePath), 'Missing src/chrome-devtools-bridge.mjs')
+assert.ok(!fs.existsSync(oldPwBridgePath), 'Legacy src/playwright-bridge.mjs must be removed')
+const cdtBridgeSrc = fs.readFileSync(cdtBridgePath, 'utf8')
+assert.ok(cdtBridgeSrc.includes('--browserUrl='), 'chrome-devtools-bridge must pass --browserUrl=')
+assert.ok(cdtBridgeSrc.includes('--redactNetworkHeaders'), 'chrome-devtools-bridge must pass --redactNetworkHeaders')
+assert.ok(!cdtBridgeSrc.includes('--autoConnect'), 'chrome-devtools-bridge must NOT use --autoConnect')
+assert.ok(!cdtBridgeSrc.includes('--headless'), 'chrome-devtools-bridge must NOT use --headless')
 const browserClient = fs.readFileSync(
   path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'client.js'),
   'utf8',

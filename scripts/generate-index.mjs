@@ -20,7 +20,7 @@ const PLUGIN_SPECS = [
     title: 'Persistent Agent Browser',
     category: 'automation',
     labels: ['official', 'no-build'],
-    keywords: ['browser', 'chrome', 'cdp', 'playwright', 'agent-browser', 'google-flow', 'persistent'],
+    keywords: ['browser', 'chrome', 'cdp', 'chrome-devtools-mcp', 'chrome-devtools', 'agent-browser', 'google-flow', 'persistent'],
   },
   {
     dir: 'packages/ecom-workflows',

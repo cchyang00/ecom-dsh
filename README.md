@@ -21,7 +21,7 @@ No custom fork to maintain: install stock DSH once, add one Plugin Market index 
 | Plugin | Version | What It Adds |
 | :--- | :--- | :--- |
 | **Composio** (`ecom-dsh-composio`) | `0.2.1` | Official Composio MCP with 1-click OAuth for 500+ apps (Shopify, Meta Ads, Gmail, Drive) and saved skills. |
-| **Persistent Agent Browser** (`ecom-dsh-browser`) | `0.2.2` | Single Attached Main Browser (default CDP `9355`, port `9344` reserved) reused by every agent and workflow, plus human-paced actions and Google Flow cooldowns. |
+| **Persistent Agent Browser** (`ecom-dsh-browser`) | `0.3.0` | Single Attached Main Browser (default CDP `9355`, port `9344` reserved) powered by Google's official `chrome-devtools-mcp` attached via `--browserUrl` (zero `--autoConnect` popups), plus human-paced actions and Google Flow cooldowns. |
 | **Visual Workflows** (`ecom-dsh-workflows`) | `0.2.2` | Native n8n-style workflow canvas with Trigger, Skill, Antigravity, Codex, Composio App, Browser, Validator Gate, and Human Approval nodes. |
 | **Antigravity Connector** (`ecom-dsh-antigravity`) | `0.3.1` | Official signed-in `agy` CLI + persistent native ACP (`agy acp --stdio`) sessions + `antigravity-acp` subagent provider. Zero OAuth proxies. |
 | **Codex Connector** (`ecom-dsh-codex`) | `0.1.1` | Official signed-in OpenAI Codex CLI (`codex_status`, `codex_run`, `codex_review`, thread resume) + native `codex` subagent provider. |

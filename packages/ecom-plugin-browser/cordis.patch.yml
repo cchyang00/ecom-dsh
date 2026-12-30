@@ -1,12 +1,12 @@
 - insert:
-    - id: mcp-server-playwright
+    - id: mcp-server-chrome-devtools
       name: '@deepseek-ai/dsh-mcp-manager/server'
       config:
-        serverName: playwright
+        serverName: chrome-devtools
         transport: stdio
         command: !!js process.execPath
         args:
-          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-browser/package.json')), 'src', 'playwright-bridge.mjs')
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('ecom-dsh-browser/package.json')), 'src', 'chrome-devtools-bridge.mjs')
         toolLoading: on-demand
         startupTimeoutMs: 30000
 

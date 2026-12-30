@@ -539,7 +539,7 @@ window.__ModuleLoader__.load({
               h(
                 'p',
                 { className: 'ebr-sub' },
-                'Attach one browser here and sign in once. Every agent, workflow, and Playwright tool reuses this exact window.',
+                'Attach one browser here and sign in once. Every agent, workflow, and Chrome DevTools MCP tool reuses this exact window.',
               ),
             ),
             h(

@@ -1,11 +1,11 @@
 ---
 name: persistent-browser
-description: Single attached Persistent Agent Browser guide: attach once in Settings -> Browser (default CDP port 9355), sign in once, and reuse that exact window across every agent, workflow, and Playwright tool.
+description: Single attached Persistent Agent Browser guide: attach once in Settings -> Browser (default CDP port 9355), sign in once, and reuse that exact window across every agent, workflow, and Google official chrome-devtools-mcp.
 ---
 
 # Persistent Agent Browser (Single Attached Window)
 
-Attach one main browser in **Settings -> Browser** and sign in once. Every agent, workflow, `agent-browser` command, and Playwright MCP tool reuses that exact browser window so you never have to sign in repeatedly across multiple browser instances.
+Attach one main browser in **Settings -> Browser** and sign in once. Every agent, workflow, `agent-browser` command, and Google's official **Chrome DevTools MCP** tool reuses that exact browser window so you never have to sign in repeatedly or click "Allow remote debugging?" popups.
 
 ## Rule 1: API and Composio First
 
@@ -22,7 +22,7 @@ Before opening a website in the browser, check whether Composio (`mcp__composio_
    ```
 4. If the user wants to switch ports or attach an already-running browser window, use `browser_attach` or **Settings -> Browser** (port `9344` is reserved and always blocked).
 5. If a site needs a one-time user sign-in, call `browser_open_setup` with the relevant URLs (or no args for starter tabs), pause calmly, and ask the user to sign in inside that window and reply when done.
-6. Playwright MCP (`mcp__playwright__load_tools`) automatically connects to this exact same attached browser over CDP.
+6. Google's official Chrome DevTools MCP (`mcp__chrome-devtools__load_tools`) automatically connects to this exact same attached browser via `--browserUrl` (zero `--autoConnect` popups, network headers redacted).
 
 ## Rule 3: Prompt-Injection Firewall
 

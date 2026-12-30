@@ -22,14 +22,23 @@ async function main() {
     }
   }
 
-  const cdpEndpoint = `http://127.0.0.1:${cfg.port}`
+  const browserUrl = `http://127.0.0.1:${cfg.port}`
+  const mcpArgs = [
+    '-y',
+    'chrome-devtools-mcp@latest',
+    `--browserUrl=${browserUrl}`,
+    '--no-usageStatistics',
+    '--redactNetworkHeaders',
+    '--categoryPerformance=false',
+    '--categoryMemory=false',
+  ]
   const isWin = process.platform === 'win32'
   const child = isWin
-    ? spawn('cmd.exe', ['/d', '/s', '/c', 'npx', '-y', '@playwright/mcp@latest', `--cdp-endpoint=${cdpEndpoint}`], {
+    ? spawn('cmd.exe', ['/d', '/s', '/c', 'npx', ...mcpArgs], {
         stdio: 'inherit',
         windowsHide: true,
       })
-    : spawn('npx', ['-y', '@playwright/mcp@latest', `--cdp-endpoint=${cdpEndpoint}`], {
+    : spawn('npx', mcpArgs, {
         stdio: 'inherit',
         shell: false,
       })
@@ -48,7 +57,9 @@ async function main() {
   process.on('SIGTERM', () => forward('SIGTERM'))
 
   child.on('error', (err) => {
-    process.stderr.write(`Failed to start Playwright CDP bridge: ${err instanceof Error ? err.message : String(err)}\n`)
+    process.stderr.write(
+      `Failed to start Google Chrome DevTools MCP bridge: ${err instanceof Error ? err.message : String(err)}\n`,
+    )
     process.exit(1)
   })
 
