@@ -59,11 +59,11 @@
       "versions": [
         {
           "version": "0.2.1",
-          "publishTimestamp": 1798609786,
+          "publishTimestamp": 1798609878,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "01ddf9435d86cf725d15941584d1ff7ba1704f5c",
+            "commit": "448985ed30489c61c8ae2a1473a98ce1e660f0b8",
             "path": "packages/ecom-plugin-composio"
           },
           "engines": {
@@ -101,12 +101,12 @@
       },
       "versions": [
         {
-          "version": "0.2.1",
-          "publishTimestamp": 1798609786,
+          "version": "0.2.2",
+          "publishTimestamp": 1798609878,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "01ddf9435d86cf725d15941584d1ff7ba1704f5c",
+            "commit": "448985ed30489c61c8ae2a1473a98ce1e660f0b8",
             "path": "packages/ecom-plugin-browser"
           },
           "engines": {
@@ -144,11 +144,11 @@
       "versions": [
         {
           "version": "0.2.1",
-          "publishTimestamp": 1798609786,
+          "publishTimestamp": 1798609878,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "01ddf9435d86cf725d15941584d1ff7ba1704f5c",
+            "commit": "448985ed30489c61c8ae2a1473a98ce1e660f0b8",
             "path": "packages/ecom-workflows"
           },
           "engines": {
@@ -187,11 +187,11 @@
       "versions": [
         {
           "version": "0.2.1",
-          "publishTimestamp": 1798609786,
+          "publishTimestamp": 1798609878,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "01ddf9435d86cf725d15941584d1ff7ba1704f5c",
+            "commit": "448985ed30489c61c8ae2a1473a98ce1e660f0b8",
             "path": "packages/ecom-plugin-antigravity"
           },
           "engines": {
