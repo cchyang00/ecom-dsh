@@ -83,11 +83,11 @@
       "versions": [
         {
           "version": "0.2.1",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "655f76ac5064f8ab582cb2972ba413bf32e201b7",
+            "commit": "2e626f8ac116cf2c03988b8b993a52d8354bce01",
             "path": "packages/ecom-plugin-composio"
           },
           "engines": {
@@ -127,11 +127,11 @@
       "versions": [
         {
           "version": "0.3.0",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "655f76ac5064f8ab582cb2972ba413bf32e201b7",
+            "commit": "2e626f8ac116cf2c03988b8b993a52d8354bce01",
             "path": "packages/ecom-plugin-browser"
           },
           "engines": {
@@ -143,7 +143,7 @@
     {
       "name": "ecom-dsh-workflows",
       "title": "Visual Workflows",
-      "description": "Visual n8n-style workflow builder for DeepSeek Harness: connect Composio apps, Persistent Browser, Computer Use, Antigravity (Neon / ACP), Codex, validator gates, and human approvals.",
+      "description": "n8n-style agentic Blueprint Studio for DeepSeek Harness: visual workflows with attached plugins, skills, exact tools, memory, parallel subagent lanes, hard rules, validator gates, approvals, and auto-generated BLUEPRINT.md docs.",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCIgZmlsbD0ibm9uZSI+CiAgPHJlY3QgeD0iMTQiIHk9IjE0IiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjI0IiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM2NDc0OEIiIHN0cm9rZS13aWR0aD0iMyIvPgogIDxyZWN0IHg9IjMwIiB5PSIzNCIgd2lkdGg9IjI2IiBoZWlnaHQ9IjI0IiByeD0iNyIgZmlsbD0iI0ZGRkZGRiIvPgogIDxyZWN0IHg9IjcyIiB5PSIzNCIgd2lkdGg9IjI2IiBoZWlnaHQ9IjI0IiByeD0iNyIgZmlsbD0iI0UyRThGMCIvPgogIDxyZWN0IHg9IjcyIiB5PSI3MCIgd2lkdGg9IjI2IiBoZWlnaHQ9IjI0IiByeD0iNyIgZmlsbD0iI0ZGRkZGRiIvPgogIDxwYXRoIGQ9Ik01NiA0Nkg3MiIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik02NCA0NlY3NEM2NCA3OC40IDY3LjYgODIgNzIgODIiIHN0cm9rZT0iI0NCRDVFMSIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==",
       "author": "cchyang00",
       "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-workflows",
@@ -169,12 +169,12 @@
       },
       "versions": [
         {
-          "version": "0.2.2",
-          "publishTimestamp": 1798641197,
+          "version": "0.3.0",
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "655f76ac5064f8ab582cb2972ba413bf32e201b7",
+            "commit": "2e626f8ac116cf2c03988b8b993a52d8354bce01",
             "path": "packages/ecom-workflows"
           },
           "engines": {
@@ -214,11 +214,11 @@
       "versions": [
         {
           "version": "0.3.2",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "655f76ac5064f8ab582cb2972ba413bf32e201b7",
+            "commit": "2e626f8ac116cf2c03988b8b993a52d8354bce01",
             "path": "packages/ecom-plugin-antigravity"
           },
           "engines": {
@@ -256,11 +256,11 @@
       "versions": [
         {
           "version": "0.1.2",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "655f76ac5064f8ab582cb2972ba413bf32e201b7",
+            "commit": "2e626f8ac116cf2c03988b8b993a52d8354bce01",
             "path": "packages/ecom-plugin-codex"
           },
           "engines": {
@@ -299,11 +299,11 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "655f76ac5064f8ab582cb2972ba413bf32e201b7",
+            "commit": "2e626f8ac116cf2c03988b8b993a52d8354bce01",
             "path": "packages/ecom-plugin-themes"
           },
           "engines": {
@@ -342,11 +342,11 @@
       "versions": [
         {
           "version": "0.1.1",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "655f76ac5064f8ab582cb2972ba413bf32e201b7",
+            "commit": "2e626f8ac116cf2c03988b8b993a52d8354bce01",
             "path": "packages/ecom-plugin-compaction"
           },
           "engines": {
@@ -383,7 +383,7 @@
       "versions": [
         {
           "version": "2.6.0",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -417,7 +417,7 @@
       "versions": [
         {
           "version": "1.13.1",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -453,7 +453,7 @@
       "versions": [
         {
           "version": "4.17.27",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -489,7 +489,7 @@
       "versions": [
         {
           "version": "3.8.2",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -526,7 +526,7 @@
       "versions": [
         {
           "version": "1.7.6",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -564,7 +564,7 @@
       "versions": [
         {
           "version": "3.28.1",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -599,7 +599,7 @@
       "versions": [
         {
           "version": "5.10.19",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -634,7 +634,7 @@
       "versions": [
         {
           "version": "0.3.2",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -669,7 +669,7 @@
       "versions": [
         {
           "version": "1.0.11",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -705,7 +705,7 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -739,7 +739,7 @@
       "versions": [
         {
           "version": "0.26.3",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -775,7 +775,7 @@
       "versions": [
         {
           "version": "0.1.39",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -812,7 +812,7 @@
       "versions": [
         {
           "version": "0.30.2",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -849,7 +849,7 @@
       "versions": [
         {
           "version": "0.101.3",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -887,7 +887,7 @@
       "versions": [
         {
           "version": "1.9.143",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -921,7 +921,7 @@
       "versions": [
         {
           "version": "0.24.3",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -959,7 +959,7 @@
       "versions": [
         {
           "version": "0.20.0",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -995,7 +995,7 @@
       "versions": [
         {
           "version": "1.0.2",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -1029,7 +1029,7 @@
       "versions": [
         {
           "version": "0.37.0",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -1067,7 +1067,7 @@
       "versions": [
         {
           "version": "0.23.0",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -1103,7 +1103,7 @@
       "versions": [
         {
           "version": "0.9.104",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -1139,7 +1139,7 @@
       "versions": [
         {
           "version": "0.25.0",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -1172,7 +1172,7 @@
       "versions": [
         {
           "version": "1.0.6",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -1205,7 +1205,7 @@
       "versions": [
         {
           "version": "1.5.30",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -1242,7 +1242,7 @@
       "versions": [
         {
           "version": "2.16.4",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -1276,7 +1276,7 @@
       "versions": [
         {
           "version": "5.16.2",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -1309,7 +1309,7 @@
       "versions": [
         {
           "version": "0.4.19",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -1345,7 +1345,7 @@
       "versions": [
         {
           "version": "1.2.6",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -1381,7 +1381,7 @@
       "versions": [
         {
           "version": "0.31.0",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           }
@@ -1415,7 +1415,7 @@
       "versions": [
         {
           "version": "0.1.34",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
@@ -1452,7 +1452,7 @@
       "versions": [
         {
           "version": "0.5.13",
-          "publishTimestamp": 1798641197,
+          "publishTimestamp": 1798641955,
           "source": {
             "type": "npm"
           },
