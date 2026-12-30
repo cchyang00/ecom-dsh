@@ -1,11 +1,11 @@
 {
   "name": "ecom-dsh",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Lean 4-plugin DeepSeek Harness plugin pack: Composio OAuth, Single Attached Persistent Agent Browser, Visual Workflows, and Official Antigravity CLI Connector.",
   "dependencies": {
-    "@deepseek-ai/dsh": "0.3.0-rc.5",
+    "@deepseek-ai/dsh": "0.4.0-rc.2",
     "agent-browser": "latest"
   },
   "scripts": {

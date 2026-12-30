@@ -4,7 +4,7 @@ A lean, zero-build **4-plugin pack** for the official stock [DeepSeek Harness (D
 
 No custom harness fork, no PowerShell installer scripts, no repo clone required, and no baked-in folder architecture. Install and update directly inside official DeepSeek Harness.
 
-## Included Plugins (`v0.2.0`)
+## Included Plugins (`v0.2.1`)
 
 | Plugin | What It Does |
 |---|---|
@@ -19,7 +19,14 @@ No custom harness fork, no PowerShell installer scripts, no repo clone required,
 
 ## Install on Any PC (No Repo Clone Needed)
 
-1. Download and install the official **DeepSeek Harness Desktop** app from [deepseek-ai/deepseek-harness releases](https://github.com/deepseek-ai/deepseek-harness/releases).
+1. Install official stock **DeepSeek Harness**:
+   - **Option A (Official CLI / Web UI, works on Windows, macOS, and Linux with Node.js):**
+     ```bash
+     npm install -g @deepseek-ai/dsh@latest
+     dsh web
+     ```
+     *(Or run without installing globally: `npx @deepseek-ai/dsh@latest web`.)*
+   - **Option B (Official DeepSeek Harness Desktop app):** Install from [deepseek.com/harness](https://www.deepseek.com/harness) if using the packaged Electron Desktop app.
    - Requirements: **Git** (used by DSH to fetch GitHub plugins), **Chrome or Edge** (for Persistent Agent Browser), and the official **`agy` CLI** with `agy login` (only if you use Antigravity Connector).
 2. Open **Plugins** -> switch on **Custom plugin indexes** under **Experimental plugins**.
 3. Open **Discover** -> **Add index source** -> paste this URL:
