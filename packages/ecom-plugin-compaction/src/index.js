@@ -10,6 +10,7 @@ import {
   PRUNE_MARKER,
   computeEffectiveThresholdTokens,
   computeProtectedStartIndex,
+  isToolPairingBalancedAfter,
   pruneTextMiddle,
   runProactivePrunePass,
   selectEarlyCompactRange,
@@ -21,6 +22,7 @@ export {
   computeEffectiveThresholdTokens,
   computeProtectedStartIndex,
   getCompactionConfigPath,
+  isToolPairingBalancedAfter,
   loadCompactionConfig,
   normalizeCompactionConfig,
   pruneTextMiddle,
@@ -199,8 +201,8 @@ export async function handleCompactionRpc(action, params = {}, controller) {
   }
 }
 
-export function apply(ctx) {
-  const controller = createCompactionController({ logger: ctx.logger })
+export function apply(ctx, opts = {}) {
+  const controller = opts.controller || createCompactionController({ logger: ctx.logger, configFile: opts.configFile })
 
   if (typeof ctx.on === 'function') {
     const offPreStep = ctx.on('agent/pre-step', async (payload, next) => {
@@ -209,6 +211,21 @@ export function apply(ctx) {
     })
     if (typeof ctx.effect === 'function' && typeof offPreStep === 'function') {
       ctx.effect(() => offPreStep, 'ecom-compaction: pre-step hook')
+    }
+
+    const offCreated = ctx.on('agent/created', ({ agent } = {}) => {
+      if (agent?.ctx && agent.ctx !== ctx && typeof agent.ctx.on === 'function') {
+        const offAgentPreStep = agent.ctx.on('agent/pre-step', async (payload, next) => {
+          await controller.onPreStep(payload || { agent }, agent.ctx)
+          return next()
+        })
+        if (typeof agent.ctx.effect === 'function' && typeof offAgentPreStep === 'function') {
+          agent.ctx.effect(() => offAgentPreStep, 'ecom-compaction: agent pre-step hook')
+        }
+      }
+    })
+    if (typeof ctx.effect === 'function' && typeof offCreated === 'function') {
+      ctx.effect(() => offCreated, 'ecom-compaction: agent created hook')
     }
   }
 
@@ -242,11 +259,9 @@ export function apply(ctx) {
     })
 
     ctx.inject(['connection', 'webServer'], (wCtx) => {
-      wCtx.connection.rpc.handle('/ecom-compaction', async (req) => {
-        const body = req && typeof req === 'object' ? req : {}
-        const action = String(body.action || body.method || 'status')
-        return handleCompactionRpc(action, body.params || body, controller)
-      })
+      wCtx.connection.rpc.handle('/ecom-compaction', (endpoint, payload) =>
+        handleCompactionRpc(endpoint, payload, controller),
+      )
     })
   }
 }

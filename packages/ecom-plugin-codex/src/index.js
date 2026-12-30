@@ -788,11 +788,9 @@ export function apply(ctx) {
     })
 
     ctx.inject(['connection', 'webServer'], (wCtx) => {
-      wCtx.connection.rpc.handle('/ecom-codex', async (req) => {
-        const body = req && typeof req === 'object' ? req : {}
-        const action = String(body.action || body.method || 'status')
-        return handleCodexRpc(action, body.params || body)
-      })
+      wCtx.connection.rpc.handle('/ecom-codex', (endpoint, payload) =>
+        handleCodexRpc(endpoint, payload),
+      )
     })
   } else if (ctx.tools) {
     registerCodexTools(ctx)

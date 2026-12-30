@@ -229,6 +229,7 @@ assert.ok(!agyClient.includes('#10b981'), 'Antigravity UI must not use green dot
 
 const agyTools = new Map()
 const agySubagents = []
+let agyRpcHandler = null
 agyMod.apply({
   inject(deps, fn) {
     if (deps.includes('tools')) fn({ tools: { register: (t) => agyTools.set(t.name, t) }, effect: () => {} })
@@ -237,7 +238,7 @@ agyMod.apply({
     }
     if (deps.includes('systemPrompt')) fn({ effect: (s) => s(), systemPrompt: { section: () => () => {} } })
     if (deps.includes('connection') && deps.includes('webServer')) {
-      fn({ connection: { rpc: { handle: () => {} } } })
+      fn({ connection: { rpc: { handle: (ns, handler) => { if (ns === '/ecom-antigravity') agyRpcHandler = handler } } } })
     }
   },
 })
@@ -245,6 +246,13 @@ for (const tn of ['antigravity_status', 'antigravity_models', 'antigravity_run',
   assert.ok(agyTools.has(tn), `Missing Antigravity tool: ${tn}`)
 }
 assert.equal(agySubagents[0]?.name, 'antigravity-acp')
+assert.equal(typeof agyRpcHandler, 'function', 'Antigravity RPC handler must be registered')
+const agyBogusRpc = await agyRpcHandler('bogus', {})
+assert.equal(agyBogusRpc.ok, false, 'Antigravity RPC handler must dispatch endpoint arg (not fallback to status)')
+const agyProbeRpc = await agyRpcHandler('probeAcp', {})
+assert.equal(agyProbeRpc.ok, true, 'Antigravity probeAcp RPC must succeed')
+assert.equal(Object.prototype.hasOwnProperty.call(agyProbeRpc.value, 'modelsCount'), false, 'probeAcp must return ACP probe shape, not CLI status')
+assert.ok(Object.prototype.hasOwnProperty.call(agyProbeRpc.value, 'protocolVersion') || Object.prototype.hasOwnProperty.call(agyProbeRpc.value, 'error'))
 
 // Mocked ACP JSON-RPC round-trip (initialize -> session/new -> permission reject in plan -> session/prompt)
 const mockAcpClient = new agyMod.AcpClient({
@@ -326,6 +334,7 @@ assert.equal(parsedCodex.reasoningCount, 1)
 
 const codexTools = new Map()
 const codexSubagents = []
+let codexRpcHandler = null
 codexMod.apply({
   inject(deps, fn) {
     if (deps.includes('tools')) fn({ tools: { register: (t) => codexTools.set(t.name, t) } })
@@ -334,7 +343,7 @@ codexMod.apply({
     }
     if (deps.includes('systemPrompt')) fn({ effect: (s) => s(), systemPrompt: { section: () => () => {} } })
     if (deps.includes('connection') && deps.includes('webServer')) {
-      fn({ connection: { rpc: { handle: () => {} } } })
+      fn({ connection: { rpc: { handle: (ns, handler) => { if (ns === '/ecom-codex') codexRpcHandler = handler } } } })
     }
   },
 })
@@ -342,6 +351,13 @@ for (const tn of ['codex_status', 'codex_run', 'codex_review']) {
   assert.ok(codexTools.has(tn), `Missing Codex tool: ${tn}`)
 }
 assert.equal(codexSubagents[0]?.name, 'codex')
+assert.equal(typeof codexRpcHandler, 'function', 'Codex RPC handler must be registered')
+const codexTestRpc = await codexRpcHandler('test', {})
+assert.equal(codexTestRpc.ok, true)
+assert.equal(Object.prototype.hasOwnProperty.call(codexTestRpc.value, 'installed'), true)
+assert.equal(Object.prototype.hasOwnProperty.call(codexTestRpc.value, 'signedIn'), true)
+const codexBogusRpc = await codexRpcHandler('bogus', {})
+assert.equal(codexBogusRpc.ok, false, 'Codex RPC handler must reject unknown endpoint')
 
 const mockCodexRun = await codexMod.runCodexPrompt({
   prompt: 'audit',
@@ -457,18 +473,59 @@ const recentTurnResult = mockSess.events[6]
 assert.ok(recentTurnResult.data.message.content[0].text.startsWith('NEW_'), 'Recent turn must remain untouched')
 assert.ok(mockSess.events.some((e) => e.type === 'compaction/prune'), 'Must emit DSH compaction/prune shadow events')
 
-// Config persistence smoke test
+// Multi-tool-call balanced boundary regression test
+const pairEvents = [
+  { seq: 0, type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: 'sys' }] } } },
+  { seq: 1, type: 'user/message', data: { message: { role: 'user', content: [{ type: 'text', text: 'go' }] } } },
+  { seq: 2, type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'tool-call', id: 'tc1', name: 'read_file', arguments: '{}' }, { type: 'tool-call', id: 'tc2', name: 'read_file', arguments: '{}' }] } } },
+  { seq: 3, type: 'tool/result', data: { message: { role: 'tool', source: { callId: 'tc1' }, content: [{ type: 'text', text: 'r1' }] } } },
+  { seq: 4, type: 'tool/result', data: { message: { role: 'tool', source: { callId: 'tc2' }, content: [{ type: 'text', text: 'r2' }] } } },
+  { seq: 5, type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'all done' }] } } },
+]
+const pairSess = {
+  surface: { nodes: pairEvents.map((e) => e.seq) },
+  eventAt: (seq) => pairEvents[seq],
+  deriveEventMessage: (evt) => evt?.data?.message || null,
+}
+assert.equal(compMod.isToolPairingBalancedAfter(pairSess, 3), false, 'Must detect unbalanced boundary after first of 2 tool results')
+assert.equal(compMod.isToolPairingBalancedAfter(pairSess, 4), true, 'Must detect balanced boundary after both tool results land')
+const pairMeasure = { nodes: pairEvents.map((e) => ({ seq: e.seq, tokens: 100 })) }
+const pairRangeClean = compMod.selectEarlyCompactRange(pairSess, pairMeasure, 100)
+assert.ok(pairRangeClean, 'Expected a compactable range stopping at balanced seq 4')
+assert.equal(pairRangeClean.end, 4, 'selectEarlyCompactRange must stop cleanly at balanced seq 4')
+const pairRangeMidStep = compMod.selectEarlyCompactRange(pairSess, pairMeasure, 200)
+assert.equal(pairRangeMidStep, null, 'selectEarlyCompactRange must NEVER cut mid-step after first of 2 tool results')
+
+// Config persistence + two-arg RPC handler regression test
 const cmpTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-cmp-verify-'))
 try {
   const ctrl = compMod.createCompactionController({ configFile: path.join(cmpTmp, 'config.json') })
   assert.equal(ctrl.getConfig().preset, 'sharp')
-  const bal = await compMod.handleCompactionRpc('applyPreset', { preset: 'balanced' }, ctrl)
+  let compRpcHandler = null
+  compMod.apply(
+    {
+      inject(deps, fn) {
+        if (deps.includes('tools')) fn({ tools: { register: () => {} } })
+        if (deps.includes('connection') && deps.includes('webServer')) {
+          fn({ connection: { rpc: { handle: (ns, handler) => { if (ns === '/ecom-compaction') compRpcHandler = handler } } } })
+        }
+      },
+    },
+    { controller: ctrl },
+  )
+  assert.equal(typeof compRpcHandler, 'function', 'Compaction RPC handler must be registered')
+  const bal = await compRpcHandler('applyPreset', { preset: 'balanced' })
   assert.equal(bal.ok, true)
+  assert.equal(bal.value.config.preset, 'balanced')
   assert.equal(bal.value.config.maxContextTokens, 500_000)
-  const cus = await compMod.handleCompactionRpc('save', { thresholdRatio: 0.4, maxContextTokens: 400_000 }, ctrl)
+  const rst = await compRpcHandler('resetStats', {})
+  assert.equal(rst.ok, true)
+  const cus = await compRpcHandler('save', { thresholdRatio: 0.4, maxContextTokens: 400_000 })
   assert.equal(cus.ok, true)
   assert.equal(cus.value.config.preset, 'custom')
   assert.equal(cus.value.config.maxContextTokens, 400_000)
+  const bad = await compRpcHandler('bogus', {})
+  assert.equal(bad.ok, false)
 } finally {
   await fsp.rm(cmpTmp, { recursive: true, force: true })
 }

@@ -260,7 +260,39 @@ export function runProactivePrunePass(session, tokenMeter, config) {
   return result
 }
 
-export function selectEarlyCompactRange(session, measurement, retainTokens, isBalancedAfter) {
+export function isToolPairingBalancedAfter(session, targetSeq) {
+  const nodes = session?.surface?.nodes
+  if (!Array.isArray(nodes) || nodes.length === 0) return true
+  const endIdx = nodes.indexOf(targetSeq)
+  if (endIdx < 0) return false
+  const openCallIds = new Set()
+  for (let i = 0; i <= endIdx; i += 1) {
+    const evt = session.eventAt(nodes[i])
+    if (!evt) continue
+    if (evt.type === 'assistant/message') {
+      const msg = session.deriveEventMessage(evt)
+      if (!msg || !Array.isArray(msg.content)) continue
+      for (const block of msg.content) {
+        if (block && block.type === 'tool-call' && block.id) {
+          openCallIds.add(block.id)
+        }
+      }
+    } else if (evt.type === 'tool/result') {
+      const callId = evt.data?.message?.source?.callId || session.deriveEventMessage(evt)?.toolCallId
+      if (callId) {
+        openCallIds.delete(callId)
+      }
+    }
+  }
+  return openCallIds.size === 0
+}
+
+export function selectEarlyCompactRange(
+  session,
+  measurement,
+  retainTokens,
+  isBalancedAfter = isToolPairingBalancedAfter,
+) {
   const nodes = session?.surface?.nodes
   const priced = measurement?.nodes
   if (!Array.isArray(nodes) || !Array.isArray(priced) || nodes.length === 0 || nodes.length !== priced.length) {

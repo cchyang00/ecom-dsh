@@ -23,10 +23,10 @@ No custom fork to maintain: install stock DSH once, add one Plugin Market index 
 | **Composio** (`ecom-dsh-composio`) | `0.2.1` | Official Composio MCP with 1-click OAuth for 500+ apps (Shopify, Meta Ads, Gmail, Drive) and saved skills. |
 | **Persistent Agent Browser** (`ecom-dsh-browser`) | `0.2.2` | Single Attached Main Browser (default CDP `9355`, port `9344` reserved) reused by every agent and workflow, plus human-paced actions and Google Flow cooldowns. |
 | **Visual Workflows** (`ecom-dsh-workflows`) | `0.2.2` | Native n8n-style workflow canvas with Trigger, Skill, Antigravity, Codex, Composio App, Browser, Validator Gate, and Human Approval nodes. |
-| **Antigravity Connector** (`ecom-dsh-antigravity`) | `0.3.0` | Official signed-in `agy` CLI + persistent native ACP (`agy acp --stdio`) sessions + `antigravity-acp` subagent provider. Zero OAuth proxies. |
-| **Codex Connector** (`ecom-dsh-codex`) | `0.1.0` | Official signed-in OpenAI Codex CLI (`codex_status`, `codex_run`, `codex_review`, thread resume) + native `codex` subagent provider. |
+| **Antigravity Connector** (`ecom-dsh-antigravity`) | `0.3.1` | Official signed-in `agy` CLI + persistent native ACP (`agy acp --stdio`) sessions + `antigravity-acp` subagent provider. Zero OAuth proxies. |
+| **Codex Connector** (`ecom-dsh-codex`) | `0.1.1` | Official signed-in OpenAI Codex CLI (`codex_status`, `codex_run`, `codex_review`, thread resume) + native `codex` subagent provider. |
 | **Designer Themes** (`ecom-dsh-themes`) | `0.1.0` | 8 high-contrast Light and Dark themes (Warm Paper, Cool Slate, Nord Frost, Midnight Obsidian, Tokyo Night, Catppuccin Mocha, Espresso Dark, Forest Sage) plus 6 accent swatches using native `--dsw-alias-*` tokens. |
-| **Smart Auto-Compaction** (`ecom-dsh-compaction`) | `0.1.0` | 2-stage context engine: zero-LLM proactive tool-result pruning and stale duplicate read folding, plus early smart compaction (default **Sharp: 35% / 350k cap**) with tunable presets in Settings. |
+| **Smart Auto-Compaction** (`ecom-dsh-compaction`) | `0.1.1` | 2-stage context engine: zero-LLM proactive tool-result pruning and stale duplicate read folding, plus early smart compaction (default **Sharp: 35% / 350k cap**) with tunable presets in Settings. |
 
 ## Curated Community Picks (dsh-plugin.org)
 

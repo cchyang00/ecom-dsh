@@ -883,11 +883,9 @@ export function apply(ctx) {
     })
 
     ctx.inject(['connection', 'webServer'], (wCtx) => {
-      wCtx.connection.rpc.handle('/ecom-antigravity', async (req) => {
-        const body = req && typeof req === 'object' ? req : {}
-        const action = String(body.action || body.method || 'status')
-        return handleAntigravityRpc(action, body.params || body)
-      })
+      wCtx.connection.rpc.handle('/ecom-antigravity', (endpoint, payload) =>
+        handleAntigravityRpc(endpoint, payload),
+      )
     })
   } else if (ctx.tools) {
     registerAntigravityTools(ctx)
