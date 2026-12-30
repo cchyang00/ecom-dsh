@@ -103,10 +103,12 @@ export function executeValidatorScript(commandStr, { cwd = process.cwd(), workfl
       parsedJson: null,
     }
   }
-  const isNode = tokens[0].toLowerCase() === 'node'
+  const lowerCmd = tokens[0].toLowerCase()
+  const isNode = lowerCmd === 'node'
+  const isPython = lowerCmd === 'python' || lowerCmd === 'python3'
   const cmd = isNode ? process.execPath : tokens[0]
   const args = tokens.slice(1)
-  if (isNode && args[0] && !args[0].startsWith('-') && !path.isAbsolute(args[0])) {
+  if ((isNode || isPython) && args[0] && !args[0].startsWith('-') && !path.isAbsolute(args[0])) {
     const localScript = path.resolve(cwd, args[0])
     if (!fs.existsSync(localScript) && workflowRoot) {
       const altScript = path.resolve(workflowRoot, args[0])

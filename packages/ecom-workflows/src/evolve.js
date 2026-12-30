@@ -111,6 +111,12 @@ export function extractValidatorIssueSlug(valNodeId, errText = '') {
   if (/ftyp|magic header/.test(s)) return 'invalid-media-header'
   if (/aspect ratio/.test(s)) return 'aspect-ratio-mismatch'
   if (/placeholder|nan/.test(s)) return 'placeholder-or-nan'
+  if (/missing required section|learning_doc/i.test(s)) return 'missing-learning-section'
+  if (/unknown receipt id|unverified receipt|cite at least/i.test(s)) return 'unverified-receipt-id'
+  if (/voc receipt|amazon asin|4-5 star|1-3 star/i.test(s)) return 'voc-receipt-gate'
+  if (/shot_map_sheet|jpeg|magic/i.test(s)) return 'missing-shot-map'
+  if (/missing cut|cut parity|blueprint\.json/i.test(s)) return 'cut-parity-mismatch'
+  if (/watch original \+ fill|empty swap/i.test(s)) return 'unfinished-dissection-slot'
   if (/file not found|missing or empty|directory not found/.test(s)) return 'missing-output-file'
   const cleanId = String(valNodeId || 'validator')
     .toLowerCase()
@@ -341,7 +347,7 @@ export function verifyEvolution({
     throw new Error(`Target file no longer exists on disk: ${evo.filePath}`)
   }
 
-  // Run automatic syntax check for JS/MJS files before allowing verification.
+  // Run automatic syntax check for JS/MJS and Python files before allowing verification.
   const ext = path.extname(evo.filePath).toLowerCase()
   if (ext === '.js' || ext === '.mjs') {
     const check = spawnSync(process.execPath, ['--check', evo.filePath], {
@@ -352,6 +358,27 @@ export function verifyEvolution({
     })
     if (check.status !== 0) {
       throw new Error(`Syntax check failed for ${evo.filePath}: ${(check.stderr || check.stdout || 'unknown error').trim()}`)
+    }
+  } else if (ext === '.py') {
+    let pyRan = false
+    for (const pyBin of ['python', 'python3']) {
+      const check = spawnSync(pyBin, ['-m', 'py_compile', evo.filePath], {
+        encoding: 'utf8',
+        shell: false,
+        windowsHide: true,
+        timeout: 15_000,
+      })
+      if (check.error && check.error.code === 'ENOENT') continue
+      pyRan = true
+      if (check.status !== 0) {
+        throw new Error(
+          `Python syntax check failed for ${evo.filePath}: ${(check.stderr || check.stdout || check.error?.message || 'unknown error').trim()}`,
+        )
+      }
+      break
+    }
+    if (!pyRan) {
+      // Python not installed on this machine; allow verification without blocking.
     }
   }
 
@@ -474,7 +501,7 @@ export function inspectWorkflowAssets(rootHint, workflowId) {
       if (!fs.statSync(full).isFile()) continue
       if (name === 'workflow.json') assets.push(statAsset(full, 'workflow', name, wf.id, sourceRoot))
       else if (name === 'BLUEPRINT.md') assets.push(statAsset(full, 'blueprint', name, wf.id, sourceRoot))
-      else if (name.endsWith('.mjs') || name.endsWith('.js')) assets.push(statAsset(full, 'script', name, wf.id, sourceRoot))
+      else if (name.endsWith('.mjs') || name.endsWith('.js') || name.endsWith('.py')) assets.push(statAsset(full, 'script', name, wf.id, sourceRoot))
       else if (name.endsWith('.md')) assets.push(statAsset(full, 'doc', name, wf.id, sourceRoot))
     }
   }

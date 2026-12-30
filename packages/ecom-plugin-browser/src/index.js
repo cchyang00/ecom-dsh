@@ -55,6 +55,7 @@ export const STARTER_SETUP_URLS = [
   'https://accounts.google.com/',
   'https://gemini.google.com/app',
   'https://labs.google/fx/tools/flow',
+  'https://app.trendtrack.io/',
   'https://www.amazon.com/',
 ]
 

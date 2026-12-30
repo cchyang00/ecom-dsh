@@ -1,0 +1,228 @@
+{
+  "id": "trendtrack-swipe-clone-1to1",
+  "name": "TrendTrack Swipe Clone 1:1",
+  "description": "Hunt scaling US video winners on TrendTrack (read-only, zero quota clicks), run local FFmpeg + Faster-Whisper forensic dissection (cuts, word budgets, YAVG luma, SHOT_MAP_SHEET.jpg), inspect multimodally across 6 layers, and lock a verified cut-for-cut 1:1 clone plan.",
+  "accent": "#7c3aed",
+  "updatedAt": "2026-12-30T16:05:51.144Z",
+  "plugins": [
+    "ecom-dsh-browser",
+    "dsh-video-lens",
+    "ecom-dsh-antigravity",
+    "dsh-mnemon"
+  ],
+  "skills": [
+    "persistent-browser",
+    "trendtrack-swipe-clone-1to1"
+  ],
+  "memory": [
+    "dsh-mnemon"
+  ],
+  "hardRules": [
+    "Read-only TrendTrack browsing on single attached Main Browser (CDP 9355, NEVER 9344); ZERO paid Look up / Add Brandtracker clicks and ZERO JS injection.",
+    "US-only winner signals: Creative Reuse, Ad Rank Top 1-10%, Days Running, Active Ads, Shop Traffic (ignore EU/UK spend/reach).",
+    "Pass the 5-Second Transferability Gate muted before downloading any source video.",
+    "Never dissect from a transcript alone: inspect SHOT_MAP_SHEET.jpg, cut frames, and video/audio directly.",
+    "Never publish source footage; zero brand theft, zero [watch original + fill] leftovers, zero em/en dashes, zero leaked tokens."
+  ],
+  "parallelStrategy": "Keep 1 focused swipe tab during TrendTrack discovery; run deterministic local FFmpeg dissection before multimodal 6-layer synthesis so validator retries only refine Markdown analysis without re-running FFmpeg or Whisper.",
+  "nodes": [
+    {
+      "id": "swipe-scope",
+      "type": "trigger",
+      "title": "Swipe Scope & Lane",
+      "subtitle": "Offer, learning doc, hunt lane",
+      "x": 60,
+      "y": 80,
+      "config": {
+        "skillRef": "trendtrack-swipe-clone-1to1",
+        "skills": [
+          "trendtrack-swipe-clone-1to1"
+        ],
+        "plugins": [
+          "dsh-mnemon"
+        ],
+        "tools": [
+          "write_file"
+        ],
+        "memory": [
+          "dsh-mnemon"
+        ],
+        "hardRules": [
+          "Lock target product/offer, optional LEARNING_DOC.md path, and lane (evergreen, fresh, meta-ad-library, or local-mp4)."
+        ],
+        "outputLane": "outputs/swipes/<date>-<slug>/scope.json",
+        "toolHint": "write_file",
+        "instructions": "Recall previously dissected swipe formats from dsh-mnemon. Lock target offer, optional LEARNING_DOC.md path, lane (evergreen, fresh, meta-ad-library, or local-mp4), date, and clean slug. Save outputs/swipes/<date>-<slug>/scope.json.",
+        "expectedOutput": "Saved scope.json locking hunt lane and target offer."
+      }
+    },
+    {
+      "id": "hunt-trendtrack-swipes",
+      "type": "browser",
+      "title": "Hunt TrendTrack Swipes",
+      "subtitle": "Read-only winner + transfer gate",
+      "x": 400,
+      "y": 80,
+      "config": {
+        "skillRef": "trendtrack-swipe-clone-1to1",
+        "skills": [
+          "persistent-browser",
+          "trendtrack-swipe-clone-1to1"
+        ],
+        "plugins": [
+          "ecom-dsh-browser"
+        ],
+        "tools": [
+          "browser_ensure",
+          "new_page",
+          "select_page",
+          "navigate_page",
+          "click",
+          "take_snapshot",
+          "write_file"
+        ],
+        "hardRules": [
+          "ZERO paid quota button clicks and ZERO evaluate_script scraping on TrendTrack.",
+          "Verify transferabilityPass: true before downloading original.mp4."
+        ],
+        "targetUrl": "https://app.trendtrack.io/",
+        "outputLane": "outputs/swipes/<date>-<slug>/source.json",
+        "toolHint": "browser_ensure, new_page, select_page, navigate_page, click, take_snapshot, write_file",
+        "instructions": "Open TrendTrack (or Meta Ad Library fallback / local MP4 / yt-dlp <= 720p). Apply US-only filters (Evergreen: Days >= 60, Reuse >= 5, Top 1-5%; Fresh: Days 3-21, Top 10% or Reuse >= 3; Max 1-2 ads/brand). Pass the 5-Second Transferability Gate muted, save original.mp4 and source.json (with transferabilityPass: true) inside outputs/swipes/<date>-<slug>/.",
+        "expectedOutput": "Verified original.mp4 and source.json passing 5-second transferability."
+      }
+    },
+    {
+      "id": "dissect-swipe-ffmpeg",
+      "type": "skill",
+      "title": "FFmpeg + Whisper Dissect",
+      "subtitle": "dissect-swipe.py -> SHOT_MAP_SHEET",
+      "x": 740,
+      "y": 80,
+      "config": {
+        "skillRef": "trendtrack-swipe-clone-1to1",
+        "skills": [
+          "trendtrack-swipe-clone-1to1"
+        ],
+        "tools": [
+          "dissect-swipe.py",
+          "ffmpeg",
+          "ffprobe",
+          "yt-dlp"
+        ],
+        "hardRules": [
+          "Use --interval 4.0 for smooth 3D glides; verify SHOT_MAP_SHEET.jpg and blueprint.json exist."
+        ],
+        "outputLane": "outputs/swipes/<date>-<slug>/dissection/blueprint.json",
+        "toolHint": "dissect-swipe.py, ffmpeg, ffprobe, yt-dlp",
+        "instructions": "Run: python workflows/trendtrack-swipe-clone-1to1/dissect-swipe.py dissect outputs/swipes/<date>-<slug>/original.mp4 --source-json outputs/swipes/<date>-<slug>/source.json --out-dir outputs/swipes/<date>-<slug>/dissection. Then scaffold CLONE_1TO1_PLAN.md with init-swap pointing to any active LEARNING_DOC.md.",
+        "expectedOutput": "Generated blueprint.json, SHOT_MAP_SHEET.jpg, cuts/C*_mid.jpg, DISSECTION_DRAFT.md, and CLONE_1TO1_PLAN.md scaffold."
+      }
+    },
+    {
+      "id": "build-1to1-clone-spec",
+      "type": "antigravity",
+      "title": "6-Layer Dissect & 1:1 Plan",
+      "subtitle": "Multimodal watch + exact cut swap",
+      "x": 1080,
+      "y": 80,
+      "config": {
+        "skillRef": "trendtrack-swipe-clone-1to1",
+        "skills": [
+          "trendtrack-swipe-clone-1to1"
+        ],
+        "plugins": [
+          "ecom-dsh-antigravity",
+          "dsh-video-lens"
+        ],
+        "tools": [
+          "antigravity_acp_run",
+          "antigravity_run",
+          "read_file",
+          "write_file"
+        ],
+        "hardRules": [
+          "Inspect SHOT_MAP_SHEET.jpg, cut frames, and video/audio before writing.",
+          "Fill ALL 6 Layer headings with zero [watch original + fill] markers.",
+          "Fill EVERY cut row C01..CN from blueprint.json with adapted line and visual direction."
+        ],
+        "outputLane": "outputs/swipes/<date>-<slug>/CLONE_1TO1_PLAN.md",
+        "toolHint": "antigravity_acp_run, antigravity_run, read_file, write_file",
+        "instructions": "Inspect dissection/SHOT_MAP_SHEET.jpg, dissection/cuts/C*_mid.jpg, and video/audio via dsh-video-lens plus any active LEARNING_DOC.md. Write outputs/swipes/<date>-<slug>/FULL_DISSECTION.md (all 6 layers, YAVG luma & RGB hex, audio/SFX, captions) and complete every Goal Lock item plus every C01..CN row in outputs/swipes/<date>-<slug>/CLONE_1TO1_PLAN.md. Retries fix only Markdown files here.",
+        "expectedOutput": "Completed 6-layer FULL_DISSECTION.md and full-parity CLONE_1TO1_PLAN.md.",
+        "agyModel": "gemini-4-neon-high",
+        "agyMode": "auto"
+      }
+    },
+    {
+      "id": "validate-swipe-clone",
+      "type": "validate",
+      "title": "Validate Swipe & Clone Parity",
+      "subtitle": "validate-swipe-clone.mjs",
+      "x": 1420,
+      "y": 80,
+      "config": {
+        "tools": [
+          "validate-swipe-clone.mjs"
+        ],
+        "hardRules": [
+          "Must exit 0 before sending to video production."
+        ],
+        "toolHint": "validate-swipe-clone.mjs",
+        "instructions": "Run validate-swipe-clone.mjs to check source.json transferability, blueprint.json integrity, SHOT_MAP_SHEET.jpg JPEG magic bytes, every cut frame_mid on disk, all 6 Layer headings with zero [watch original + fill] leftovers, full C01..CN cut parity inside CLONE_1TO1_PLAN.md, zero em/en dashes, and zero leaked secrets.",
+        "expectedOutput": "JSON receipt with ok: true and exit code 0.",
+        "validatorScript": "node workflows/trendtrack-swipe-clone-1to1/validate-swipe-clone.mjs outputs/swipes/<date>-<slug>"
+      }
+    },
+    {
+      "id": "deliver-swipe-clone",
+      "type": "output",
+      "title": "Deliver 1:1 Swipe Pack",
+      "subtitle": "Links + format memory + handoff",
+      "x": 1760,
+      "y": 80,
+      "config": {
+        "plugins": [
+          "dsh-mnemon"
+        ],
+        "tools": [
+          "read_file"
+        ],
+        "memory": [
+          "dsh-mnemon"
+        ],
+        "toolHint": "read_file",
+        "instructions": "Present clickable links to SHOT_MAP_SHEET.jpg, blueprint.json, FULL_DISSECTION.md, and CLONE_1TO1_PLAN.md. Save the store-agnostic reusable format shell into dsh-mnemon and note clean handoff to google-flow-media (live-action UGC) or pure-code-video-opuscar (animated code video).",
+        "expectedOutput": "Verified plain-English brief with clickable swipe pack links and reusable format note."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-1",
+      "from": "swipe-scope",
+      "to": "hunt-trendtrack-swipes"
+    },
+    {
+      "id": "e-2",
+      "from": "hunt-trendtrack-swipes",
+      "to": "dissect-swipe-ffmpeg"
+    },
+    {
+      "id": "e-3",
+      "from": "dissect-swipe-ffmpeg",
+      "to": "build-1to1-clone-spec"
+    },
+    {
+      "id": "e-4",
+      "from": "build-1to1-clone-spec",
+      "to": "validate-swipe-clone"
+    },
+    {
+      "id": "e-5",
+      "from": "validate-swipe-clone",
+      "to": "deliver-swipe-clone",
+      "label": "Pass"
+    }
+  ]
+}

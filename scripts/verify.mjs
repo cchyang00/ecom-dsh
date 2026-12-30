@@ -243,7 +243,15 @@ const metaSkillPath = path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'skills'
 assert.ok(fs.existsSync(metaSkillPath), 'Missing meta-ads-evaluate SKILL.md')
 const metaSkillText = fs.readFileSync(metaSkillPath, 'utf8')
 assert.ok(!metaSkillText.includes('\u2014') && !metaSkillText.includes('\u2013'), 'meta-ads-evaluate SKILL.md must not contain em/en dashes')
-for (const wfId of ['google-flow-media', 'research-to-action', 'daily-meta-shopify-ops', 'pure-code-video-opuscar', 'gemini-web-deep-research', 'meta-ads-evaluate']) {
+const ldSkillPath = path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'skills', 'deep-research-learning-doc', 'SKILL.md')
+assert.ok(fs.existsSync(ldSkillPath), 'Missing deep-research-learning-doc SKILL.md')
+const ldSkillText = fs.readFileSync(ldSkillPath, 'utf8')
+assert.ok(!ldSkillText.includes('\u2014') && !ldSkillText.includes('\u2013'), 'deep-research-learning-doc SKILL.md must not contain em/en dashes')
+const ttSkillPath = path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'skills', 'trendtrack-swipe-clone-1to1', 'SKILL.md')
+assert.ok(fs.existsSync(ttSkillPath), 'Missing trendtrack-swipe-clone-1to1 SKILL.md')
+const ttSkillText = fs.readFileSync(ttSkillPath, 'utf8')
+assert.ok(!ttSkillText.includes('\u2014') && !ttSkillText.includes('\u2013'), 'trendtrack-swipe-clone-1to1 SKILL.md must not contain em/en dashes')
+for (const wfId of ['google-flow-media', 'research-to-action', 'daily-meta-shopify-ops', 'pure-code-video-opuscar', 'gemini-web-deep-research', 'meta-ads-evaluate', 'deep-research-learning-doc', 'trendtrack-swipe-clone-1to1']) {
   const raw = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'workflows', wfId, 'workflow.json'), 'utf8'))
   const res = wfCompiler.compileWorkflowBlueprint(raw)
   assert.equal(res.ok, true, `Starter workflow ${wfId} failed compile`)
@@ -785,6 +793,7 @@ try {
   await fsp.cp(path.join(ROOT_DIR, 'workflows', 'gemini-web-deep-research'), path.join(mcpRootTmp, 'workflows', 'gemini-web-deep-research'), { recursive: true })
   await fsp.cp(path.join(ROOT_DIR, 'workflows', 'daily-meta-shopify-ops'), path.join(mcpRootTmp, 'workflows', 'daily-meta-shopify-ops'), { recursive: true })
   await fsp.cp(path.join(ROOT_DIR, 'workflows', 'meta-ads-evaluate'), path.join(mcpRootTmp, 'workflows', 'meta-ads-evaluate'), { recursive: true })
+  await fsp.cp(path.join(ROOT_DIR, 'workflows', 'deep-research-learning-doc'), path.join(mcpRootTmp, 'workflows', 'deep-research-learning-doc'), { recursive: true })
 
   mcpChild = spawn(process.execPath, [path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'mcp-server.mjs')], {
     cwd: mcpOutTmp,
@@ -1028,7 +1037,75 @@ try {
   const meDone = await callMcpTool('workflow_step_complete', { workflowId: 'meta-ads-evaluate', runId: meStart.runId, nodeId: 'deliver-meta-calls', summary: 'Delivered scorecard', cwd: mcpOutTmp })
   assert.equal(meDone.status, 'completed')
 
-  console.log('  OK: Stdio MCP server (7 tools, blueprint resources, cross-workspace discovery, validator retry, report_only & approval pause) passed')
+  // Section 4c (inside MCP): deep-research-learning-doc 3-lane parallel session + validator retry isolation
+  const ldDateMcp = '2026-12-30'
+  const ldSlugMcp = 'mcp-ld'
+  const ldDirMcp = path.join(mcpOutTmp, 'outputs', 'learning-docs', `${ldDateMcp}-${ldSlugMcp}`)
+  await fsp.mkdir(ldDirMcp, { recursive: true })
+  const makeRevBlock = (idx, asin, stars, quote) =>
+    `### [REV-${String(idx).padStart(2, '0')}] | ASIN: ${asin} | ${stars} star | Date: 2026-10-12\n**URL:** https://www.amazon.com/dp/${asin}\n**Title:** Buyer note ${idx}\n> ${quote}\n`
+  const makeQaBlock = (idx, asin) =>
+    `### [QA-${String(idx).padStart(2, '0')}] | ASIN: ${asin} | Date: 2026-10-01\n**URL:** https://www.amazon.com/dp/${asin}\n**Question:** Does this handle compact storage easily for daily use ${idx}?\n> Yes, it folds flat and fits neatly inside a drawer or tote bag.\n`
+  const makeRedBlock = (idx) =>
+    `### [RED-${String(idx).padStart(2, '0')}] | r/BuyItForLife | Date: 2026-10-05 | Upvotes: ${10 + idx}\n**URL:** https://www.reddit.com/r/BuyItForLife/comments/abc${idx}/sample_thread/\n> Honest buyer feedback number ${idx} explaining why compact durability matters daily.\n`
+  const asinsSample = ['B000000001', 'B000000002', 'B000000003']
+  const amazonSample = [
+    ...Array.from({ length: 15 }, (_, i) => makeRevBlock(i + 1, asinsSample[i % 3], 5, 'Compact sturdy build that fits in a kitchen drawer and handles daily use reliably.')),
+    ...Array.from({ length: 8 }, (_, i) => makeRevBlock(i + 16, asinsSample[i % 3], 2, 'Smaller than expected and the charging cord felt short out of the box.')),
+    ...Array.from({ length: 8 }, (_, i) => makeQaBlock(i + 1, asinsSample[i % 3])),
+  ].join('\n')
+  const redditSample = Array.from({ length: 10 }, (_, i) => makeRedBlock(i + 1)).join('\n')
+  await fsp.writeFile(path.join(ldDirMcp, 'scope.json'), JSON.stringify({ topic: 'Demo compact gear', mode: 'full', keywords: ['compact', 'nonexistenthabit'] }), 'utf8')
+  await fsp.writeFile(path.join(ldDirMcp, 'raw-gemini-report.md'), validRawMd, 'utf8')
+  await fsp.writeFile(path.join(ldDirMcp, 'sources.json'), validSourcesJson, 'utf8')
+  await fsp.writeFile(path.join(ldDirMcp, 'AMAZON_REVIEWS_RAW.md'), amazonSample, 'utf8')
+  await fsp.writeFile(path.join(ldDirMcp, 'REDDIT_THREADS_RAW.md'), redditSample, 'utf8')
+  runNodeScriptOrExit(path.join(mcpRootTmp, 'workflows', 'deep-research-learning-doc', 'build-voc-report.mjs'), ['--dir', ldDirMcp], { stdio: 'ignore' })
+
+  const ldWords = (n) => Array.from({ length: n }, (_, i) => `verifiedword${i}`).join(' ')
+  const validLearningDoc = [
+    '# Agent Learning Document',
+    '',
+    `## Executive Brief\n\n${ldWords(90)} grounded in [REV-01], [REV-16], and [SRC-01].`,
+    '',
+    `## Verified Buyer Voice\n\n${ldWords(90)} quoting [REV-02], [REV-03], and [RED-01].`,
+    '',
+    `## Buyer Avatars\n\n${ldWords(90)} supported by [RED-02] and [SRC-02].`,
+    '',
+    `## Objections\n\n${ldWords(90)} citing [REV-17], [QA-01], and [QA-02].`,
+    '',
+    `## Creative Angles\n\n${ldWords(90)} backed by [SRC-03] and [RED-03].`,
+    '',
+    `## Agent Quick-Reference\n\n${ldWords(90)} confirming pruned assumption checks.`,
+    '',
+  ].join('\n')
+
+  const ldStart = await callMcpTool('workflow_run_start', {
+    workflowId: 'deep-research-learning-doc',
+    task: 'Build receipt-backed learning doc',
+    vars: { date: ldDateMcp, slug: ldSlugMcp },
+    cwd: mcpOutTmp,
+  })
+  const ldAfterScope = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'research-scope', summary: 'Scope locked', cwd: mcpOutTmp })
+  assert.equal(ldAfterScope.activeSteps.length, 3, 'Stage 2 of deep-research-learning-doc must expose 3 parallel lanes')
+  await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'lane-gemini-deep', summary: 'Gemini report saved', cwd: mcpOutTmp })
+  await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'lane-amazon-voc', summary: 'Amazon receipts saved', cwd: mcpOutTmp })
+  await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'lane-reddit-voc', summary: 'Reddit receipts saved', cwd: mcpOutTmp })
+  const ldAfterIdx = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'build-voc-index', summary: 'Evidence index built', cwd: mcpOutTmp })
+  assert.equal(ldAfterIdx.activeSteps[0].nodeId, 'synthesize-learning-doc')
+
+  await fsp.writeFile(path.join(ldDirMcp, 'LEARNING_DOC.md'), '# Incomplete\n\nCiting fake [REV-99].\n', 'utf8')
+  const ldBad = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'synthesize-learning-doc', summary: 'Initial draft', cwd: mcpOutTmp })
+  assert.equal(ldBad.status, 'retry_required', 'Validator must fail on hallucinated [REV-99] and missing sections')
+  assert.equal(ldBad.activeSteps[0].nodeId, 'synthesize-learning-doc', 'Retry must target synthesize-learning-doc only')
+
+  await fsp.writeFile(path.join(ldDirMcp, 'LEARNING_DOC.md'), validLearningDoc, 'utf8')
+  const ldFixed = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'synthesize-learning-doc', summary: 'Fixed learning doc', cwd: mcpOutTmp })
+  assert.equal(ldFixed.activeSteps[0].nodeId, 'deliver-learning-doc')
+  const ldDone = await callMcpTool('workflow_step_complete', { workflowId: 'deep-research-learning-doc', runId: ldStart.runId, nodeId: 'deliver-learning-doc', summary: 'Delivered learning doc', cwd: mcpOutTmp })
+  assert.equal(ldDone.status, 'completed')
+
+  console.log('  OK: Stdio MCP server (12 tools, blueprint resources, cross-workspace discovery, validator retry, report_only & approval pause, 3-lane learning doc) passed')
 } finally {
   if (mcpChild && mcpChild.exitCode === null && mcpChild.signalCode === null) {
     await new Promise((resolve) => {
@@ -1048,6 +1125,228 @@ try {
   await fsp.rm(mcpOutTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   await fsp.rm(mcpRootTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   await fsp.rm(mcpEvolveTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+}
+
+console.log('\n=== 4c. Deep Research Learning Doc (VoC audit + citation validator + dry-run) ===')
+const { buildVocAndEvidenceIndex } = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'workflows', 'deep-research-learning-doc', 'build-voc-report.mjs')).href
+)
+const { validateLearningDoc } = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'workflows', 'deep-research-learning-doc', 'validate-learning-doc.mjs')).href
+)
+const roVoc = buildVocAndEvidenceIndex({
+  dirPath: 'outputs/learning-docs/demo-ro',
+  mode: 'research-only',
+  sourcesJsonText: validSourcesJson,
+  geminiReportText: validRawMd,
+  redditRawText: '### [RED-01] | r/BuyItForLife | Date: 2026-10-05 | Upvotes: 12\n**URL:** https://www.reddit.com/r/BuyItForLife/comments/xyz1/demo/\n> Real customer note mentioning finding0 inside lived experience.\n',
+  keywords: ['finding0', 'missingtermxyz'],
+})
+assert.equal(roVoc.ok, true, `research-only VoC index should pass: ${roVoc.evidenceIndex.gateFailures.join('; ')}`)
+assert.deepEqual(roVoc.evidenceIndex.zeroMentionKeywords, ['missingtermxyz'])
+
+const incompleteFull = buildVocAndEvidenceIndex({
+  dirPath: 'outputs/learning-docs/demo-fail',
+  mode: 'full',
+  amazonRawText: '### [REV-01] | ASIN: B000000001 | 5 star | Date: 2026-10-01\n**URL:** https://www.amazon.com/dp/B000000001\n> Short valid review text here.\n',
+  sourcesJsonText: validSourcesJson,
+})
+assert.equal(incompleteFull.ok, false, 'Incomplete full-mode receipts must fail gate')
+assert.ok(incompleteFull.evidenceIndex.gateFailures.length >= 4)
+
+const badLdRes = validateLearningDoc({
+  dirPath: 'outputs/learning-docs/bad',
+  evidenceIndexText: JSON.stringify(roVoc.evidenceIndex),
+  vocReportText: roVoc.vocReportMarkdown,
+  learningDocText: '# Bad \u2014 Doc\n\nFake [REV-99] and token shpat_1234567890abcdef.\n',
+})
+assert.equal(badLdRes.ok, false)
+assert.ok(badLdRes.errors.some((e) => e.includes('REV-99')))
+assert.ok(badLdRes.errors.some((e) => e.includes('em dash or en dash')))
+assert.ok(badLdRes.errors.some((e) => e.includes('Shopify token')))
+assert.ok(badLdRes.errors.some((e) => e.includes('missing required section heading')))
+
+const ldDry = runNodeScriptOrExit(
+  path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'run-pipeline.mjs'),
+  ['deep-research-learning-doc', '--dry-run'],
+  { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' },
+)
+assert.ok(ldDry.stdout.includes('PARALLEL Promise.all x3'), 'CLI dry-run must show 3 parallel research lanes')
+assert.ok(ldDry.stdout.includes('validate-learning-doc.mjs'))
+console.log('  OK: Deep Research Learning Doc VoC index, citation gate, and 3-lane parallel dry-run passed')
+
+console.log('\n=== 4d. TrendTrack Swipe Dissection & 1:1 Clone (Real FFmpeg + validator + Evolve .py) ===')
+const { validateSwipeCloneDir, validateSwipeClonePayload } = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'workflows', 'trendtrack-swipe-clone-1to1', 'validate-swipe-clone.mjs')).href
+)
+const ttEvolveMod = await import(
+  pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'evolve.js')).href
+)
+const ttAssets = ttEvolveMod.inspectWorkflowAssets(ROOT_DIR, 'trendtrack-swipe-clone-1to1')
+for (const expectedAsset of ['dissect-swipe.py', 'validate-swipe-clone.mjs', 'workflow.json', 'BLUEPRINT.md', 'trendtrack-swipe-clone-1to1/SKILL.md']) {
+  assert.ok(ttAssets.assets.some((a) => a.label === expectedAsset), `Missing Evolve asset: ${expectedAsset}`)
+}
+
+const ttTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-tt-'))
+const ttEvoTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-tt-evo-'))
+try {
+  const synthMp4 = path.join(ttTmp, 'original.mp4')
+  const ffProbeCheck = await new Promise((resolve) => {
+    const p = spawn('ffmpeg', ['-version'], { stdio: 'ignore', windowsHide: true })
+    p.on('error', () => resolve(false))
+    p.on('close', (code) => resolve(code === 0))
+  })
+  if (ffProbeCheck) {
+    // Build a real 4s 2-cut MP4: 2s blue + 440Hz tone, 2s red + 660Hz tone
+    await new Promise((resolve, reject) => {
+      const p = spawn(
+        'ffmpeg',
+        [
+          '-y', '-v', 'error',
+          '-f', 'lavfi', '-i', 'color=c=blue:s=360x640:r=24:d=2',
+          '-f', 'lavfi', '-i', 'sine=f=440:d=2',
+          '-f', 'lavfi', '-i', 'color=c=red:s=360x640:r=24:d=2',
+          '-f', 'lavfi', '-i', 'sine=f=660:d=2',
+          '-filter_complex', '[0:v][1:a][2:v][3:a]concat=n=2:v=1:a=1[v][a]',
+          '-map', '[v]', '-map', '[a]',
+          '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+          synthMp4,
+        ],
+        { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+      )
+      let errBuf = ''
+      p.stderr.on('data', (d) => { errBuf += String(d) })
+      p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg synth failed (${code}): ${errBuf}`))))
+    })
+    const sourceMeta = {
+      source: 'trendtrack',
+      brand: 'Demo Scaling Brand',
+      lane: 'evergreen',
+      rank: 'Top 2%',
+      reuse: 12,
+      ageDays: 84,
+      capturedAt: '2026-12-30',
+      transferabilityPass: true,
+    }
+    const sourceJsonPath = path.join(ttTmp, 'source.json')
+    await fsp.writeFile(sourceJsonPath, JSON.stringify(sourceMeta, null, 2), 'utf8')
+    const dissectDir = path.join(ttTmp, 'dissection')
+    await new Promise((resolve, reject) => {
+      const p = spawn(
+        'python',
+        [
+          path.join(ROOT_DIR, 'workflows', 'trendtrack-swipe-clone-1to1', 'dissect-swipe.py'),
+          'dissect', synthMp4, '--source-json', sourceJsonPath, '--skip-whisper', '--out-dir', dissectDir,
+        ],
+        { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+      )
+      let outBuf = ''
+      let errBuf = ''
+      p.stdout.on('data', (d) => { outBuf += String(d) })
+      p.stderr.on('data', (d) => { errBuf += String(d) })
+      p.on('close', (code) => (code === 0 ? resolve(outBuf) : reject(new Error(`dissect-swipe.py failed (${code}): ${errBuf}`))))
+    })
+    const bp = JSON.parse(await fsp.readFile(path.join(dissectDir, 'blueprint.json'), 'utf8'))
+    assert.ok(bp.cuts.length >= 2, `Expected >= 2 detected cuts on blue->red synthetic video (got ${bp.cuts.length})`)
+    const sheetBuf = await fsp.readFile(path.join(dissectDir, 'SHOT_MAP_SHEET.jpg'))
+    assert.ok(sheetBuf.length >= 1024 && sheetBuf.subarray(0, 3).toString('hex') === 'ffd8ff', 'SHOT_MAP_SHEET.jpg must be a valid JPEG')
+    for (const c of bp.cuts) {
+      assert.ok(fs.existsSync(path.join(dissectDir, c.frame_mid)), `Missing cut mid frame: ${c.frame_mid}`)
+      assert.ok(c.color_stats?.yavg !== null && c.color_stats?.hex, `Missing YAVG/RGB stats on cut ${c.id}`)
+    }
+
+    const planPath = path.join(ttTmp, 'CLONE_1TO1_PLAN.md')
+    await new Promise((resolve, reject) => {
+      const p = spawn(
+        'python',
+        [
+          path.join(ROOT_DIR, 'workflows', 'trendtrack-swipe-clone-1to1', 'dissect-swipe.py'),
+          'init-swap', path.join(dissectDir, 'blueprint.json'), '--out', planPath, '--slug', 'demo-swap',
+        ],
+        { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+      )
+      let errBuf = ''
+      p.stderr.on('data', (d) => { errBuf += String(d) })
+      p.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`init-swap failed (${code}): ${errBuf}`))))
+    })
+    assert.ok(fs.existsSync(path.join(ttTmp, 'SWIPE_SOURCE.json')))
+
+    const filler = (n) => Array.from({ length: n }, (_, i) => `detail${i}`).join(' ')
+    const fullDissectionMd = [
+      '# Full 6-Layer Forensic Dissection',
+      `## Layer 1: Script, Dialogue & Retention Loop\n\n${filler(45)}`,
+      `## Layer 2: Shot-by-Shot Camera, Framing & Layout\n\n${filler(45)}`,
+      `## Layer 3: Lighting, Color Palette & Contrast\n\n${filler(45)}`,
+      `## Layer 4: Visual Metaphors, Scale Analogies & Proof\n\n${filler(45)}`,
+      `## Layer 5: Audio, Voice, Silence & SFX\n\n${filler(45)}`,
+      `## Layer 6: Captions & On-Screen Hierarchy\n\n${filler(45)}`,
+    ].join('\n\n')
+    await fsp.writeFile(path.join(ttTmp, 'FULL_DISSECTION.md'), fullDissectionMd, 'utf8')
+
+    const cutRows = bp.cuts.map((c) => `| \`${c.id}\` | \`${c.beat_role}\` | \`${c.dur_s}s\` | \`~${c.word_count}w\` | silent ref | Natural spoken swap line for ${c.id} | Crisp matching camera move for ${c.id} |`).join('\n')
+    const validPlanMd = [
+      '# 1:1 Clone Plan - demo-swap',
+      `## Goal Lock\n\n${filler(210)}`,
+      '## Cut-by-Cut 1:1 Clone Table',
+      '| Cut | Role | Dur | Word Budget | Original Line | Adapted Line | Visual / Shot Direction |',
+      '| :--- | :--- | :---: | :---: | :--- | :--- | :--- |',
+      cutRows,
+    ].join('\n\n')
+    await fsp.writeFile(planPath, validPlanMd, 'utf8')
+
+    const validTtRes = validateSwipeCloneDir(ttTmp)
+    assert.equal(validTtRes.ok, true, `Valid swipe clone failed: ${validTtRes.errors.join('; ')}`)
+
+    const badTtRes = validateSwipeClonePayload({
+      dirPath: ttTmp,
+      sourceJsonText: JSON.stringify({ brand: 'Demo', capturedAt: '2026-12-30', transferabilityPass: false }),
+      blueprintJsonText: await fsp.readFile(path.join(dissectDir, 'blueprint.json'), 'utf8'),
+      shotMapHeaderHex: 'deadbeef',
+      shotMapBytes: 2048,
+      missingCutFrames: [],
+      fullDissectionText: '# Incomplete\n\n[watch original + fill] \u2014 short.',
+      clonePlanText: '# Plan\n\n## Goal Lock\n\nMissing cut rows.\n| `C01` | `HOOK` | `2.0s` | `~0w` | ref | line | shot |',
+    })
+    assert.equal(badTtRes.ok, false)
+    assert.ok(badTtRes.errors.some((e) => e.includes('transferabilityPass')))
+    assert.ok(badTtRes.errors.some((e) => e.includes('JPEG magic')))
+    assert.ok(badTtRes.errors.some((e) => e.includes('watch original + fill')))
+    assert.ok(badTtRes.errors.some((e) => e.includes('em dash or en dash')))
+    assert.ok(badTtRes.errors.some((e) => e.includes('missing cut parity row')))
+  }
+
+  // Test Evolve .py syntax check (valid passes, broken syntax throws)
+  const pyWfDir = path.join(ttTmp, 'workflows', 'py-evo-test')
+  await fsp.mkdir(pyWfDir, { recursive: true })
+  const pyCopy = path.join(pyWfDir, 'dissect-copy.py')
+  const origPy = await fsp.readFile(path.join(ROOT_DIR, 'workflows', 'trendtrack-swipe-clone-1to1', 'dissect-swipe.py'), 'utf8')
+  await fsp.writeFile(pyCopy, origPy, 'utf8')
+  const pySnap = ttEvolveMod.createEvolutionSnapshot({
+    filePath: pyCopy,
+    reason: 'Verify python compile check',
+    workflowId: 'trendtrack-swipe-clone-1to1',
+    rootHint: ttTmp,
+    stateDir: ttEvoTmp,
+  })
+  await fsp.writeFile(pyCopy, 'def broken(:\n  pass\n', 'utf8')
+  assert.throws(
+    () => ttEvolveMod.verifyEvolution({ evoId: pySnap.id, evidence: 'should fail', rootHint: ttTmp, stateDir: ttEvoTmp }),
+    /Python syntax check failed/i,
+  )
+  await fsp.writeFile(pyCopy, origPy + '\n# verified comment\n', 'utf8')
+  const pyVer = ttEvolveMod.verifyEvolution({ evoId: pySnap.id, evidence: 'py_compile passed', rootHint: ttTmp, stateDir: ttEvoTmp })
+  assert.equal(pyVer.evolution.status, 'verified')
+
+  const ttDry = runNodeScriptOrExit(
+    path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'run-pipeline.mjs'),
+    ['trendtrack-swipe-clone-1to1', '--dry-run'],
+    { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' },
+  )
+  assert.ok(ttDry.stdout.includes('validate-swipe-clone.mjs'))
+  console.log('  OK: Real FFmpeg 2-cut dissection, SHOT_MAP_SHEET.jpg, init-swap, validator, Evolve .py compile check, and dry-run passed')
+} finally {
+  await fsp.rm(ttTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  await fsp.rm(ttEvoTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 }
 
 console.log('\n=== 5. ecom-dsh-antigravity verification (CLI + native ACP) ===')
@@ -1429,7 +1728,7 @@ for (const entry of npmEntries) {
 }
 
 console.log('\n=== 10. UTF-8 em/en dash scan (ALL tracked files including README.md) ===')
-const SCAN_EXTS = new Set(['.js', '.mjs', '.cjs', '.json', '.yml', '.yaml', '.md', '.svg', '.css'])
+const SCAN_EXTS = new Set(['.js', '.mjs', '.cjs', '.py', '.json', '.yml', '.yaml', '.md', '.svg', '.css'])
 const SKIP_DIRS = new Set(['node_modules', '.git', '.pnpm'])
 const dashHits = []
 function walk(dir) {
