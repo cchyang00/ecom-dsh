@@ -962,6 +962,14 @@ window.__ModuleLoader__.load({
         const [newName, setNewName] = React.useState('')
         const [showMcpModal, setShowMcpModal] = React.useState(false)
         const [mcpInfo, setMcpInfo] = React.useState(null)
+        const [evolveData, setEvolveData] = React.useState(null)
+        const [evolveBusy, setEvolveBusy] = React.useState(false)
+        const [viewedAsset, setViewedAsset] = React.useState(null)
+        const [logKind, setLogKind] = React.useState('owner')
+        const [logVerdict, setLogVerdict] = React.useState('fail')
+        const [logIssue, setLogIssue] = React.useState('')
+        const [logNote, setLogNote] = React.useState('')
+        const [showLogForm, setShowLogForm] = React.useState(false)
         const [toast, setToast] = React.useState('')
         const [busy, setBusy] = React.useState(false)
         const [pan, setPan] = React.useState({ x: 36, y: 50 })
@@ -1332,6 +1340,111 @@ window.__ModuleLoader__.load({
           return () => clearInterval(timer)
         }, [current, activeRunId, activeRun, loadRunById])
 
+        const loadEvolveOverview = React.useCallback(async (wfId) => {
+          if (!wfId) {
+            setEvolveData(null)
+            return
+          }
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-workflows', 'evolve.overview', { workflowId: wfId })
+            if (res && res.ok && res.value) {
+              setEvolveData(res.value)
+            }
+          } catch {
+            // keep last view quietly
+          }
+        }, [])
+
+        React.useEffect(() => {
+          if (!current || !current.id) return
+          setViewedAsset(null)
+          void loadEvolveOverview(current.id)
+        }, [current && current.id, loadEvolveOverview])
+
+        const handleViewAsset = async (asset) => {
+          if (!asset || !asset.path) return
+          if (viewedAsset && viewedAsset.path === asset.path) {
+            setViewedAsset(null)
+            return
+          }
+          setEvolveBusy(true)
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-workflows', 'evolve.readAsset', { filePath: asset.path })
+            if (res && res.ok && res.value) {
+              setViewedAsset({ ...res.value, label: asset.label, kind: asset.kind })
+            } else {
+              notify((res && res.error && res.error.message) || 'Could not open file')
+            }
+          } finally {
+            setEvolveBusy(false)
+          }
+        }
+
+        const handleQuickLogOutcome = async () => {
+          if (!current || !logNote.trim()) return
+          setEvolveBusy(true)
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-workflows', 'evolve.logOutcome', {
+              kind: logKind,
+              verdict: logVerdict,
+              workflowId: current.id,
+              skill: current.id,
+              issue: logIssue.trim(),
+              caseId: 'ui-' + Date.now(),
+              note: logNote.trim(),
+            })
+            if (res && res.ok) {
+              setLogIssue('')
+              setLogNote('')
+              setShowLogForm(false)
+              await loadEvolveOverview(current.id)
+              notify('Logged outcome to Evolve ledger')
+            } else {
+              notify((res && res.error && res.error.message) || 'Could not log outcome')
+            }
+          } finally {
+            setEvolveBusy(false)
+          }
+        }
+
+        const handleRollbackEvo = async (evoId) => {
+          if (!current || !evoId) return
+          setEvolveBusy(true)
+          try {
+            const res = await ctx.connection.rpc.call('/ecom-workflows', 'evolve.rollback', {
+              evoId,
+              reason: 'Rolled back from Workflows Evolve tab.',
+            })
+            if (res && res.ok) {
+              await loadEvolveOverview(current.id)
+              await loadWorkflowById(current.id)
+              notify('Rolled back ' + evoId)
+            } else {
+              notify((res && res.error && res.error.message) || 'Rollback failed')
+            }
+          } finally {
+            setEvolveBusy(false)
+          }
+        }
+
+        const handleFixIssueInChat = (item) => {
+          if (!current || !item) return
+          const prompt = [
+            'Use the `self-improve` skill to fix repeat issue `' + item.issue + '` on workflow `' + current.id + '` (' + item.count + ' independent cases).',
+            'Outcome IDs to close after verifying: ' + (item.outcomeIds || []).join(', '),
+            'Latest failure note: ' + (item.latestNote || '(see evolve_digest)'),
+            '1. Call `evolve_digest({ workflowId: "' + current.id + '" })`.',
+            '2. Call `evolve_snapshot` on the target workflow, skill, or validator script BEFORE editing.',
+            '3. Apply one surgical fix and re-run the affected validator script/test.',
+            '4. Call `evolve_verify` with your exact test evidence (or `evolve_rollback` on regression).',
+          ].join('\n')
+          ctx.uiWorkspace.startSession(undefined, {
+            agentPreset: 'standard',
+            prompt,
+            whenDraftExists: 'replace',
+          })
+        }
+
         const handleOpenMcp = async () => {
           setShowMcpModal(true)
           try {
@@ -1546,6 +1659,21 @@ window.__ModuleLoader__.load({
                     onClick: () => setViewMode('blueprint'),
                   },
                   'Blueprint Doc',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'ew-seg-btn' + (viewMode === 'evolve' ? ' ew-seg-btn-on' : ''),
+                    onClick: () => {
+                      setViewMode('evolve')
+                      if (current && current.id) void loadEvolveOverview(current.id)
+                    },
+                  },
+                  'Evolve' +
+                    (evolveData && evolveData.digest && evolveData.digest.reviewItems && evolveData.digest.reviewItems.length > 0
+                      ? ' (' + evolveData.digest.reviewItems.length + ')'
+                      : ''),
                 ),
               ),
               h('button', { type: 'button', className: 'ew-btn', onClick: () => setShowNewModal(true) }, '+ New'),
@@ -1865,6 +1993,210 @@ window.__ModuleLoader__.load({
                     ),
                   ),
                 )
+              : viewMode === 'evolve' && current
+                ? h(
+                    'div',
+                    { className: 'ew-doc-wrap' },
+                    h(
+                      'div',
+                      { className: 'ew-doc-inner' },
+                      h(
+                        'div',
+                        { className: 'ew-doc-card' },
+                        h(
+                          'div',
+                          { className: 'ew-row', style: { justifyContent: 'space-between' } },
+                          h(
+                            'div',
+                            null,
+                            h('div', { style: { fontSize: 19, fontWeight: 750 } }, 'Skills, Scripts & Recursive Evolve'),
+                            h(
+                              'div',
+                              { style: { fontSize: 12.2, color: 'var(--dsw-alias-label-secondary, #64748b)', marginTop: 4 } },
+                              'Inspect every SKILL.md and validator script for ' + current.name + ', track repeat failures automatically, and roll back any change in 1 click.',
+                            ),
+                          ),
+                          h(
+                            'div',
+                            { className: 'ew-row' },
+                            h('button', { type: 'button', className: 'ew-btn', disabled: evolveBusy, onClick: () => setShowLogForm(!showLogForm) }, showLogForm ? 'Hide Form' : 'Log Outcome'),
+                            h('button', { type: 'button', className: 'ew-btn', disabled: evolveBusy, onClick: () => void loadEvolveOverview(current.id) }, 'Refresh'),
+                          ),
+                        ),
+                        h(
+                          'div',
+                          { className: 'ew-row', style: { gap: 8, marginTop: 10 } },
+                          h('span', { className: 'ew-sp' }, ((evolveData && evolveData.assets && evolveData.assets.length) || 0) + ' Attached File(s)'),
+                          h(
+                            'span',
+                            { className: 'ew-sp ' + (evolveData && evolveData.digest && evolveData.digest.reviewItems && evolveData.digest.reviewItems.length > 0 ? 'ew-sp-rule' : '') },
+                            ((evolveData && evolveData.digest && evolveData.digest.reviewItems && evolveData.digest.reviewItems.length) || 0) + ' Repeat Issue(s)',
+                          ),
+                          h('span', { className: 'ew-sp' }, ((evolveData && evolveData.digest && evolveData.digest.totalOutcomes) || 0) + ' Outcome(s)'),
+                          h('span', { className: 'ew-sp ew-sp-accent' }, ((evolveData && evolveData.evolutions && evolveData.evolutions.length) || 0) + ' Evolution(s)'),
+                        ),
+                        showLogForm
+                          ? h(
+                              'div',
+                              { style: { marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08))', display: 'flex', flexDirection: 'column', gap: 8 } },
+                              h(
+                                'div',
+                                { className: 'ew-row' },
+                                h(
+                                  'select',
+                                  { className: 'ew-select', style: { width: 'auto', minWidth: 130 }, value: logVerdict, onChange: (e) => setLogVerdict(e.target.value) },
+                                  h('option', { value: 'fail' }, 'Verdict: Fail'),
+                                  h('option', { value: 'win' }, 'Verdict: Win'),
+                                  h('option', { value: 'fix' }, 'Verdict: Fix'),
+                                ),
+                                h(
+                                  'select',
+                                  { className: 'ew-select', style: { width: 'auto', minWidth: 140 }, value: logKind, onChange: (e) => setLogKind(e.target.value) },
+                                  h('option', { value: 'owner' }, 'Kind: Owner'),
+                                  h('option', { value: 'ad' }, 'Kind: Ad Result'),
+                                  h('option', { value: 'validator' }, 'Kind: Validator'),
+                                  h('option', { value: 'qa' }, 'Kind: QA'),
+                                  h('option', { value: 'script' }, 'Kind: Script'),
+                                  h('option', { value: 'research' }, 'Kind: Research'),
+                                ),
+                                h('input', {
+                                  className: 'ew-input',
+                                  style: { flex: 1, minWidth: 160 },
+                                  placeholder: 'Issue slug (e.g. missing-last3d-window)',
+                                  value: logIssue,
+                                  onChange: (e) => setLogIssue(e.target.value),
+                                }),
+                              ),
+                              h('textarea', {
+                                className: 'ew-textarea',
+                                rows: 2,
+                                placeholder: 'Short evidence note (zero secrets or tokens)...',
+                                value: logNote,
+                                onChange: (e) => setLogNote(e.target.value),
+                              }),
+                              h(
+                                'div',
+                                { className: 'ew-row', style: { justifyContent: 'flex-end' } },
+                                h('button', { type: 'button', className: 'ew-btn ew-btn-primary ew-btn-sm', disabled: evolveBusy || !logNote.trim(), onClick: handleQuickLogOutcome }, 'Save Outcome'),
+                              ),
+                            )
+                          : null,
+                      ),
+                      h(
+                        'div',
+                        { className: 'ew-doc-card' },
+                        h('div', { className: 'ew-label' }, 'Attached Skills, Scripts & Blueprints'),
+                        h(
+                          'div',
+                          { style: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 } },
+                          (evolveData && evolveData.assets && evolveData.assets.length > 0)
+                            ? evolveData.assets.map((asset) =>
+                                h(
+                                  'div',
+                                  { key: asset.path, className: 'ew-link-row', style: { justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px' } },
+                                  h(
+                                    'div',
+                                    { style: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } },
+                                    h('span', { className: 'ew-sp' }, asset.kind.toUpperCase()),
+                                    h('span', { style: { fontWeight: 650, fontSize: 12.2 } }, asset.label),
+                                    h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, asset.relPath + ' · ' + Math.max(1, Math.round(asset.bytes / 1024)) + ' KB'),
+                                  ),
+                                  h(
+                                    'button',
+                                    { type: 'button', className: 'ew-btn ew-btn-sm' + (viewedAsset && viewedAsset.path === asset.path ? ' ew-btn-primary' : ''), disabled: evolveBusy, onClick: () => void handleViewAsset(asset) },
+                                    viewedAsset && viewedAsset.path === asset.path ? 'Close' : 'View',
+                                  ),
+                                ),
+                              )
+                            : h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary, #64748b)' } }, 'Loading attached files...'),
+                        ),
+                        viewedAsset
+                          ? h(
+                              'div',
+                              { style: { marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--dsw-alias-border-l1, rgba(0,0,0,0.08))' } },
+                              h(
+                                'div',
+                                { className: 'ew-row', style: { justifyContent: 'space-between', marginBottom: 6 } },
+                                h('span', { className: 'ew-code' }, viewedAsset.relLabel || viewedAsset.label),
+                                h('button', { type: 'button', className: 'ew-btn ew-btn-sm', onClick: () => setViewedAsset(null) }, 'Close Viewer'),
+                              ),
+                              h('pre', { className: 'ew-pre', style: { maxHeight: 380, overflow: 'auto', fontSize: 11.2 } }, viewedAsset.content || ''),
+                            )
+                          : null,
+                      ),
+                      h(
+                        'div',
+                        { className: 'ew-doc-card' },
+                        h('div', { className: 'ew-label' }, 'Open Repeat Issues (2+ Independent Cases)'),
+                        (evolveData && evolveData.digest && evolveData.digest.reviewItems && evolveData.digest.reviewItems.length > 0)
+                          ? h(
+                              'div',
+                              { style: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 } },
+                              evolveData.digest.reviewItems.map((item) =>
+                                h(
+                                  'div',
+                                  { key: item.workflowId + ':' + item.skill + ':' + item.issue, className: 'ew-doc-step' },
+                                  h(
+                                    'div',
+                                    { className: 'ew-row', style: { justifyContent: 'space-between' } },
+                                    h(
+                                      'div',
+                                      { className: 'ew-row', style: { gap: 6 } },
+                                      h('span', { className: 'ew-sp ew-sp-rule' }, item.count + ' cases'),
+                                      h('strong', { style: { fontSize: 12.8 } }, item.issue),
+                                      item.skill ? h('span', { className: 'ew-code' }, item.skill) : null,
+                                    ),
+                                    h('button', { type: 'button', className: 'ew-btn ew-btn-primary ew-btn-sm', onClick: () => handleFixIssueInChat(item) }, 'Fix in Chat'),
+                                  ),
+                                  item.latestNote ? h('div', { style: { fontSize: 11.8, color: 'var(--dsw-alias-label-secondary, #64748b)', marginTop: 4 } }, item.latestNote) : null,
+                                ),
+                              ),
+                            )
+                          : h(
+                              'div',
+                              { style: { fontSize: 12.2, color: 'var(--dsw-alias-label-secondary, #64748b)', marginTop: 6 } },
+                              'No repeat failures yet. Validator catches from pipeline runs and logged outcomes feed here automatically; when 2+ separate runs hit the same issue, it flags here for a verified upgrade.',
+                            ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'ew-doc-card' },
+                        h('div', { className: 'ew-label' }, 'Evolution History & 1-Click Rollback'),
+                        (evolveData && evolveData.evolutions && evolveData.evolutions.length > 0)
+                          ? h(
+                              'div',
+                              { style: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 } },
+                              evolveData.evolutions.map((evo) =>
+                                h(
+                                  'div',
+                                  { key: evo.id, className: 'ew-doc-step' },
+                                  h(
+                                    'div',
+                                    { className: 'ew-row', style: { justifyContent: 'space-between' } },
+                                    h(
+                                      'div',
+                                      { className: 'ew-row', style: { gap: 6 } },
+                                      h('span', { className: 'ew-sp ' + (evo.status === 'verified' ? 'ew-sp-accent' : evo.status === 'rolled_back' ? '' : 'ew-sp-rule') }, String(evo.status || 'pending').toUpperCase()),
+                                      h('strong', { style: { fontSize: 12.4 } }, evo.relLabel || evo.filePath),
+                                      h('span', { className: 'ew-code' }, evo.id),
+                                    ),
+                                    evo.status !== 'rolled_back'
+                                      ? h('button', { type: 'button', className: 'ew-btn ew-btn-danger ew-btn-sm', disabled: evolveBusy, onClick: () => void handleRollbackEvo(evo.id) }, 'Rollback')
+                                      : null,
+                                  ),
+                                  h('div', { style: { fontSize: 12, marginTop: 4 } }, evo.reason),
+                                  evo.evidence ? h('div', { style: { fontSize: 11.4, color: 'var(--dsw-alias-label-secondary, #64748b)', marginTop: 3 } }, 'Proof: ' + evo.evidence) : null,
+                                ),
+                              ),
+                            )
+                          : h(
+                              'div',
+                              { style: { fontSize: 12.2, color: 'var(--dsw-alias-label-secondary, #64748b)', marginTop: 6 } },
+                              'No evolution snapshots recorded yet. Agents snapshot workflows, skills, and scripts before editing so every upgrade can be verified or rolled back in 1 click.',
+                            ),
+                      ),
+                    ),
+                  )
               : h(
                   'div',
                   {

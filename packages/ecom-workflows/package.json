@@ -1,6 +1,6 @@
 {
   "name": "ecom-dsh-workflows",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "type": "module",
   "author": "cchyang00",
   "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-workflows",
@@ -12,6 +12,7 @@
     "./store": "./src/store.js",
     "./compiler": "./src/compiler.js",
     "./engine": "./src/engine.js",
+    "./evolve": "./src/evolve.js",
     "./session": "./src/session.js",
     "./mcp": "./src/mcp-server.mjs",
     "./package.json": "./package.json"

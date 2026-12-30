@@ -12,6 +12,7 @@ import {
   MUTATION_NODE_TYPES,
   saveWorkflowRun,
 } from './engine.js'
+import { extractValidatorIssueSlug, logOutcome } from './evolve.js'
 import { getWorkflow, resolveWorkflowRootForId } from './store.js'
 
 function formatActiveStep(workflow, node, run, { retryFeedback = '' } = {}) {
@@ -214,9 +215,26 @@ function advanceSessionFromStage({
 
       if (receipt.ok) {
         ns.status = 'passed'
+        const prevIssue = ns.lastFailIssue || ''
+        ns.lastFailIssue = ''
         ns.error = ''
         ns.summary = `Validator PASS (exit 0): ${receipt.command}`
         logEvent(run, `VALIDATOR PASS: ${valNode.title} (attempt ${ns.attempts})`, valNode.id)
+        if (prevIssue && !run.disableAutoEvolveLog) {
+          try {
+            logOutcome({
+              kind: 'validator',
+              verdict: 'fix',
+              workflowId: workflow.id,
+              skill: valNode.id,
+              issue: prevIssue,
+              caseId: run.runId,
+              note: `Passed on retry attempt ${ns.attempts}.`,
+            })
+          } catch {
+            // non-fatal evolve logging
+          }
+        }
         continue
       }
 
@@ -230,7 +248,24 @@ function advanceSessionFromStage({
         .join('\n')
       ns.error = errText.slice(0, 4000)
       ns.summary = `Validator FAIL (exit ${receipt.exitCode}) on attempt ${ns.attempts}`
+      const issueSlug = extractValidatorIssueSlug(valNode.id, errText)
+      ns.lastFailIssue = issueSlug
       logEvent(run, `VALIDATOR FAIL: ${valNode.title} (attempt ${ns.attempts}, exit ${receipt.exitCode})`, valNode.id)
+      if (!run.disableAutoEvolveLog) {
+        try {
+          logOutcome({
+            kind: 'validator',
+            verdict: 'fail',
+            workflowId: workflow.id,
+            skill: valNode.id,
+            issue: issueSlug,
+            caseId: run.runId,
+            note: errText.slice(0, 320),
+          })
+        } catch {
+          // non-fatal evolve logging
+        }
+      }
 
       if (ns.attempts <= run.maxValidatorRetries) {
         ns.status = 'retrying'

@@ -2,6 +2,13 @@ import path from 'node:path'
 import readline from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import {
+  computeOutcomeDigest,
+  createEvolutionSnapshot,
+  logOutcome,
+  rollbackEvolution,
+  verifyEvolution,
+} from './evolve.js'
+import {
   getWorkflowRun,
   listWorkflowRuns,
 } from './engine.js'
@@ -19,7 +26,7 @@ import {
 } from './store.js'
 
 const SERVER_NAME = 'ecom-workflows'
-const SERVER_VERSION = '0.5.1'
+const SERVER_VERSION = '0.6.0'
 const DEFAULT_PROTOCOL_VERSION = '2024-11-05'
 
 const SERVER_INSTRUCTIONS = [
@@ -28,6 +35,7 @@ const SERVER_INSTRUCTIONS = [
   '2. To run an entire workflow uninterrupted, call workflow_run_start({ workflowId, task, vars, cwd, approvalMode }).',
   '3. Execute the returned activeSteps immediately without pausing or asking check-in questions. After each step, call workflow_step_complete({ workflowId, runId, nodeId, summary, outputFiles }).',
   '4. Validator scripts execute mechanically in Node. If status="retry_required", fix the exact errors and call workflow_step_complete again. Stop ONLY when status is "completed", "failed", "waiting_approval", or a real browser login/2FA/CAPTCHA/quota prompt.',
+  '5. Recursive self-improvement: check repeat failures via evolve_digest, log observed ad/QA/script outcomes via evolve_log_outcome, snapshot before editing any workflow/skill/script via evolve_snapshot, verify after re-testing via evolve_verify, or undo via evolve_rollback.',
 ].join(' ')
 
 const TOOLS = [
@@ -136,6 +144,82 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'evolve_log_outcome',
+    description: 'Log an observed outcome (validator, ad, qa, script, research, or owner) into the recursive self-improvement ledger. Retries sharing a caseId collapse to one case.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['validator', 'ad', 'qa', 'script', 'research', 'owner'], description: 'Evidence category.' },
+        verdict: { type: 'string', enum: ['win', 'fail', 'fix'], description: 'Outcome verdict.' },
+        workflowId: { type: 'string', description: 'Optional workflow slug id.' },
+        skill: { type: 'string', description: 'Optional skill slug or validator node id.' },
+        issue: { type: 'string', description: 'Short stable issue slug so repeat failures cluster cleanly.' },
+        caseId: { type: 'string', description: 'Unique run/ad/example ID so retries do not double count.' },
+        note: { type: 'string', description: 'Short evidence summary (zero secrets).' },
+        metrics: { type: 'object', additionalProperties: true, description: 'Optional numeric metrics (roas, cpa, spend, etc.).' },
+      },
+      required: ['kind', 'verdict', 'note'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'evolve_digest',
+    description: 'Inspect open repeat issues (2+ independent failed cases), recent logged outcomes, and counts for a workflow or skill.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workflowId: { type: 'string', description: 'Optional workflow slug id filter.' },
+        skill: { type: 'string', description: 'Optional skill slug filter.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'evolve_snapshot',
+    description: 'Create a reversible byte backup of a workflow, skill SKILL.md, or validator script BEFORE editing it. Returns evoId for evolve_verify or evolve_rollback.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        filePath: { type: 'string', description: 'Target file path inside workflows/, packages/ecom-*/skills/, or .agents/skills/.' },
+        reason: { type: 'string', description: 'Short root-cause reason for the edit.' },
+        workflowId: { type: 'string', description: 'Optional workflow slug id.' },
+        skill: { type: 'string', description: 'Optional skill slug.' },
+        outcomeIds: { type: 'array', items: { type: 'string' }, description: 'Optional open outcome IDs addressed by this edit.' },
+        cwd: { type: 'string', description: 'Optional workspace directory hint.' },
+      },
+      required: ['filePath', 'reason'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'evolve_verify',
+    description: 'Mark a pending evolution snapshot verified after re-testing. Runs node --check automatically for .js/.mjs files and closes only linked outcomeIds.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        evoId: { type: 'string', description: 'Evolution snapshot ID returned by evolve_snapshot.' },
+        evidence: { type: 'string', description: 'Exact test run and observed passing result.' },
+        cwd: { type: 'string', description: 'Optional workspace directory hint.' },
+      },
+      required: ['evoId', 'evidence'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'evolve_rollback',
+    description: 'Restore the exact original file bytes from a saved evolution snapshot and mark it rolled_back.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        evoId: { type: 'string', description: 'Evolution snapshot ID to restore.' },
+        reason: { type: 'string', description: 'Optional reason for rollback.' },
+        cwd: { type: 'string', description: 'Optional workspace directory hint.' },
+      },
+      required: ['evoId'],
+      additionalProperties: false,
+    },
+  },
 ]
 
 function writeJsonRpc(msg) {
@@ -206,6 +290,48 @@ function handleToolCall(name, rawArgs) {
       nodeId: args.nodeId || '',
       vars: args.vars || {},
       cwd: args.cwd || root,
+    })
+  }
+  if (name === 'evolve_log_outcome') {
+    return logOutcome({
+      kind: args.kind,
+      verdict: args.verdict,
+      workflowId: args.workflowId || '',
+      skill: args.skill || '',
+      issue: args.issue || '',
+      caseId: args.caseId || '',
+      note: args.note || '',
+      metrics: args.metrics || null,
+    })
+  }
+  if (name === 'evolve_digest') {
+    return computeOutcomeDigest({
+      workflowId: args.workflowId || '',
+      skill: args.skill || '',
+    })
+  }
+  if (name === 'evolve_snapshot') {
+    return createEvolutionSnapshot({
+      filePath: args.filePath,
+      reason: args.reason,
+      workflowId: args.workflowId || '',
+      skill: args.skill || '',
+      outcomeIds: Array.isArray(args.outcomeIds) ? args.outcomeIds : [],
+      rootHint: args.cwd || root,
+    })
+  }
+  if (name === 'evolve_verify') {
+    return verifyEvolution({
+      evoId: args.evoId,
+      evidence: args.evidence,
+      rootHint: args.cwd || root,
+    })
+  }
+  if (name === 'evolve_rollback') {
+    return rollbackEvolution({
+      evoId: args.evoId,
+      reason: args.reason || '',
+      rootHint: args.cwd || root,
     })
   }
   throw new Error(`Unknown MCP tool: ${name}`)

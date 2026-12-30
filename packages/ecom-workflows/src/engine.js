@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { compileWorkflowBlueprint, extractNodeCapabilities } from './compiler.js'
+import { extractValidatorIssueSlug, logOutcome } from './evolve.js'
 import { getWorkflow, resolveInside, resolveWorkflowRootForId, sanitizeSlug } from './store.js'
 
 const RUN_ID_RE = /^[a-z0-9][a-z0-9-]{2,80}$/
@@ -565,6 +566,7 @@ async function advancePipeline({ root, workflow, run, startStageIndex, stepExecu
       const ns = run.nodes[valNode.id]
       const cmd = valNode.config.validatorScript
       let passed = false
+      let lastFailIssue = ''
       for (let attempt = 0; attempt <= run.maxValidatorRetries; attempt += 1) {
         ns.status = attempt === 0 ? 'running' : 'retrying'
         ns.attempts = attempt + 1
@@ -585,6 +587,21 @@ async function advancePipeline({ root, workflow, run, startStageIndex, stepExecu
           ns.error = ''
           ns.summary = `Validator PASS (exit 0): ${receipt.command}`
           logEvent(run, `VALIDATOR PASS: ${valNode.title} (attempt ${ns.attempts})`, valNode.id)
+          if (lastFailIssue && !run.disableAutoEvolveLog) {
+            try {
+              logOutcome({
+                kind: 'validator',
+                verdict: 'fix',
+                workflowId: workflow.id,
+                skill: valNode.id,
+                issue: lastFailIssue,
+                caseId: run.runId,
+                note: `Passed on retry attempt ${ns.attempts}.`,
+              })
+            } catch {
+              // non-fatal evolve logging
+            }
+          }
           emit(run)
           passed = true
           break
@@ -601,6 +618,22 @@ async function advancePipeline({ root, workflow, run, startStageIndex, stepExecu
         ns.error = errText.slice(0, 4000)
         ns.summary = `Validator FAIL (exit ${receipt.exitCode}) on attempt ${ns.attempts}`
         logEvent(run, `VALIDATOR FAIL: ${valNode.title} (attempt ${ns.attempts}, exit ${receipt.exitCode})`, valNode.id)
+        lastFailIssue = extractValidatorIssueSlug(valNode.id, errText)
+        if (!run.disableAutoEvolveLog) {
+          try {
+            logOutcome({
+              kind: 'validator',
+              verdict: 'fail',
+              workflowId: workflow.id,
+              skill: valNode.id,
+              issue: lastFailIssue,
+              caseId: run.runId,
+              note: errText.slice(0, 320),
+            })
+          } catch {
+            // non-fatal evolve logging
+          }
+        }
         emit(run)
 
         if (attempt < run.maxValidatorRetries) {

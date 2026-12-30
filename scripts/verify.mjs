@@ -212,6 +212,10 @@ const wfSkillPath = path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'skills', 
 assert.ok(fs.existsSync(wfSkillPath), 'Missing run-workflows SKILL.md')
 const wfSkillText = fs.readFileSync(wfSkillPath, 'utf8')
 assert.ok(!wfSkillText.includes('\u2014') && !wfSkillText.includes('\u2013'), 'run-workflows SKILL.md must not contain em/en dashes')
+const selfImpPath = path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'skills', 'self-improve', 'SKILL.md')
+assert.ok(fs.existsSync(selfImpPath), 'Missing self-improve SKILL.md')
+const selfImpText = fs.readFileSync(selfImpPath, 'utf8')
+assert.ok(!selfImpText.includes('\u2014') && !selfImpText.includes('\u2013'), 'self-improve SKILL.md must not contain em/en dashes')
 assert.ok(wfCompiler.NODE_TYPE_META.codex, 'Workflow compiler must declare codex node')
 const comboCompiled = wfCompiler.compileWorkflowBlueprint({
   id: 'combo-test',
@@ -306,6 +310,9 @@ const wfEngine = await import(
   pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'engine.js')).href
 )
 const engTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-eng-'))
+const engEvoTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-eng-evo-'))
+const prevEvoEnv = process.env.ECOM_WORKFLOWS_EVOLVE_DIR
+process.env.ECOM_WORKFLOWS_EVOLVE_DIR = engEvoTmp
 try {
   const srcOpsDir = path.join(ROOT_DIR, 'workflows', 'daily-meta-shopify-ops')
   const dstOpsDir = path.join(engTmp, 'workflows', 'daily-meta-shopify-ops')
@@ -419,7 +426,10 @@ try {
   assert.ok(dryRes.stdout.includes('PARALLEL Promise.all x2'), 'CLI dry-run must show parallel stage')
   assert.ok(dryRes.stdout.includes('HARD APPROVAL PAUSE'), 'CLI dry-run must show approval gate')
 } finally {
+  if (prevEvoEnv === undefined) delete process.env.ECOM_WORKFLOWS_EVOLVE_DIR
+  else process.env.ECOM_WORKFLOWS_EVOLVE_DIR = prevEvoEnv
   await fsp.rm(engTmp, { recursive: true, force: true })
+  await fsp.rm(engEvoTmp, { recursive: true, force: true })
 }
 const { validateOpsReport } = await import(
   pathToFileURL(path.join(ROOT_DIR, 'workflows', 'daily-meta-shopify-ops', 'validate-ops-report.mjs')).href
@@ -765,9 +775,10 @@ try {
   await fsp.rm(unrelatedDir, { recursive: true, force: true })
 }
 
-// Spawn the real zero-dependency stdio MCP server against an isolated temp workflow root
+// Spawn the real zero-dependency stdio MCP server against an isolated temp workflow root + evolve state dir
 const mcpOutTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-mcp-out-'))
 const mcpRootTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-mcp-root-'))
+const mcpEvolveTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-evolve-'))
 let mcpChild = null
 try {
   await fsp.mkdir(path.join(mcpRootTmp, 'workflows'), { recursive: true })
@@ -777,7 +788,7 @@ try {
 
   mcpChild = spawn(process.execPath, [path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'mcp-server.mjs')], {
     cwd: mcpOutTmp,
-    env: { ...process.env, ECOM_WORKFLOWS_ROOT: mcpRootTmp },
+    env: { ...process.env, ECOM_WORKFLOWS_ROOT: mcpRootTmp, ECOM_WORKFLOWS_EVOLVE_DIR: mcpEvolveTmp },
     stdio: ['pipe', 'pipe', 'pipe'],
   })
 
@@ -830,7 +841,7 @@ try {
 
   const toolsList = await mcpRpc('tools/list', {})
   const toolNames = (toolsList.result?.tools || []).map((t) => t.name)
-  for (const expectedTool of ['workflows_list', 'workflows_get', 'workflow_run_start', 'workflow_step_complete', 'workflow_run_resume_session', 'workflow_run_inspect', 'workflow_validate_step']) {
+  for (const expectedTool of ['workflows_list', 'workflows_get', 'workflow_run_start', 'workflow_step_complete', 'workflow_run_resume_session', 'workflow_run_inspect', 'workflow_validate_step', 'evolve_log_outcome', 'evolve_digest', 'evolve_snapshot', 'evolve_verify', 'evolve_rollback']) {
     assert.ok(toolNames.includes(expectedTool), `MCP server missing tool: ${expectedTool}`)
   }
 
@@ -932,7 +943,66 @@ try {
   const mcpInfoRpc = await wfMod.handleWorkflowsRpc('mcpInfo', {}, ROOT_DIR)
   assert.equal(mcpInfoRpc.ok, true)
   assert.equal(mcpInfoRpc.value.serverName, 'ecom-workflows')
-  assert.equal(mcpInfoRpc.value.tools.length, 7)
+  assert.equal(mcpInfoRpc.value.tools.length, 12)
+
+  // Test evolve.js unit & MCP tools (isolated temp stateDir)
+  const evolveMod = await import(
+    pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-workflows', 'src', 'evolve.js')).href
+  )
+  const unitEvoDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-wf-evo-unit-'))
+  try {
+    assert.throws(() => evolveMod.logOutcome({ kind: 'owner', verdict: 'fail', note: 'leaked shpat_1234567890abcdef', stateDir: unitEvoDir }), /secret/i)
+    assert.throws(() => evolveMod.createEvolutionSnapshot({ filePath: path.join(os.homedir(), '.dsh', '.credentials.yaml'), reason: 'blocked', rootHint: mcpRootTmp, stateDir: unitEvoDir }), /Refusing/i)
+
+    // Retries with the same caseId collapse to 1; a 2nd independent caseId flags reviewItems!
+    const f1 = evolveMod.logOutcome({ kind: 'validator', verdict: 'fail', workflowId: 'meta-ads-evaluate', skill: 'validate-meta-eval', issue: 'missing-last3d-window', caseId: 'run-a', note: 'first fail', stateDir: unitEvoDir })
+    evolveMod.logOutcome({ kind: 'validator', verdict: 'fail', workflowId: 'meta-ads-evaluate', skill: 'validate-meta-eval', issue: 'missing-last3d-window', caseId: 'run-a', note: 'retry same run', stateDir: unitEvoDir })
+    assert.equal(evolveMod.computeOutcomeDigest({ workflowId: 'meta-ads-evaluate', stateDir: unitEvoDir }).reviewItems.length, 0, 'Same caseId retry must not double count')
+    const f2 = evolveMod.logOutcome({ kind: 'validator', verdict: 'fail', workflowId: 'meta-ads-evaluate', skill: 'validate-meta-eval', issue: 'missing-last3d-window', caseId: 'run-b', note: 'second independent fail', stateDir: unitEvoDir })
+    const dig = evolveMod.computeOutcomeDigest({ workflowId: 'meta-ads-evaluate', stateDir: unitEvoDir })
+    assert.equal(dig.reviewItems.length, 1)
+    assert.equal(dig.reviewItems[0].count, 2)
+
+    const targetScript = path.join(mcpRootTmp, 'workflows', 'meta-ads-evaluate', 'validate-meta-eval.mjs')
+    const origContent = await fsp.readFile(targetScript, 'utf8')
+    const snap = evolveMod.createEvolutionSnapshot({
+      filePath: targetScript,
+      reason: 'Add clarifying comment',
+      workflowId: 'meta-ads-evaluate',
+      skill: 'validate-meta-eval',
+      outcomeIds: [f1.id, f2.id],
+      rootHint: mcpRootTmp,
+      stateDir: unitEvoDir,
+    })
+    assert.equal(snap.status, 'pending')
+    await fsp.writeFile(targetScript, origContent + '\n// evolved check\n', 'utf8')
+    const ver = evolveMod.verifyEvolution({ evoId: snap.id, evidence: 'node --check passed', rootHint: mcpRootTmp, stateDir: unitEvoDir })
+    assert.equal(ver.evolution.status, 'verified')
+    assert.equal(ver.absorbedCount, 2)
+    assert.equal(evolveMod.computeOutcomeDigest({ workflowId: 'meta-ads-evaluate', stateDir: unitEvoDir }).reviewItems.length, 0, 'Verified linked outcomes must clear reviewItems')
+
+    const rb = evolveMod.rollbackEvolution({ evoId: snap.id, reason: 'restore original', rootHint: mcpRootTmp, stateDir: unitEvoDir })
+    assert.equal(rb.evolution.status, 'rolled_back')
+    assert.equal(await fsp.readFile(targetScript, 'utf8'), origContent, 'Rollback must restore exact original bytes')
+
+    const assetsInfo = evolveMod.inspectWorkflowAssets(ROOT_DIR, 'meta-ads-evaluate')
+    assert.ok(assetsInfo.assets.some((a) => a.label === 'workflow.json'))
+    assert.ok(assetsInfo.assets.some((a) => a.label === 'BLUEPRINT.md'))
+    assert.ok(assetsInfo.assets.some((a) => a.label === 'evaluate-meta.mjs'))
+    assert.ok(assetsInfo.assets.some((a) => a.label === 'validate-meta-eval.mjs'))
+    assert.ok(assetsInfo.assets.some((a) => a.label === 'meta-ads-evaluate/SKILL.md'))
+  } finally {
+    await fsp.rm(unitEvoDir, { recursive: true, force: true })
+  }
+
+  // Test evolve_log_outcome + evolve_digest over real stdio MCP
+  await callMcpTool('evolve_log_outcome', { kind: 'ad', verdict: 'win', workflowId: 'meta-ads-evaluate', skill: 'meta-ads-evaluate', issue: 'strong-hook', caseId: 'ad-1', note: '3.2x ROAS over 3d' })
+  const mcpDig = await callMcpTool('evolve_digest', { workflowId: 'meta-ads-evaluate' })
+  assert.ok(mcpDig.totalOutcomes >= 1)
+
+  const ovRpc = await wfMod.handleWorkflowsRpc('evolve.overview', { workflowId: 'meta-ads-evaluate' }, ROOT_DIR)
+  assert.equal(ovRpc.ok, true)
+  assert.ok(ovRpc.value.assets.length >= 4)
 
   // Uninterrupted MCP session on meta-ads-evaluate running real evaluate-meta.mjs + validate-meta-eval.mjs
   const meDate = '2026-12-30'
@@ -977,6 +1047,7 @@ try {
   }
   await fsp.rm(mcpOutTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   await fsp.rm(mcpRootTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  await fsp.rm(mcpEvolveTmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 }
 
 console.log('\n=== 5. ecom-dsh-antigravity verification (CLI + native ACP) ===')

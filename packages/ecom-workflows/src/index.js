@@ -10,6 +10,14 @@ import {
   resumeWorkflowRun,
 } from './engine.js'
 import {
+  computeOutcomeDigest,
+  inspectWorkflowAssets,
+  listEvolutions,
+  logOutcome,
+  readAllowedWorkflowAsset,
+  rollbackEvolution,
+} from './evolve.js'
+import {
   buildAutonomousSubagentPrompt,
   completeWorkflowStep,
   startWorkflowRunSession,
@@ -233,6 +241,49 @@ export async function handleWorkflowsRpc(endpoint, payload, rootOverride, { onCh
       emitChange(rejected.workflowId)
       return { ok: true, value: rejected }
     }
+    if (endpoint === 'evolve.overview') {
+      const wfId = body.workflowId || body.id || ''
+      const digest = computeOutcomeDigest({ workflowId: wfId })
+      const evolutions = listEvolutions({ workflowId: wfId, limit: 30 })
+      const assetsInfo = wfId ? inspectWorkflowAssets(root, wfId) : { workflowId: '', assets: [] }
+      return {
+        ok: true,
+        value: {
+          digest,
+          evolutions,
+          assets: assetsInfo.assets || [],
+          workflowName: assetsInfo.workflowName || '',
+        },
+      }
+    }
+    if (endpoint === 'evolve.readAsset') {
+      return {
+        ok: true,
+        value: readAllowedWorkflowAsset(root, body.filePath || body.path),
+      }
+    }
+    if (endpoint === 'evolve.logOutcome') {
+      const rec = logOutcome({
+        kind: body.kind || 'owner',
+        verdict: body.verdict || 'fail',
+        workflowId: body.workflowId || '',
+        skill: body.skill || '',
+        issue: body.issue || '',
+        caseId: body.caseId || '',
+        note: body.note || '',
+      })
+      emitChange(rec.workflowId || '')
+      return { ok: true, value: rec }
+    }
+    if (endpoint === 'evolve.rollback') {
+      const rolled = rollbackEvolution({
+        evoId: body.evoId,
+        reason: body.reason || 'Rolled back from Workflows Evolve tab.',
+        rootHint: root,
+      })
+      emitChange(rolled.evolution?.workflowId || '')
+      return { ok: true, value: rolled }
+    }
     if (endpoint === 'mcpInfo') {
       const workflowRoots = resolveWorkflowRoots(root)
       const workflowCount = listWorkflows(root).length
@@ -252,7 +303,7 @@ export async function handleWorkflowsRpc(endpoint, payload, rootOverride, { onCh
         ok: true,
         value: {
           serverName: 'ecom-workflows',
-          version: '0.5.1',
+          version: '0.6.0',
           toolLoading: 'eager',
           mcpScriptPath: MCP_SERVER_SCRIPT,
           workflowRoots,
@@ -266,6 +317,11 @@ export async function handleWorkflowsRpc(endpoint, payload, rootOverride, { onCh
             'workflow_run_resume_session',
             'workflow_run_inspect',
             'workflow_validate_step',
+            'evolve_log_outcome',
+            'evolve_digest',
+            'evolve_snapshot',
+            'evolve_verify',
+            'evolve_rollback',
           ],
           resources: ['workflow://<id>/blueprint', 'workflow://<id>/spec'],
         },
@@ -811,6 +867,7 @@ export function apply(ctx) {
                 'All workflows below are exposed eagerly to EVERY agent and subagent from ANY workspace via the **`ecom-workflows` MCP server** (`mcp__ecom-workflows__*`: `workflows_list`, `workflows_get`, `workflow_run_start`, `workflow_step_complete`, `workflow_run_resume_session`, `workflow_run_inspect`, `workflow_validate_step`) and resources (`workflow://<id>/blueprint`, `workflow://<id>/spec`).',
                 '- **Delegating from a main agent:** Call `workflow_run({ workflowId, task, vars, approvalMode })` to spawn a background subagent with a live tracked `runId` that completes the entire workflow uninterrupted and reports back only when finished.',
                 '- **Inside a subagent given a workflow:** Do NOT stop between stages or spawn nested subagents. Drive every stage directly via `workflow_run_start` (or the provided `runId`) and loop `workflow_step_complete` until `status === "completed"`, `"failed"`, or `"waiting_approval"`.',
+                '- **Recursive self-improvement (`evolve_*` MCP):** Validator catches auto-log into `evolve_digest`. Before editing any workflow, skill, or validator script, call `evolve_snapshot`, apply one surgical fix, re-test, then call `evolve_verify` (or `evolve_rollback` on regression).',
                 ...lines,
               ].join('\n')
             },
