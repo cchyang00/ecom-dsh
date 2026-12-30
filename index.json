@@ -58,12 +58,12 @@
       },
       "versions": [
         {
-          "version": "0.2.0",
-          "publishTimestamp": 1798606106,
+          "version": "0.2.1",
+          "publishTimestamp": 1798609786,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "673f0a7ad1fb995abc02fe10694e579473e28555",
+            "commit": "01ddf9435d86cf725d15941584d1ff7ba1704f5c",
             "path": "packages/ecom-plugin-composio"
           },
           "engines": {
@@ -101,12 +101,12 @@
       },
       "versions": [
         {
-          "version": "0.2.0",
-          "publishTimestamp": 1798606106,
+          "version": "0.2.1",
+          "publishTimestamp": 1798609786,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "673f0a7ad1fb995abc02fe10694e579473e28555",
+            "commit": "01ddf9435d86cf725d15941584d1ff7ba1704f5c",
             "path": "packages/ecom-plugin-browser"
           },
           "engines": {
@@ -143,12 +143,12 @@
       },
       "versions": [
         {
-          "version": "0.2.0",
-          "publishTimestamp": 1798606106,
+          "version": "0.2.1",
+          "publishTimestamp": 1798609786,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "673f0a7ad1fb995abc02fe10694e579473e28555",
+            "commit": "01ddf9435d86cf725d15941584d1ff7ba1704f5c",
             "path": "packages/ecom-workflows"
           },
           "engines": {
@@ -186,12 +186,12 @@
       },
       "versions": [
         {
-          "version": "0.2.0",
-          "publishTimestamp": 1798606106,
+          "version": "0.2.1",
+          "publishTimestamp": 1798609786,
           "source": {
             "type": "git",
             "url": "https://github.com/cchyang00/ecom-dsh",
-            "commit": "673f0a7ad1fb995abc02fe10694e579473e28555",
+            "commit": "01ddf9435d86cf725d15941584d1ff7ba1704f5c",
             "path": "packages/ecom-plugin-antigravity"
           },
           "engines": {
