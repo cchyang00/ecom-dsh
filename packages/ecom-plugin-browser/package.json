@@ -1,10 +1,10 @@
 {
   "name": "ecom-dsh-browser",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "type": "module",
   "author": "cchyang00",
   "homepage": "https://github.com/cchyang00/ecom-dsh/tree/main/packages/ecom-plugin-browser",
-  "description": "Single attached Persistent Agent Browser for DeepSeek Harness powered by Google's official chrome-devtools-mcp: sign in once in Settings -> Browser and reuse that exact window across every agent and workflow with zero popup prompts.",
+  "description": "BlueStacks-style Multi-Instance Persistent Browser Manager for DeepSeek Harness powered by Google's official chrome-devtools-mcp: launch isolated Chrome profiles on sequential CDP ports, pin any chat session to its own browser with zero restart, and run parallel agents without collisions.",
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js",

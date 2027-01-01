@@ -158,7 +158,7 @@ assert.equal((await composioMod.handleComposioRpc('cancelAuth', { id: 'att-1' },
 assert.equal((await composioMod.handleComposioRpc('signOut', {}, { ctx: mockComposioCtx })).ok, true)
 console.log('  OK: Composio official icon, monochrome badge, and OAuth RPCs passed')
 
-console.log('\n=== 3. ecom-dsh-browser verification (Single Attached Main Browser) ===')
+console.log('\n=== 3. ecom-dsh-browser verification (Multi-Instance Browser Manager) ===')
 const browserMod = await import(
   pathToFileURL(path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'index.js')).href
 )
@@ -173,30 +173,140 @@ assert.ok(!fs.existsSync(oldPwBridgePath), 'Legacy src/playwright-bridge.mjs mus
 const cdtBridgeSrc = fs.readFileSync(cdtBridgePath, 'utf8')
 assert.ok(cdtBridgeSrc.includes('--browserUrl='), 'chrome-devtools-bridge must pass --browserUrl=')
 assert.ok(cdtBridgeSrc.includes('--redactNetworkHeaders'), 'chrome-devtools-bridge must pass --redactNetworkHeaders')
+assert.ok(cdtBridgeSrc.includes('--instance'), 'chrome-devtools-bridge must support --instance arg')
 assert.ok(!cdtBridgeSrc.includes('--autoConnect'), 'chrome-devtools-bridge must NOT use --autoConnect')
 assert.ok(!cdtBridgeSrc.includes('--headless'), 'chrome-devtools-bridge must NOT use --headless')
+assert.ok(!cdtBridgeSrc.includes('ensureBrowser'), 'chrome-devtools-bridge must stay lazy and not force-launch Chrome on boot')
 const browserClient = fs.readFileSync(
   path.join(ROOT_DIR, 'packages', 'ecom-plugin-browser', 'src', 'client.js'),
   'utf8',
 )
 assert.ok(!browserClient.includes('#10b981'), 'Browser UI must not use green dots')
-assert.ok(browserClient.includes('Attach Main Browser'), 'Browser UI must feature Attach Main Browser')
+assert.ok(browserClient.includes('Browser Instances'), 'Browser UI must feature Browser Instances manager')
+assert.ok(browserClient.includes('+ New Instance'), 'Browser UI must include + New Instance button')
+assert.ok(browserClient.includes('conversation.input.left'), 'Browser UI must register chat composer slot')
+assert.ok(browserClient.includes('ecom-browser-picker'), 'Browser UI must register ecom-browser-picker')
 
 const brTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ecom-br-verify-'))
 const cfgFile = path.join(brTmp, 'config.json')
+const pacingFile = path.join(brTmp, 'pacing.json')
 const prevCfgEnv = process.env.ECOM_BROWSER_CONFIG_FILE
+const prevPaceEnv = process.env.ECOM_BROWSER_PACING_FILE
 process.env.ECOM_BROWSER_CONFIG_FILE = cfgFile
+process.env.ECOM_BROWSER_PACING_FILE = pacingFile
 try {
+  // 1) Legacy v1 config lossless migration
+  await fsp.writeFile(
+    cfgFile,
+    JSON.stringify({
+      attached: true,
+      mode: 'managed',
+      port: 9355,
+      profileDir: path.join(brTmp, 'legacy-profile'),
+      label: 'Legacy Main Browser',
+      attachedAt: '2026-12-01T00:00:00.000Z',
+    }),
+    'utf8',
+  )
+  const migratedStore = browserMod.readBrowserStore({ configFile: cfgFile })
+  assert.equal(migratedStore.schemaVersion, 2)
+  assert.equal(migratedStore.defaultInstanceId, 'main')
+  assert.equal(migratedStore.instances.length, 1)
+  assert.equal(migratedStore.instances[0].name, 'Legacy Main Browser')
+  assert.equal(migratedStore.instances[0].profileDir, path.join(brTmp, 'legacy-profile'))
   assert.equal(browserMod.getBrowserPort({ configFile: cfgFile }), 9355)
-  assert.throws(() => browserMod.validateBrowserPort(9344), /reserved/i)
-  const reject9344 = await browserMod.handleBrowserRpc('attach', { mode: 'external', port: 9344 }, { configFile: cfgFile })
-  assert.equal(reject9344.ok, false)
+
+  // 2) Reserved Hustle Dojo ports 9344-9350 strictly blocked
+  for (const rPort of [9344, 9346, 9347, 9348, 9350]) {
+    assert.throws(() => browserMod.validateBrowserPort(rPort), /reserved/i)
+    const rejAttach = await browserMod.handleBrowserRpc('attach', { mode: 'external', port: rPort }, { configFile: cfgFile })
+    assert.equal(rejAttach.ok, false)
+    const rejCreate = await browserMod.handleBrowserRpc('instances.create', { name: 'Bad', mode: 'managed', port: rPort }, { configFile: cfgFile })
+    assert.equal(rejCreate.ok, false)
+  }
+
+  // 3) Create 3 isolated instances + dynamic zero-restart mcpManager registration
+  const regCalls = []
+  const disposedNames = []
+  const mockBrMcpManager = {
+    register(serverName, entry) {
+      regCalls.push({ serverName, entry })
+      return () => disposedNames.push(serverName)
+    },
+  }
+  const brRegMap = new Map()
+  const syncHelper = (cf = cfgFile) =>
+    browserMod.syncInstanceMcpServers({
+      mcpManager: mockBrMcpManager,
+      registryMap: brRegMap,
+      configFile: cf,
+    })
+
+  const c1 = await browserMod.handleBrowserRpc('instances.create', { name: 'Flow 1', mode: 'managed', launch: false }, { configFile: cfgFile, syncMcp: syncHelper })
+  const c2 = await browserMod.handleBrowserRpc('instances.create', { name: 'Flow 2', mode: 'managed', launch: false }, { configFile: cfgFile, syncMcp: syncHelper })
+  const c3 = await browserMod.handleBrowserRpc('instances.create', { name: 'Research', mode: 'managed', launch: false }, { configFile: cfgFile, syncMcp: syncHelper })
+  assert.equal(c1.ok, true)
+  assert.equal(c2.ok, true)
+  assert.equal(c3.ok, true)
+  assert.equal(c1.value.instance.port, 9356)
+  assert.equal(c2.value.instance.port, 9357)
+  assert.equal(c3.value.instance.port, 9358)
+  assert.equal(c1.value.instance.mcpServerName, 'chrome-devtools-flow-1')
+  assert.equal(c2.value.instance.mcpServerName, 'chrome-devtools-flow-2')
+  assert.equal(c3.value.instance.mcpServerName, 'chrome-devtools-research')
+  assert.ok(c1.value.instance.profileDir.includes('browser-instances'))
+  assert.notEqual(c1.value.instance.profileDir, c2.value.instance.profileDir)
+  assert.deepEqual(
+    regCalls.map((r) => r.serverName),
+    ['chrome-devtools-flow-1', 'chrome-devtools-flow-2', 'chrome-devtools-research'],
+    'Dynamic registration must register only non-main instances and never duplicate chrome-devtools',
+  )
+
+  // 4) Per-chat session pinning, claim, unbind, and per-session system prompt context
+  const bindA = await browserMod.handleBrowserRpc('session.bind', { sessionId: 'chat-a', instanceId: 'flow-1' }, { configFile: cfgFile })
+  assert.equal(bindA.ok, true)
+  const claimB = await browserMod.handleBrowserRpc('session.claim', { sessionId: 'chat-b' }, { configFile: cfgFile })
+  assert.equal(claimB.ok, true)
+  assert.notEqual(claimB.value.binding.resolved.id, 'flow-1', 'Claim must pick an unbound instance')
+  const ctxA = browserMod.buildSessionBrowserContextText('chat-a', { configFile: cfgFile })
+  const ctxB = browserMod.buildSessionBrowserContextText('chat-b', { configFile: cfgFile })
+  assert.ok(ctxA.includes('mcp__chrome-devtools-flow-1__load_tools'))
+  assert.ok(ctxA.includes('9356'))
+  assert.ok(ctxB.includes(`mcp__${claimB.value.binding.resolved.mcpServerName}__load_tools`))
+  const unbindB = await browserMod.handleBrowserRpc('session.unbind', { sessionId: 'chat-b' }, { configFile: cfgFile })
+  assert.equal(unbindB.ok, true)
+  assert.equal(unbindB.value.binding.isExplicit, false)
+
+  // 5) Rename, setDefault, delete refusal on main, delete disposes dynamic MCP
+  const ren = await browserMod.handleBrowserRpc('instances.rename', { instanceId: 'flow-2', name: 'Flow Studio 2' }, { configFile: cfgFile })
+  assert.equal(ren.ok, true)
+  assert.equal(ren.value.instance.name, 'Flow Studio 2')
+  const defRes = await browserMod.handleBrowserRpc('instances.setDefault', { instanceId: 'research' }, { configFile: cfgFile })
+  assert.equal(defRes.ok, true)
+  assert.equal(defRes.value.defaultInstanceId, 'research')
+  const delMain = await browserMod.handleBrowserRpc('instances.delete', { instanceId: 'main' }, { configFile: cfgFile, syncMcp: syncHelper })
+  assert.equal(delMain.ok, false)
+  const delRes = await browserMod.handleBrowserRpc('instances.delete', { instanceId: 'research' }, { configFile: cfgFile, syncMcp: syncHelper })
+  assert.equal(delRes.ok, true)
+  assert.ok(disposedNames.includes('chrome-devtools-research'), 'Deleting an instance must dispose its dynamic MCP server')
+  assert.equal(browserMod.readBrowserStore({ configFile: cfgFile }).defaultInstanceId, 'main')
+
+  // 6) Independent pacing cooldown slots per instance
+  const cdRec = await browserMod.handleBrowserRpc('cooldown', { instanceId: 'flow-1', action: 'record', event: 'video_draft' }, { configFile: cfgFile })
+  assert.equal(cdRec.ok, true)
+  const cd1 = await browserMod.handleBrowserRpc('cooldown', { instanceId: 'flow-1', action: 'check', targetAction: 'video_draft' }, { configFile: cfgFile })
+  const cd2 = await browserMod.handleBrowserRpc('cooldown', { instanceId: 'flow-2', action: 'check', targetAction: 'video_draft' }, { configFile: cfgFile })
+  assert.equal(cd1.value.allowed, false, 'flow-1 must cool down after video_draft')
+  assert.equal(cd2.value.allowed, true, 'flow-2 must remain independent and ready')
+
   assert.equal(pacingMod.detectHumanGate('Google Flow ready').blocked, false)
   assert.equal(pacingMod.detectHumanGate('Please verify you are human (CAPTCHA)').kind, 'captcha')
-  console.log('  OK: Single Attached Main Browser, port 9344 block, and pacing gates passed')
+  console.log('  OK: Multi-instance store migration, reserved ports 9344-9350, sequential ports, dynamic MCP sync/dispose, per-chat pinning, and independent cooldowns passed')
 } finally {
   if (prevCfgEnv === undefined) delete process.env.ECOM_BROWSER_CONFIG_FILE
   else process.env.ECOM_BROWSER_CONFIG_FILE = prevCfgEnv
+  if (prevPaceEnv === undefined) delete process.env.ECOM_BROWSER_PACING_FILE
+  else process.env.ECOM_BROWSER_PACING_FILE = prevPaceEnv
   await fsp.rm(brTmp, { recursive: true, force: true })
 }
 
